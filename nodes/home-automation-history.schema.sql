@@ -224,6 +224,47 @@ CREATE TABLE IF NOT EXISTS wallbox_price_parts (
 );
 CREATE INDEX IF NOT EXISTS wallbox_parts_day ON wallbox_price_parts(local_day);
 
+CREATE TABLE IF NOT EXISTS wallbox_start_counters (
+  session_id INTEGER PRIMARY KEY REFERENCES wallbox_sessions(id),
+  energy_kwh REAL NOT NULL, duration_s INTEGER NOT NULL
+);
+
+CREATE VIEW IF NOT EXISTS wallbox_charge_list AS
+SELECT s.*, COALESCE(v.vehicle,'Offen') AS vehicle, v.app_kwh, COALESCE(v.revision,0) AS revision, v.updated_at,
+  CASE WHEN v.vehicle IS NULL THEN 'open' WHEN v.revision=0 THEN 'default' ELSE 'manual' END AS vehicle_source,
+  COALESCE(SUM(p.kwh) FILTER (WHERE p.ct_kwh IS NOT NULL),0) AS priced_kwh,
+  COALESCE(SUM(p.cost_eur),0) AS partial_eur,
+  CASE WHEN ABS(s.energy_kwh - COALESCE(SUM(p.kwh) FILTER (WHERE p.ct_kwh IS NOT NULL),0)) < 0.000001
+       THEN COALESCE(SUM(p.cost_eur),0) END AS cost_eur
+FROM wallbox_sessions s
+LEFT JOIN wallbox_session_details v ON v.session_id=s.id
+LEFT JOIN wallbox_energy_deltas d ON d.session_id=s.id
+LEFT JOIN wallbox_price_parts p ON p.delta_id=d.id
+GROUP BY s.id;
+
+CREATE TABLE IF NOT EXISTS load_device (
+ id INTEGER PRIMARY KEY, name TEXT NOT NULL, room TEXT NOT NULL DEFAULT '', channel TEXT UNIQUE,
+ kind TEXT NOT NULL, since INTEGER NOT NULL, opening_hours REAL NOT NULL DEFAULT 0,
+ UNIQUE(room,name)
+);
+CREATE TABLE IF NOT EXISTS load_rating (
+ id INTEGER PRIMARY KEY, device INTEGER NOT NULL REFERENCES load_device(id), at INTEGER NOT NULL,
+ watts REAL NOT NULL, source TEXT NOT NULL, label TEXT NOT NULL DEFAULT 'GESCHÄTZT'
+);
+CREATE INDEX IF NOT EXISTS load_rating_device ON load_rating(device,at);
+CREATE TABLE IF NOT EXISTS load_run (
+ id INTEGER PRIMARY KEY, device INTEGER NOT NULL REFERENCES load_device(id), program TEXT NOT NULL DEFAULT '',
+ start INTEGER NOT NULL, end INTEGER, state TEXT NOT NULL, source TEXT NOT NULL, hours_label TEXT NOT NULL,
+ energy_label TEXT NOT NULL DEFAULT 'GESCHÄTZT', phase INTEGER, wh REAL, signature TEXT,
+ interference INTEGER, auto_light INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS load_run_period ON load_run(device,start,end);
+CREATE UNIQUE INDEX IF NOT EXISTS load_one_recording ON load_run(device) WHERE state='recording';
+CREATE TABLE IF NOT EXISTS load_segment (
+ run INTEGER NOT NULL REFERENCES load_run(id), start INTEGER NOT NULL, end INTEGER NOT NULL,
+ watts REAL NOT NULL, label TEXT NOT NULL DEFAULT 'GESCHÄTZT', PRIMARY KEY(run,start)
+);
+
 CREATE TABLE IF NOT EXISTS gallery_config(id INTEGER PRIMARY KEY CHECK(id=1),area TEXT NOT NULL DEFAULT 'oben',mode TEXT NOT NULL DEFAULT 'sequenziell',seconds INTEGER NOT NULL DEFAULT 90,scheduled INTEGER NOT NULL DEFAULT 0,start_time TEXT NOT NULL DEFAULT '19:00',end_time TEXT NOT NULL DEFAULT '22:30',last_window TEXT);
 INSERT OR IGNORE INTO gallery_config(id) VALUES(1);
 CREATE TABLE IF NOT EXISTS gallery_phone(id INTEGER PRIMARY KEY,name TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE);
@@ -233,3 +274,43 @@ CREATE INDEX IF NOT EXISTS gallery_step_teach ON gallery_step(teach,at);
 CREATE TABLE IF NOT EXISTS gallery_sample(id INTEGER PRIMARY KEY,step INTEGER NOT NULL REFERENCES gallery_step(id),phone INTEGER NOT NULL REFERENCES gallery_phone(id),at INTEGER NOT NULL,received INTEGER NOT NULL,kind TEXT NOT NULL,value REAL,latitude REAL,longitude REAL,accuracy REAL,UNIQUE(step,phone,kind,at));
 CREATE INDEX IF NOT EXISTS gallery_sample_step ON gallery_sample(step,at);
 CREATE INDEX IF NOT EXISTS gallery_sample_phone_at ON gallery_sample(phone,at);
+
+CREATE TABLE IF NOT EXISTS load_group_member (
+ device INTEGER NOT NULL REFERENCES load_device(id), member INTEGER NOT NULL REFERENCES load_device(id),
+ PRIMARY KEY(device,member)
+);
+CREATE TABLE IF NOT EXISTS load_cloud (
+ run INTEGER PRIMARY KEY REFERENCES load_run(id), status TEXT NOT NULL DEFAULT 'waiting',
+ detail TEXT NOT NULL DEFAULT '', phases TEXT, watts REAL, wh REAL, finished INTEGER, on_confirmed INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS load_cloud_status ON load_cloud(status);
+
+CREATE TABLE IF NOT EXISTS load_removed (
+ run INTEGER PRIMARY KEY REFERENCES load_run(id), previous_state TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS load_rating_origin (
+ rating INTEGER PRIMARY KEY REFERENCES load_rating(id), run INTEGER NOT NULL REFERENCES load_run(id)
+);
+CREATE VIEW IF NOT EXISTS load_active_rating AS
+ SELECT a.* FROM load_rating a LEFT JOIN load_rating_origin o ON o.rating=a.id
+ LEFT JOIN load_removed t ON t.run=o.run WHERE t.run IS NULL;
+
+CREATE TABLE IF NOT EXISTS load_night (
+ id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO load_night(id) VALUES(1);
+CREATE TABLE IF NOT EXISTS load_night_excluded (device INTEGER PRIMARY KEY REFERENCES load_device(id));
+CREATE TABLE IF NOT EXISTS load_night_run (
+ run INTEGER PRIMARY KEY REFERENCES load_run(id), device INTEGER NOT NULL REFERENCES load_device(id),
+ night TEXT NOT NULL, canceled INTEGER NOT NULL DEFAULT 0, UNIQUE(night,device)
+);
+CREATE TABLE IF NOT EXISTS load_match (
+ run INTEGER PRIMARY KEY REFERENCES load_run(id), device INTEGER NOT NULL REFERENCES load_device(id),
+ measured_end INTEGER NOT NULL, similarity REAL, watts REAL, detail TEXT NOT NULL, correct INTEGER
+);
+CREATE INDEX IF NOT EXISTS load_match_feedback ON load_match(device,correct);
+CREATE TABLE IF NOT EXISTS load_period_hint(
+ id INTEGER PRIMARY KEY, start INTEGER NOT NULL, end INTEGER NOT NULL, note TEXT NOT NULL,
+ UNIQUE(start,end,note)
+);
+CREATE INDEX IF NOT EXISTS load_hint_period ON load_period_hint(end,start);

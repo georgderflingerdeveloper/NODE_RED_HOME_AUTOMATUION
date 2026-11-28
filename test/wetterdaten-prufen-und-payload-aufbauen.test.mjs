@@ -32,3 +32,19 @@ test('Morgendämmerung: 15 Minuten Sonne bleiben 25 Prozent einer vollen Stunde'
  const data=fixture({duration:900});data.daily.sunrise=['2026-10-18T17:45'];data.daily.sunset=['2026-10-18T23:00'];
  const [msg]=await parse(data);assert.equal(msg.payload.ForecastNext6Hours[0].SunshinePercent,25);
 });
+
+test('Stündliche Prognose unterscheidet Regen, Schnee, Mischwetter, trockene Stunden und Datenlücken', async () => {
+    const data = fixture();
+    Object.assign(data.hourly, {
+        rain:     [0, 0, 0.5, 0, 0.25, 0, null, 0],
+        showers:  [0, 0, 0.5, 0, 0.25, 0, 1, null],
+        snowfall: [0, 0, 0, 2.1, 0.07, 0, null, -1],
+        precipitation_probability: [0, 0, 75, 80, 55, 3, null, 60]
+    });
+    const [msg, error] = await parse(data);
+    assert.equal(error, null);
+    const expected = [[1, 0, 75], [0, 2.1, 80], [0.5, 0.07, 55], [0, 0, 3], [null, null, null], [null, null, 60]];
+    for (const rows of [msg.payload.ForecastNext6Hours, msg.payload.DashboardHours.slice(2)]) {
+        assert.deepEqual(Array.from(rows, row => [row.RainIncludingShowersMm, row.SnowfallCm, row.PrecipitationProbabilityPercent]), expected);
+    }
+});

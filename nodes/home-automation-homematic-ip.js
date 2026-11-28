@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),{execFile}=require('node:child_process');
 const {normalize,mergeRows}=require('./homematic-ip-core.cjs');
 const {createHistory}=require('./homematic-ip-history.cjs');
+const {periodsAt}=require('./homematic-room-temperature.cjs');
 const {randomUUID}=require('node:crypto');
 const {loadLearning,observe,summary}=require('./homematic-ip-polling.cjs');
 const MIN_POLL_INTERVAL_MS = 60 * 60_000;
@@ -19,7 +20,24 @@ module.exports=RED=>{
   let learning=loadLearning(undefined,startInterval);
   let history=null,historyError='';
   try{history=createHistory(path.join(root,node.id+'-history.sqlite'),{intervalMs:()=>learning.interval,retentionDays:config.historyDays});}catch{historyError='Historisches Messarchiv konnte nicht geöffnet werden';}
-  function recordHistory(success){try{if(history){history.record(rows,Date.now(),success);historyError='';}}catch{historyError='Historische Messwerte konnten nicht gespeichert werden';}}
+  let temperatures=null;
+  function recordHistory(success){
+   if(!history)return;
+   const time=Date.now();
+   try{
+    history.record(rows,time,success);
+    temperatures=history.roomTemperatures(time);
+    if(success){
+     const alerts=history.temperatureAlerts(temperatures,time);
+     if(alerts.length)node.send({topic:'homematic-ip/temperature-alert',payload:alerts.join(' · ')});
+    }
+    historyError='';
+   }catch{historyError='Temperaturarchiv konnte nicht aktualisiert werden';}
+  }
+  function periodChanged(){
+   const period=periodsAt(Date.now());
+   return temperatures?.periods.active!==period.active || temperatures.periods.night!==period.night;
+  }
   const gateFile=path.join(root,'cloud-poll-state.json');
   let gate={nextAttemptAt:0,failures:0,errorCode:''};
   function readGate(){
@@ -35,9 +53,12 @@ module.exports=RED=>{
   catch(e){if(e.code!=='ENOENT')storageError='Gespeicherter Bestand konnte nicht gelesen werden';}
   function emit(cloudConnected){
    if(closed)return;
+   if(history&&periodChanged()){
+    try{temperatures=history.roomTemperatures(Date.now());}catch{historyError='Raumtemperaturen konnten nicht gelesen werden';}
+   }
    if((storageError||historyError)&&status==='running')status='warning';
    node.status({fill:status==='running'?'green':status==='error'?'red':status==='warning'?'yellow':'grey',shape:'dot',text:message});
-   node.send({topic:'homematic-ip/state',payload:{schemaVersion:1,provider:'homematic-ip-cloud',readOnly:true,status,message,storageError,historyError,lastSuccess,cloudConnected,intervalMs:learning.interval,pollRates:summary(learning,Date.now()),nextAttemptAt:gate.nextAttemptAt,errorCode:gate.errorCode,rows}});
+   node.send({topic:'homematic-ip/state',payload:{schemaVersion:1,provider:'homematic-ip-cloud',readOnly:true,status,message,storageError,historyError,lastSuccess,cloudConnected,temperatures,intervalMs:learning.interval,pollRates:summary(learning,Date.now()),nextAttemptAt:gate.nextAttemptAt,errorCode:gate.errorCode,rows}});
   }
   function schedule(){clearTimeout(timer);if(!closed)timer=setTimeout(poll,Math.max(1000,gate.nextAttemptAt-Date.now(),storageError?learning.interval:0));}
   function save(){try{fs.mkdirSync(root,{recursive:true,mode:0o700});fs.writeFileSync(file+'.tmp',JSON.stringify({rows,lastSuccess}),{mode:0o600});fs.renameSync(file+'.tmp',file);storageError='';}catch(e){storageError='Bestand konnte nicht gespeichert werden';}}
@@ -102,8 +123,9 @@ module.exports=RED=>{
    }else{node.warn('Nur lesende Homematic-Abfragen erlaubt');}
    if(done)done();
   });
+  const periodTimer=setInterval(()=>{if(temperatures&&periodChanged())emit();},30000);
   timer=setTimeout(poll,1500);
-  node.on('close',(_removed,done)=>{closed=true;clearTimeout(timer);if(child)child.kill('SIGTERM');if(history)history.close();if(done)done();});
+  node.on('close',(_removed,done)=>{closed=true;clearInterval(periodTimer);clearTimeout(timer);if(child)child.kill('SIGTERM');if(history)history.close();if(done)done();});
  }
  RED.nodes.registerType('home-automation-homematic-ip',Hmip);
 };

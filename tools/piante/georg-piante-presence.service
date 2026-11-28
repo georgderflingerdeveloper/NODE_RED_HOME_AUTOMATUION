@@ -1,0 +1,17 @@
+[Unit]
+Description=Vorhausmelder am InterfaceKit 311893 protokollieren
+After=network.target sys-kernel-debug.mount
+RequiresMountsFor=/sys/kernel/debug
+
+[Service]
+ExecStartPre=/sbin/modprobe usbmon
+ExecStart=/usr/bin/python3 /usr/local/lib/georg-piante-presence.py
+Restart=always
+RestartSec=5
+Nice=10
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

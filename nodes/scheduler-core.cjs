@@ -271,9 +271,18 @@ class Scheduler {
                     delete this.state.fired[plan.id];
                     this.live.applied = {}; rebuild = true; this.state.revision++; notice = 'Zeitplan gespeichert.'; break;
                 }
-                case 'Delete':
-                    this.state.plans = this.state.plans.filter(item => item.id !== p.id);
-                    delete this.state.fired[p.id]; this.live.applied = {}; rebuild = true; this.state.revision++; notice = 'Zeitplan gelöscht. Ausgänge bleiben bis zur nächsten Vorgabe unverändert.'; break;
+                case 'Delete': {
+                    const index = this.state.plans.findIndex(plan => plan.id === p.id);
+                    check(index >= 0, 'Dieser Zeitplan ist nicht mehr vorhanden.');
+                    this.state.plans.splice(index, 1);
+                    delete this.state.fired[p.id];
+                    delete this.live.planCommands[p.id];
+                    // reconcile vergleicht die verbleibenden Zeitfenster mit der letzten Vorgabe je Gerät.
+                    rebuild = true;
+                    this.state.revision++;
+                    notice = 'Zeitplan gelöscht.';
+                    break;
+                }
                 case 'Enable':
                     check(typeof p.enabled === 'boolean', 'Automatik aktiv: true/false erwartet.');
                     this.state.enabled = p.enabled; this.live.applied = {}; rebuild = true; this.state.revision++; break;

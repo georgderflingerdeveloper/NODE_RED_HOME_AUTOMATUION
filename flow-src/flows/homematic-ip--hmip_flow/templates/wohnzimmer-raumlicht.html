@@ -29,7 +29,7 @@
 </style>
 <section class="wz-room" aria-label="Wohnzimmer">
 <div class="gh-live-list"><gh-room-live room="east"></gh-room-live> <gh-room-live room="west"></gh-room-live></div>
- <button class="wz-gallery-open" type="button" aria-haspopup="dialog" ng-click="openGallery($event)"><i class="fa fa-magic" aria-hidden="true"></i> Galerie-Effekte</button>
+ <button class="wz-gallery-open" type="button" aria-haspopup="dialog" data-search-opens="Galerie-Effektmanager" ng-click="openGallery($event)"><i class="fa fa-magic" aria-hidden="true"></i> Galerie-Effekte</button>
  <dialog class="wz-gallery-dialog" aria-label="Galerie-Effektmanager">
   <div class="wz-gallery-bar"><button type="button" ng-click="closeGallery()" autofocus>Schließen</button></div>
   <div ng-if="view.galleryDialog" ng-init="loadGallery(this)" id="gallery-{{$id}}">

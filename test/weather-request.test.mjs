@@ -17,6 +17,10 @@ test("Wetterabfrage enthält Standort, Zeitzone und alle benötigten Prognosefel
   assert.equal(url.searchParams.get("timeformat"), "unixtime");
   assert.equal(url.searchParams.get("forecast_hours"), "36");
   assert.match(url.searchParams.get("hourly"), /sunshine_duration/);
+  const hourly = url.searchParams.get("hourly").split(",");
+  for (const field of ["rain", "showers", "snowfall", "precipitation_probability"]) {
+    assert.ok(hourly.includes(field), field);
+  }
   assert.match(url.searchParams.get("daily"), /sunrise/);
   assert.match(url.searchParams.get("daily"), /sunset/);
 });

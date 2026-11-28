@@ -18,14 +18,14 @@ async function step(msg, previous, env = envValues) {
     });
 }
 
-function reply(previous, value, statusCode = 200) {
+function reply(previous, value, statusCode = 200, env = envValues) {
     const request = previous.result[1];
     return step({
         _msgid: request._msgid,
         sissiRequest: request.sissiRequest,
         payload: value,
         statusCode,
-    }, previous);
+    }, previous, env);
 }
 
 function deviceList(light) {
@@ -45,7 +45,8 @@ test("room stays locked without eWeLink credentials or a confirmed relay state",
         const { result: [ui, api] } = await step(click, undefined, env);
         assert.equal(ui.payload.light, null);
         assert.equal(ui.payload.canSwitch, false);
-        assert.equal(api, null);
+        if (env === envValues) assert.equal(api.sissiRequest.kind, "read");
+        else assert.equal(api, null);
     }
 });
 
@@ -80,4 +81,36 @@ test("throttling clears the confirmed state and pauses requests", async () => {
     assert.match(response.result[0].payload.message, /fünf Minuten/);
     const retry = await step({ _msgid: "retry", topic: "sissi/poll" }, response);
     assert.equal(retry.result[1], null);
+});
+
+test("Alles Aus während einer Statusabfrage sendet Aus auch bei zwischengespeichertem Aus", async () => {
+    const poll = await step({_msgid: "poll", topic: "sissi/poll"});
+    const click = await step({_msgid: "all-off", topic: "sissi/light", payload: false}, poll);
+    assert.equal(click.result[1], null);
+    const pending = await step({...poll.result[1], statusCode: 200, payload: deviceList("off")}, click);
+    assert.deepEqual(pending.result[1].payload, {type: 1, id: "relay-id", params: {switch: "off"}});
+    const readback = await reply(pending, {error: 0});
+    const confirmed = await reply(readback, deviceList("off"));
+    assert.equal(confirmed.result[0].payload.pending, false);
+    assert.equal(confirmed.result[0].payload.light, false);
+});
+
+test("Ein erreichbares Relais lässt sich ohne Taster- und Bridge-ID einzeln schalten", async () => {
+    const env = {...envValues, SISSI_EWELINK_BRIDGE_ID: "", SISSI_EWELINK_BUTTON_ID: ""};
+    const click = await step({_msgid: "off", topic: "sissi/light", payload: false}, undefined, env);
+    assert.deepEqual(click.result[1].payload.thingList, [{itemType: 1, id: "relay-id"}]);
+    const response = {error: 0, data: {thingList: deviceList("on").data.thingList.slice(-1)}};
+    const pending = await reply(click, response, 200, env);
+    assert.equal(pending.result[1].payload.params.switch, "off");
+    assert.equal(pending.result[0].payload.devices.bridge, "unknown");
+});
+
+test("Alles Aus während eines Einschaltbefehls wird nach dem Rücklesen ausgeführt", async () => {
+    const poll = await step({_msgid: "poll", topic: "sissi/poll"});
+    const confirmed = await reply(poll, deviceList("off"));
+    const on = await step({_msgid: "on", topic: "sissi/light", payload: true}, confirmed);
+    const off = await step({_msgid: "off", topic: "sissi/light", payload: false}, on);
+    const readback = await step({...on.result[1], statusCode: 200, payload: {error: 0}}, off);
+    const writeOff = await reply(readback, deviceList("on"));
+    assert.equal(writeOff.result[1].payload.params.switch, "off");
 });

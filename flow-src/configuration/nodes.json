@@ -2698,9 +2698,45 @@
     "type": "ui_group",
     "name": "Broadcast-Messung",
     "tab": "presence_tab",
-    "order": 4,
+    "order": 5,
     "disp": true,
     "width": "12",
+    "collapse": false
+  },
+  {
+    "id": "computer_flow",
+    "type": "tab",
+    "label": "COMPUTERVERWALTUNG",
+    "disabled": false,
+    "info": "Verwaltungszugänge im Hausnetz"
+  },
+  {
+    "id": "computer_tab",
+    "type": "ui_tab",
+    "name": "Computerverwaltung",
+    "icon": "computer",
+    "order": 23,
+    "disabled": false,
+    "hidden": false
+  },
+  {
+    "id": "computer_group",
+    "type": "ui_group",
+    "name": "Geräte",
+    "tab": "computer_tab",
+    "order": 1,
+    "disp": false,
+    "width": "12",
+    "collapse": false
+  },
+  {
+    "id": "gz_temperature_group",
+    "type": "ui_group",
+    "name": "Georgszimmer · Raumtemperatur",
+    "tab": "17e38b6a.856c95",
+    "order": 4,
+    "disp": true,
+    "width": "6",
     "collapse": false
   },
   {
@@ -2888,13 +2924,22 @@
     "className": ""
   },
   {
-    "id": "piante_wc_group",
+    "id": "power_learn_tab",
+    "type": "ui_tab",
+    "name": "Geräte-Leistungsermittlung",
+    "icon": "fa-bolt",
+    "order": 26,
+    "disabled": false,
+    "hidden": false
+  },
+  {
+    "id": "power_learn_group",
     "type": "ui_group",
-    "name": "Raumlicht",
-    "tab": "60261446.7371fc",
-    "order": 0,
+    "name": "Geräte-Leistungsermittlung",
+    "tab": "power_learn_tab",
+    "order": 1,
     "disp": false,
-    "width": "12",
+    "width": "14",
     "collapse": false
   },
   {
@@ -2933,6 +2978,26 @@
     "order": 1,
     "disp": false,
     "width": "14",
+    "collapse": false
+  },
+  {
+    "id": "piante_wc_group",
+    "type": "ui_group",
+    "name": "Raumlicht",
+    "tab": "60261446.7371fc",
+    "order": 0,
+    "disp": false,
+    "width": "12",
+    "collapse": false
+  },
+  {
+    "id": "presence_group_ante",
+    "type": "ui_group",
+    "name": "PIANTE_",
+    "tab": "presence_tab",
+    "order": 4,
+    "disp": true,
+    "width": "12",
     "collapse": false
   },
   {

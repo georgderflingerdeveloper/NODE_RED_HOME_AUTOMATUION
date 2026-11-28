@@ -22,10 +22,51 @@ function parseSample(payload) {
     error_code: error & 15};
 }
 
+// The PCE can resume with the same counters after waiting with the plug connected.
+function startCounters(previous, sample) {
+  if (previous && [3,4,5,6].includes(previous.state) &&
+      previous.energy_kwh <= sample.energy_kwh && previous.duration_s <= sample.duration_s &&
+      previous.previous_kwh === sample.previous_kwh && previous.penultimate_kwh === sample.penultimate_kwh) {
+    return {energy: previous.energy_kwh, seconds: previous.duration_s};
+  }
+  return {energy: 0, seconds: 0};
+}
+
+function initializeCounters(db, billing, saveCounters) {
+  const unprocessed = db.prepare(`SELECT s.* FROM wallbox_sessions s WHERE NOT EXISTS
+    (SELECT 1 FROM wallbox_start_counters c WHERE c.session_id=s.id)`);
+  const first = db.prepare('SELECT * FROM wallbox_samples WHERE session_id=? ORDER BY observed_at LIMIT 1');
+  const before = db.prepare('SELECT * FROM wallbox_samples WHERE observed_at<? ORDER BY observed_at DESC LIMIT 1');
+  db.exec('SAVEPOINT wallbox_start_migration');
+  try {
+    for (const session of unprocessed.all()) {
+      const sample = first.get(session.id);
+      const prior = sample && before.get(sample.observed_at);
+      const {energy, seconds} = startCounters(prior, sample);
+      saveCounters.run(session.id, energy, seconds);
+      if (energy === 0 && seconds === 0) continue;
+      db.prepare('UPDATE wallbox_sessions SET energy_kwh=ROUND(energy_kwh-?,2), duration_s=duration_s-? WHERE id=?')
+        .run(energy, seconds, session.id);
+      // Rebuild only the affected price intervals from the original meter readings.
+      db.prepare('DELETE FROM wallbox_price_parts WHERE delta_id IN (SELECT id FROM wallbox_energy_deltas WHERE session_id=?)').run(session.id);
+      db.prepare('DELETE FROM wallbox_energy_deltas WHERE session_id=?').run(session.id);
+    }
+    billing.backfill();
+    db.exec('RELEASE wallbox_start_migration');
+  } catch (error) {
+    db.exec('ROLLBACK TO wallbox_start_migration; RELEASE wallbox_start_migration');
+    throw error;
+  }
+}
+
 function createSampleWriter(db, billing = charges.createBilling(db)) {
-  billing.backfill();
+  const saveCounters = db.prepare('INSERT INTO wallbox_start_counters(session_id,energy_kwh,duration_s) VALUES(?,?,?)');
+  initializeCounters(db, billing, saveCounters);
+  const rememberVehicle = db.prepare(`INSERT INTO wallbox_session_details(session_id,vehicle,revision,updated_at)
+    VALUES(?,'Hyundai',0,?)`);
   const latest = db.prepare('SELECT * FROM wallbox_samples ORDER BY observed_at DESC LIMIT 1');
-  const open = db.prepare('SELECT * FROM wallbox_sessions WHERE ended_at IS NULL');
+  const open = db.prepare(`SELECT s.*, c.energy_kwh AS carried_kwh, c.duration_s AS carried_s FROM wallbox_sessions s
+    JOIN wallbox_start_counters c ON c.session_id=s.id WHERE ended_at IS NULL`);
   const begin = db.prepare(`INSERT INTO wallbox_sessions(started_at,last_seen,duration_s,energy_kwh,incomplete)
     VALUES(?,?,?,?,?)`);
   const update = db.prepare(`UPDATE wallbox_sessions SET last_seen=?, duration_s=MAX(duration_s,?),
@@ -50,27 +91,34 @@ function createSampleWriter(db, billing = charges.createBilling(db)) {
       let session = open.get();
       const previousSession = session;
       if (session) {
-        const reset = s.duration_s < session.duration_s || s.energy_kwh < session.energy_kwh;
+        const seconds = s.duration_s - session.carried_s;
+        const energy = Math.round((s.energy_kwh - session.carried_kwh) * 100) / 100;
+        const reset = seconds < session.duration_s || energy < session.energy_kwh;
         const sameAcrossGap = active && !reset && Math.abs(
-          (now - Date.parse(session.last_seen)) / 1000 - (s.duration_s - session.duration_s)) <= 20;
+          (now - Date.parse(session.last_seen)) / 1000 - (seconds - session.duration_s)) <= 20;
         if ((!active && !paused) || reset || (gap && !sameAcrossGap)) {
           // On a counter rollover the device moves the completed energy to its previous slot.
           const rotated = !gap && prev && (s.previous_kwh !== prev.previous_kwh ||
             s.penultimate_kwh !== prev.penultimate_kwh);
-          const finalEnergy = rotated ? s.previous_kwh : (!gap && !reset ? s.energy_kwh : session.energy_kwh);
+          const finalEnergy = rotated ? s.previous_kwh - session.carried_kwh : (!gap && !reset ? energy : session.energy_kwh);
           finish.run(gap || reset && active ? session.last_seen : time, finalEnergy,
-            !gap && !reset ? s.duration_s : session.duration_s, Number(gap || reset && active), session.id);
+            !gap && !reset ? seconds : session.duration_s, Number(gap || reset && active), session.id);
           session = null;
+        } else {
+          update.run(time, seconds, energy, Number(gap), session.id);
         }
       }
       if (!session && active) {
         // First observation, including a charge already running when recording began.
-        const inferred = now - s.duration_s * 1000;
+        const carried = startCounters(prev, s);
+        const seconds = s.duration_s - carried.seconds;
+        const energy = Math.round((s.energy_kwh - carried.energy) * 100) / 100;
+        const inferred = now - seconds * 1000;
         const start = prev && !gap ? Math.max(Date.parse(prev.observed_at), inferred) : inferred;
-        const row = begin.run(iso(start), time, s.duration_s, s.energy_kwh, Number(gap));
+        const row = begin.run(iso(start), time, seconds, energy, Number(gap));
         session = {id: Number(row.lastInsertRowid)};
-      } else if (session) {
-        update.run(time, s.duration_s, s.energy_kwh, Number(gap), session.id);
+        saveCounters.run(session.id, carried.energy, carried.seconds);
+        rememberVehicle.run(session.id, time);
       }
       let power = null;
       if (!active && !s.phases) power = 0;

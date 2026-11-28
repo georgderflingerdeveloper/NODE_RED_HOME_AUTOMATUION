@@ -57,9 +57,75 @@
     "wires": [
       [
         "ph_discovery_result_out",
+        "gz_temperature",
         "vorraum_outputs"
       ]
     ]
+  },
+  {
+    "id": "gz_temperature",
+    "type": "function",
+    "z": "ph_discovery_tab",
+    "name": "Georgszimmer Temperatur",
+    "func": {
+      "$flowSource": "flows/system-phidget-discovery--ph_discovery_tab/functions/georgszimmer-temperatur.js"
+    },
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 680,
+    "y": 300,
+    "wires": [
+      [
+        "gz_temperature_ui"
+      ],
+      [
+        "gz_temperature_warn"
+      ]
+    ]
+  },
+  {
+    "id": "gz_temperature_ui",
+    "type": "ui_template",
+    "z": "ph_discovery_tab",
+    "group": "gz_temperature_group",
+    "name": "Georgszimmer Temperatur",
+    "order": 1,
+    "width": 6,
+    "height": 0,
+    "format": {
+      "$flowSource": "flows/system-phidget-discovery--ph_discovery_tab/templates/georgszimmer-temperatur.html"
+    },
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "x": 930,
+    "y": 280,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "gz_temperature_warn",
+    "type": "ui_toast",
+    "z": "ph_discovery_tab",
+    "name": "Georgszimmer Temperaturwarnung",
+    "position": "top right",
+    "displayTime": "12",
+    "highlight": "",
+    "outputs": 0,
+    "ok": "OK",
+    "cancel": "",
+    "topic": "Georgszimmer",
+    "sendall": true,
+    "raw": false,
+    "x": 940,
+    "y": 340,
+    "wires": []
   },
   {
     "id": "vorraum_outputs",

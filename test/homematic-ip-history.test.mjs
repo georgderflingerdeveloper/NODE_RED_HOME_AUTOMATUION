@@ -56,3 +56,22 @@ test('Randmessungen für Interpolation zählen nicht zur Fensterstatistik',()=>s
  }
  assert.equal(series.find(s=>s.point.endsWith('setPointTemperature')).canInterpolate,false);
 }));
+
+test('Raumtemperatur priorisiert Luftfühler, trennt Tag und Nacht und bewahrt letzte Messung bei leerer Batterie',()=>setup(h=>{
+ const time=Date.parse('2026-11-23T23:00:00Z');
+ const points=value=>[{name:'1.actualTemperature',value},{name:'2.valveActualTemperature',value:35},{name:'3.setPointTemperature',value:8}];
+ h.record([row(points(24))],time-M);h.record([row(points(25))],time);
+ let report=h.roomTemperatures(time);
+ assert.equal(report.rooms[0].day.min,24);assert.equal(report.rooms[0].night.max,25);
+ assert.match(h.temperatureAlerts(report,time)[0],/zu warm.*Nacht/);
+ h.record([row(points(26))],time+M);
+ assert.deepEqual(h.temperatureAlerts(h.roomTemperatures(time+M),time+M),[]);
+ h.record([row(points(10),'offline')],time+2*M);
+ const later=time+3*86400000;
+ report=h.roomTemperatures(later);
+ assert.equal(report.rooms[0].latest.value,26);assert.equal(report.rooms[0].night,null);
+ assert.deepEqual(h.temperatureAlerts(report,later),[]);
+ h.record([row([{name:'1.valveActualTemperature',value:14}])],later);
+ report=h.roomTemperatures(later);
+ assert.equal(report.rooms[0].latest.valve,true);assert.match(h.temperatureAlerts(report,later)[0],/zu kalt.*Ventilmessung/);
+}));

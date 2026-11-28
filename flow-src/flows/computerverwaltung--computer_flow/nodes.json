@@ -1,0 +1,82 @@
+[
+  {
+    "id": "computer_status",
+    "type": "http in",
+    "z": "computer_flow",
+    "name": "Zugänge prüfen",
+    "x": 150,
+    "y": 80,
+    "wires": [
+      [
+        "computer_management"
+      ]
+    ],
+    "url": "/georg-computerverwaltung/status",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "computer_action",
+    "type": "http in",
+    "z": "computer_flow",
+    "name": "Auftrag bestätigen",
+    "x": 150,
+    "y": 140,
+    "wires": [
+      [
+        "computer_management"
+      ]
+    ],
+    "url": "/georg-computerverwaltung/:step",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "computer_management",
+    "type": "home-automation-computers",
+    "z": "computer_flow",
+    "name": "Computerverwaltung",
+    "x": 410,
+    "y": 100,
+    "wires": [
+      [
+        "computer_response"
+      ]
+    ]
+  },
+  {
+    "id": "computer_response",
+    "type": "http response",
+    "z": "computer_flow",
+    "name": "Antwort",
+    "x": 650,
+    "y": 100,
+    "wires": [],
+    "statusCode": "",
+    "headers": {}
+  },
+  {
+    "id": "computer_widget",
+    "type": "ui_template",
+    "z": "computer_flow",
+    "name": "Computerverwaltung",
+    "x": 160,
+    "y": 230,
+    "wires": [
+      []
+    ],
+    "group": "computer_group",
+    "order": 1,
+    "width": "0",
+    "height": "0",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": false,
+    "templateScope": "local",
+    "format": {
+      "$flowSource": "flows/computerverwaltung--computer_flow/templates/computerverwaltung.html"
+    }
+  }
+]

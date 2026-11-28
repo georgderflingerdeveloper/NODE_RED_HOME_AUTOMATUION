@@ -5,11 +5,13 @@ const devices = {
 };
 const appId = env.get("SISSI_EWELINK_APP_ID");
 const token = env.get("SISSI_EWELINK_ACCESS_TOKEN");
-const ids = Object.values(devices);
-const configured = Boolean(appId && token && ids.every(Boolean) && new Set(ids).size === ids.length);
+const ids = Object.values(devices).filter(Boolean);
+const configured = Boolean(appId && token && devices.relay && new Set(ids).size === ids.length);
 const now = Date.now();
 const state = context.get("room") || { devices: {}, light: null, lastUpdate: null };
 const baseUrl = "https://eu-apia.coolkit.cc/v2/device/thing";
+const relayReady = () => state.devices.relay === "online" && typeof state.light === "boolean" &&
+    (!devices.bridge || state.devices.bridge === "online") && state.lastUpdate > now - 120000;
 const status = () => {
     context.set("room", state);
     return { payload: {
@@ -17,10 +19,9 @@ const status = () => {
         devices: state.devices,
         light: state.light,
         updated: state.lastUpdate,
-        pending: Boolean(state.request && state.request.command),
+        pending: Boolean(state.target || state.request?.command),
         canSwitch: configured && !state.request && !(state.backoff > now) &&
-            state.devices.bridge === "online" && state.devices.relay === "online" &&
-            state.light !== null,
+            relayReady(),
         message: state.message || "",
     } };
 };
@@ -50,9 +51,20 @@ const clearStatus = message => {
 };
 
 if (!configured) {
-    clearStatus("eWeLink-Zugang und Gerätezuordnung fehlen.");
+    delete state.target;
+    delete state.request;
+    clearStatus(!appId || !token ? "eWeLink-Zugang fehlt. Das Lichtrelais benötigt eine Kontofreigabe."
+        : "Die Geräte-ID des Lichtrelais fehlt oder ist mehrfach zugeordnet.");
     return [status(), null];
 }
+
+// Ein späterer Bedienbefehl ersetzt einen wartenden. Veraltete Befehle nicht nachholen.
+if (state.target?.expires <= now) delete state.target;
+const sendTarget = () => {
+    const command = state.target.command;
+    delete state.target;
+    return sendRequest("write", command);
+};
 
 if (msg.sissiRequest) {
     const request = state.request;
@@ -66,6 +78,7 @@ if (msg.sissiRequest) {
         const serviceCode = Number(response?.error);
         const throttled = code === 429 || serviceCode === 429;
         state.backoff = now + (throttled ? 300000 : 60000);
+        delete state.target;
         clearStatus(throttled ? "eWeLink begrenzt Anfragen. Neuer Versuch in fünf Minuten."
             : "eWeLink konnte den Vorgang nicht bestätigen.");
         return [status(), null];
@@ -74,6 +87,7 @@ if (msg.sissiRequest) {
         return sendRequest("read", request.command);
     }
     if (!Array.isArray(response.data?.thingList)) {
+        delete state.target;
         clearStatus("eWeLink hat keine verwertbare Geräteliste geliefert.");
         return [status(), null];
     }
@@ -89,11 +103,13 @@ if (msg.sissiRequest) {
     state.lastUpdate = now;
     state.message = request.command && relaySwitch !== request.command
         ? "Der angeforderte Zustand wurde vom Relais noch nicht bestätigt."
-        : state.devices.bridge === "unknown" || state.devices.relay === "unknown"
+        : (devices.bridge && state.devices.bridge === "unknown") || state.devices.relay === "unknown"
             ? "Bridge oder Relais wurde im eWeLink-Konto nicht gefunden."
             : state.devices.bridge === "offline" || state.devices.relay === "offline"
                 ? "Bridge oder Relais wird von eWeLink als offline gemeldet."
                 : state.light === null ? "Das Relais meldet keinen unterstützten Schaltzustand." : "";
+    if (state.target && relayReady()) return sendTarget();
+    delete state.target;
     return [status(), null];
 }
 
@@ -101,15 +117,22 @@ if (state.request && now - state.request.started > 20000) {
     delete state.request;
     clearStatus("Zeitüberschreitung bei der eWeLink-Abfrage.");
 }
-if (state.request || state.backoff > now) {
+if (state.backoff > now) return [status(), null];
+if (msg.topic === "sissi/light" && typeof msg.payload === "boolean") {
+    const command = msg.payload ? "on" : "off";
+    // Wandschalter und App können den Zustand seit dem letzten Abruf geändert haben.
+    if (state.request?.command === command) {
+        delete state.target;
+        return [status(), null];
+    }
+    state.target = {command, expires: now + 20000};
+    if (state.request) return [status(), null];
+    return relayReady() ? sendTarget() : sendRequest("read");
+}
+if (state.request) {
     return [status(), null];
 }
 if (msg.topic === "sissi/poll") {
     return sendRequest("read");
-}
-if (msg.topic === "sissi/light" && typeof msg.payload === "boolean" &&
-    state.devices.bridge === "online" && state.devices.relay === "online" &&
-    state.light !== null && state.lastUpdate > now - 120000) {
-    return msg.payload === state.light ? [status(), null] : sendRequest("write", msg.payload ? "on" : "off");
 }
 return [status(), null];

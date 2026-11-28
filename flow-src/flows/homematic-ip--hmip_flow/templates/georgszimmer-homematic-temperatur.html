@@ -1,0 +1,28 @@
+<section class="gz-hmip-temperature" aria-label="Homematic im Georgszimmer">
+ <h4>Homematic · Georgszimmer</h4>
+ <p>{{status || 'Warte auf Gerätestatus'}}</p>
+ <div ng-if="room.latest">Letzte Messung <b>{{degrees(room.latest.value)}}</b> · {{when(room.latest.at)}}<span ng-if="room.latest.valve"> · am Heizventil</span></div>
+ <div ng-repeat="period in ['night','day']" style="margin-top:.5em">
+  <strong>{{period==='night'?'Nacht · 00–06 Uhr':'Tag · 06–24 Uhr'}}</strong> <span ng-if="periods">· {{dateLabel(periods[period])}}</span>
+  <div ng-if="room[period]">Min. {{degrees(room[period].min)}} · Max. {{degrees(room[period].max)}}<span ng-if="room[period].valve"> · mit Ventilmessung</span></div>
+  <div ng-if="!room[period]">Noch keine Messung</div>
+ </div>
+</section>
+<script>
+(function(scope){
+ const inRoom=name=>['georgszimmer','kinderzimmer'].includes(name.toLowerCase().replace(/\s/g,''));
+ const time=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'short'});
+ scope.degrees=v=>v.toLocaleString('de-AT',{maximumFractionDigits:2})+' °C';
+ scope.when=v=>time.format(v);
+ scope.dateLabel=v=>v?v.split('-').reverse().join('.'):'';
+ scope.$watch('msg',function(msg){
+  if(msg?.topic!=='homematic-ip/state')return;
+  const state=msg.payload;
+  const sensors=state.rows.filter(d=>d.rooms.split(',').some(inRoom)&&d.points.some(p=>/(^|\.)actualTemperature$/.test(p.name)));
+  scope.status=sensors.some(d=>d.quality==='current')?'Raumfühler erreichbar':sensors.some(d=>d.quality==='offline')?'Raumfühler offline':'Keine aktuelle Rückmeldung vom Raumfühler';
+  scope.room=state.temperatures?.rooms.find(r=>inRoom(r.name));
+  scope.periods=state.temperatures?.periods;
+ });
+ scope.send({topic:'homematic-ip/get'});
+})(scope);
+</script>

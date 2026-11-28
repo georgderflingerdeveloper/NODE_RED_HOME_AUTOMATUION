@@ -145,7 +145,7 @@ module.exports = RED => {
                             msg.payload={Command:'SelectScenario',ScenarioName:name};
                             msg.profileOn=true;
                         } else if(msg.topic==='profile/test')msg.payload={Command:type==='on'?'AllLightsOn':'AllLightsOff'};
-                        if (['AllLightsOn','AllLightsOff'].includes(msg.payload.Command)) msg.payload.KeepScenario=true;
+                        if (['AllLightsOn','AllLightsOff'].includes(msg.payload.Command)) msg.payload.KeepScenario ??= true;
                     } else {
                         const action={...a,rampSeconds:seconds};
                         if(name==='Morgenwecker')action.pulseSeconds=entry?.pulseSeconds ?? 4;

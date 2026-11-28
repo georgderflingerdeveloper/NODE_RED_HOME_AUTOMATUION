@@ -8,8 +8,8 @@ test('Beide Haustasten senden feste Lichtzustände über die jeweiligen Raumsteu
         const {result} = await route('house/lights',on);
         assert.deepEqual(result,[
             {topic:'house/lights',payload:on},
-            {topic:'light-controller/dashboard',payload:{Command:on?'AllLightsOn':'AllLightsOff'}},
-            {topic:'georgszimmer/set',payload:{type:on?'on':'off'}},
+            {topic:'light-controller/dashboard',payload:on ? {Command:'AllLightsOn'} : {Command:'AllLightsOff', KeepScenario:false, ramp:false}},
+            {topic:'georgszimmer/set',payload:on ? {type:'on'} : {type:'off', ramp:false}},
             {topic:'sissi/light',payload:on}
         ]);
     }

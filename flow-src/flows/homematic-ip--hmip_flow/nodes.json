@@ -28,6 +28,8 @@
         "hmip_trends_ui",
         "hmip_reboot_check",
         "hmip_device_snapshot",
+        "hmip_temperature_warn",
+        "gz_hmip_temperature_ui",
         "hmip_scheduler_inventory",
         "wz_room_io"
       ]
@@ -224,6 +226,73 @@
     "x": 685,
     "y": 420,
     "wires": []
+  },
+  {
+    "id": "hmip_temperature_warn",
+    "type": "switch",
+    "z": "hmip_flow",
+    "name": "Raumtemperaturwarnung",
+    "property": "topic",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "homematic-ip/temperature-alert",
+        "vt": "str"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 1,
+    "x": 630,
+    "y": 520,
+    "wires": [
+      [
+        "hmip_temperature_popup"
+      ]
+    ]
+  },
+  {
+    "id": "hmip_temperature_popup",
+    "type": "ui_toast",
+    "z": "hmip_flow",
+    "name": "Raum zu warm oder kalt",
+    "position": "top right",
+    "displayTime": "12",
+    "highlight": "",
+    "outputs": 0,
+    "ok": "OK",
+    "cancel": "",
+    "topic": "Homematic · Raumtemperatur",
+    "sendall": true,
+    "raw": false,
+    "x": 880,
+    "y": 520,
+    "wires": []
+  },
+  {
+    "id": "gz_hmip_temperature_ui",
+    "type": "ui_template",
+    "z": "hmip_flow",
+    "group": "gz_temperature_group",
+    "name": "Georgszimmer Homematic Temperatur",
+    "order": 2,
+    "width": 6,
+    "height": 0,
+    "format": {
+      "$flowSource": "flows/homematic-ip--hmip_flow/templates/georgszimmer-homematic-temperatur.html"
+    },
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "x": 700,
+    "y": 580,
+    "wires": [
+      [
+        "hmip_reader"
+      ]
+    ]
   },
   {
     "id": "hmip_scheduler_inventory",

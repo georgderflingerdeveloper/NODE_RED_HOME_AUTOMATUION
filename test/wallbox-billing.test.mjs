@@ -29,7 +29,7 @@ test('Preis und Kalenderanteile über Mitternacht und Wochenwechsel, Nachlieferu
     tariff(db,iso(60),iso(3660),-10);
     engine.reprice(iso(60),iso(3660));
     assert(Math.abs(get().cost_eur-.008)<1e-10);
-    assert.equal(get().vehicle,'Offen');
+    assert.equal(get().vehicle,'Hyundai');assert.equal(get().vehicle_source,'default');
     billing.saveDetails(db,1,{vehicle:'Hyundai',appKwh:.07,revision:0});
     assert.throws(()=>billing.saveDetails(db,1,{vehicle:'MG',appKwh:null,revision:0}),e=>e.status===409);
     for(const type of ['day','week']){
@@ -58,4 +58,42 @@ test('Vorhandene Ladung rekonstruieren, Abschlusskorrektur und Wiederanlauf ohne
     assert.equal(db.prepare('SELECT count(*) AS n FROM wallbox_energy_deltas').get().n,2);
     assert.throws(()=>billing.summaryDay('2026-02-30'));
   }finally{db.close();}
+});
+
+test('Weiterladen nach Wartezeit zählt nur den Zuwachs, auch im bestehenden Archiv',()=>{
+  const db=fixture();
+  try {
+    let write=wallbox.createSampleWriter(db);
+    tariff(db,iso(-3600),iso(3600),30);
+    write(sample(false,0,0),iso(0));
+    write(sample(true,0,0),iso(15));
+    write(sample(true,3,1),iso(45));
+    const waiting=sample(false,3,1);
+    waiting[0]=4;
+    write(waiting,iso(60));
+    write(sample(true,4,1.1),iso(75));
+    const charge=()=>db.prepare('SELECT * FROM wallbox_charge_list WHERE id=2').get();
+    assert.equal(charge().vehicle_source,'default');
+    billing.saveDetails(db,2,{vehicle:'MG',revision:0,appKwh:null});
+    // Recreate the old archive format, which billed the carried kWh a second time.
+    db.exec('DELETE FROM wallbox_start_counters; UPDATE wallbox_sessions SET energy_kwh=1.1,duration_s=40 WHERE id=2');
+    billing.createBilling(db).recordChange(2,{energy_kwh:.1,last_seen:iso(60)});
+    for(let restart=0;restart<2;restart++) {
+      write=wallbox.createSampleWriter(db);
+      assert.equal(charge().vehicle,'MG');
+      assert.equal(charge().duration_s,10);
+      assert.equal(charge().energy_kwh,.1);
+      assert(Math.abs(charge().cost_eur-.03)<1e-9);
+    }
+    write(sample(true,6,1.2),iso(90));
+    const unplugged=sample(false,0,0);
+    unplugged[7]=125;
+    write(unplugged,iso(105));
+    assert.equal(charge().duration_s,30);
+    assert.equal(charge().energy_kwh,.25);
+    assert(Math.abs(charge().cost_eur-.075)<1e-9);
+    assert.equal(charge().ended_at,iso(105));
+    const totals=billing.summary(db,'2026-11-30')[1].vehicles;
+    assert(totals.find(v=>v.vehicle==='MG').kwh>0);
+  } finally {db.close();}
 });

@@ -2,6 +2,7 @@
 const {DatabaseSync}=require('node:sqlite');
 const fs=require('node:fs'),path=require('node:path');
 const {parseRange}=require('./energy-range.cjs');
+const {roomTemperatures,temperatureAlerts}=require('./homematic-room-temperature.cjs');
 const DAY=86400000;
 const sensitive=/token|password|secret|pin|clientauth/i;
 const fields={actualTemperature:['Isttemperatur','°C'],setPointTemperature:['Solltemperatur','°C'],valveActualTemperature:['Ventiltemperatur','°C'],humidity:['Luftfeuchte','%'],valvePosition:['Ventilöffnung','%',100],dimLevel:['Helligkeit','%',100],shutterLevel:['Rollladenposition','%',100],illumination:['Beleuchtungsstärke','lx'],power:['Leistung','W'],energyCounter:['Energiezähler','Wh'],voltage:['Spannung','V'],vaporAmount:['Absolute Luftfeuchte','g/m³'],on:['Schaltzustand',''],windowState:['Fensterzustand',''],doorState:['Türzustand',''],operationMode:['Betriebsart',''],controlMode:['Regelmodus',''],boostMode:['Boost',''],motionDetected:['Bewegung',''],presenceDetected:['Anwesenheit',''],waterDetected:['Wasser erkannt',''],sabotage:['Sabotage',''],smokeDetectorAlarmType:['Rauchmelder',''],reachable:['Erreichbar',''],lowBattery:['Batterie schwach','']};
@@ -117,6 +118,6 @@ function createHistory(file,{intervalMs:cadence=60000,retentionDays=365,now=Date
   }
   return {from,to,series,roomMeans,bucketMs,intervalMs,retentionDays:retention,observed:true};
  }
- return {record,catalog,query,close(){if(!closed){closed=true;db.close();}}};
+ return {record,catalog,query,roomTemperatures:(time=now())=>roomTemperatures(db,time),temperatureAlerts:(report,time)=>temperatureAlerts(db,report,time),close(){if(!closed){closed=true;db.close();}}};
 }
 module.exports={definition,createHistory};

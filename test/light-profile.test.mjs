@@ -324,3 +324,16 @@ test('Lichtergruppe liest aktives Profil und Kanal-PWM während der Gute-Nacht-R
  now+=1000;
  assert.equal(snapshot().profile,null);
 });
+
+test('Zentrales Aus löst die Küchenszene, die Definition bleibt gespeichert',()=>{
+ const manager=runtime('kitchen_profile','controller'), lamp=new LightController();
+ const scene=lamp.getOutput().ScenarioList[0].ScenarioName;
+ manager.input({payload:lamp.process({Command:'SelectScenario',ScenarioName:scene})});
+ const off=manager.input({topic:'light-controller/dashboard',payload:{Command:'AllLightsOff',KeepScenario:false}})[0][0];
+ lamp.process(off.payload);
+ const restored=new LightController(lamp.getConfiguration()).getOutput();
+ assert.ok(!restored.ScenarioName);
+ assert.ok(restored.LedOutput.every(v=>v===0));
+ assert.ok(restored.ScenarioList.some(item=>item.ScenarioName===scene));
+ manager.close();
+});

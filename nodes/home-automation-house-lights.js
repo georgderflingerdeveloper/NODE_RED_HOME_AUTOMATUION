@@ -132,6 +132,13 @@ module.exports = RED => {
                     else notice = 'Keine eingeschalteten Lichter gespeichert.';
                 } else {
                     if (!msg.payload) {
+                        let galleryStopped = false;
+                        try {
+                            await RED.nodes.getNode('datenbank_history_store').stopGallery();
+                            galleryStopped = true;
+                        } catch {
+                            node.warn('Der Galerie-Stopp konnte nicht bestätigt werden.');
+                        }
                         try {
                             const selection = await capture(RED);
                             if (closed) return;
@@ -148,6 +155,7 @@ module.exports = RED => {
                             catch { node.warn('Lichtspeicher auf dem Datenträger nicht beschreibbar.'); }
                             notice = 'Ausschalten angefordert. Auswahl konnte nicht gespeichert werden.';
                         }
+                        if (!galleryStopped) notice += ' Galerie-Stopp unbestätigt.';
                     } else notice = 'Einschalten angefordert.';
                     sendAt(0,{topic:'house/lights',payload:msg.payload});
                 }

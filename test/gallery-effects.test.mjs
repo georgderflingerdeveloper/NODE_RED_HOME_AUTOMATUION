@@ -187,3 +187,27 @@ test('Bestehender Zeitplan erhält Oben und verwendet nach Neustart den gespeich
   assert.deepEqual(writes,['down-1']);assert.equal(e.state().config.area,'unten');
  }finally{e.close();db.close();}
 });
+
+test('Stopp wartet auf den letzten Schaltvorgang und sperrt den laufenden Abend bis zum nächsten Zeitfenster',async()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec(readFileSync('nodes/home-automation-history.schema.sql','utf8'));
+ let finish, writes=0;
+ const engine=gallery.create(db,{timers:false,now:()=>Date.parse('2026-11-27T19:00Z'),read:async()=>0,
+  write:()=>{writes++;return new Promise(resolve=>{finish=resolve;});}});
+ try{
+  await engine.command({action:'settings',mode:'sequenziell',seconds:30,area:'oben',scheduled:true,start:'19:00',end:'22:00'});
+  await engine.tick();
+  const pending=engine.tick();
+  assert.equal(writes,1);
+  let stopped=false;
+  const stop=engine.command({action:'stop'}).then(()=>{stopped=true;});
+  await Promise.resolve();
+  assert.equal(stopped,false);
+  assert.equal(engine.state().active,'');
+  finish();
+  await Promise.all([pending,stop]);
+  await engine.tick();
+  assert.equal(writes,1);
+  assert.equal(engine.state().active,'');
+ }finally{engine.close();db.close();}
+});

@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+test "$(hostname -s)" = georg-HP-Pavilion-dv8-Notebook-PC
+# Give SSH time to acknowledge scheduling before the network shuts down.
+set -- /usr/bin/systemd-run --quiet --collect --unit=georg-dashboard-poweroff --on-active=4s --timer-property=AccuracySec=1s /usr/bin/systemctl --no-block poweroff
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  check) sudo -n -l "$@" >/dev/null; printf 'bereit\n' ;;
+  poweroff) sudo -n "$@"; printf 'poweroff-queued\n' ;;
+  *) exit 64 ;;
+esac

@@ -1,0 +1,136 @@
+<style>
+.gh-computers{box-sizing:border-box;padding:12px;width:100%}.gh-computers h3{margin:.5rem 0}
+.gh-computers .device,.gh-computers .actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.gh-computers .device,.gh-computers fieldset{padding:10px 0;border:0;border-bottom:1px solid #80808066;margin:0}
+.gh-computers small{display:block;margin:3px 0}.gh-computers button{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:5px;padding:6px 12px;cursor:pointer}
+.gh-computers button:disabled{opacity:.5;cursor:default}.gh-computers .reply{margin:8px 0;overflow-wrap:anywhere}
+.gh-computers .gh-laptop-shutdown{display:block;width:100%;min-height:44px;text-align:left}
+.gh-power-dialog{min-width:min(20rem,80vw);max-width:90vw}.gh-power-dialog md-dialog-content{padding:20px}
+.gh-power-dialog md-dialog-actions{display:flex;gap:8px;padding:8px 16px 16px}.gh-power-dialog button{padding:.5rem 1rem;cursor:pointer}
+#Tab_Computerverwaltung:has(.gh-computers),#Tab_Computerverwaltung ui-card-panel:has(.gh-computers),
+#Tab_Computerverwaltung .nr-dashboard-cardpanel:has(.gh-computers),#Tab_Computerverwaltung .nr-dashboard-cardcontainer:has(.gh-computers),
+#Tab_Computerverwaltung md-card:has(.gh-computers){height:auto!important;max-height:none!important}
+#Tab_Computerverwaltung ui-card-panel:has(.gh-computers),#Tab_Computerverwaltung md-card:has(.gh-computers){position:relative!important;inset:auto!important;transform:none!important}
+.gh-computers{min-height:calc(100vh - 130px);min-height:calc(100dvh - 130px);padding:16px}
+.gh-computers .device{min-height:62px;box-sizing:border-box}
+.gh-computers .device button,.gh-computers .actions button{min-height:44px}
+.gh-computers .scan-progress{color:var(--gh-muted);margin:8px 0}
+</style>
+<section class="gh-computers" aria-label="Computerverwaltung">
+ <div class="actions"><h3>Raspberry Pis</h3><button ng-click="refresh(true)" ng-disabled="loading">{{loading ? 'Prüfung läuft …' : 'Status laden'}}</button></div>
+ <p class="scan-progress" role="status" ng-if="state">{{state.completed}} von {{state.hosts.length}} Geräten geprüft</p>
+ <p class="reply" role="status" ng-if="error">{{error}}</p>
+ <div ng-if="state.canPair && !state.control">
+  <button type="button" ng-click="requestPairing()" ng-disabled="pairing.busy">{{pairing.code ? 'Gerätenummer anzeigen' : 'Dieses Gerät koppeln'}}</button>
+  <p ng-if="pairing.code" role="status">Gerätenummer <strong>{{pairing.code}}</strong> · gültig bis {{pairing.expires | date:'HH:mm'}}. In der Computerverwaltung am Home-PC oder Georgslaptop unter „Mobilgerät freigeben“ eingeben.</p>
+ </div>
+ <p ng-if="state && !state.control && !state.canPair">Für die Kopplung die Computerverwaltung im Haus-WLAN öffnen.</p>
+ <details ng-if="state.canApprove"><summary>Mobilgerät freigeben</summary>
+  <form ng-submit="approvePairing()"><label>Gerätenummer vom Handy oder Tablet
+   <input ng-model="pairing.number" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="off"></label>
+   <button type="submit" ng-disabled="pairing.busy || pairing.number.length!==8">Freigeben</button></form>
+ </details>
+ <p ng-if="pairing.message" role="status">{{pairing.message}}</p>
+ <div class="device" ng-repeat="h in state.hosts track by h.id" ng-if="h.id !== 'laptop'">
+   <div><strong>{{h.name}}</strong><small>{{h.ip}} · {{h.status}}</small></div>
+   <button ng-click="prepare($event,h,'reboot')" ng-disabled="busy || !state.control || !h.ready" aria-label="{{h.name}} neu starten">Neu starten</button>
+ </div>
+ <div ng-if="laptop"><h3>Georgslaptop</h3><small>{{laptop.ip}} · {{laptop.status}}</small>
+  <fieldset><legend>Start</legend><div class="actions"><small>Wake-on-LAN über Ethernet · LAN-Kabel erforderlich</small>
+   <button ng-click="prepare($event,laptop,'wake')" ng-disabled="busy || !state.control">Startsignal senden</button></div></fieldset>
+  <fieldset><legend>Shutdown</legend>
+   <button class="gh-laptop-shutdown" type="button" ng-click="prepare($event,laptop,'shutdown')" ng-disabled="busy || !state.control || !laptop.ready">Laptop über SSH herunterfahren</button></fieldset>
+ </div>
+ <p class="reply" role="status" ng-if="reply">{{reply}}</p>
+</section>
+<script>
+(function(scope){
+ const base='/georg-computerverwaltung';
+ let active=true;
+ function update(fn){if(active)scope.$evalAsync(fn);}
+ async function api(path,body){
+   const response=await fetch(base+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+   const value=await response.json();
+   if(!response.ok)throw Error(value.message || 'Anfrage fehlgeschlagen');
+   return value;
+ }
+ let pollTimer;
+ scope.refresh=function(force=false){
+   if(scope.loading)return;
+   scope.loading=true;
+   async function read(first){
+     try{
+       const state=await api('/status?progress=1'+(force&&first?'&refresh=1':''));
+       if(!active)return;
+       update(()=>{scope.state=state;scope.laptop=state.hosts.find(h=>h.id==='laptop');scope.error='';scope.loading=state.scanning;});
+       if(state.scanning)pollTimer=setTimeout(()=>read(false),500);
+     }catch(e){update(()=>{scope.error=e.message;scope.loading=false;});}
+   }
+   read(true);
+ };
+ let pairingTimer;
+ scope.pairing={number:''};
+ async function checkApproval(){
+   if(!active)return;
+   try{
+     const access=await api('/status?access=1');
+     if(!active)return;
+     if(access.control){
+       update(()=>{Object.assign(scope.state,access);scope.pairing.code='';scope.pairing.message='Dieses Gerät ist freigegeben.';});
+       return;
+     }
+   }catch(e){if(!active)return;}
+   if(Date.now()>=scope.pairing.expires){
+     update(()=>{scope.pairing.code='';scope.pairing.message='Gerätenummer abgelaufen. Bitte erneut koppeln.';});
+   }else pairingTimer=setTimeout(checkApproval,2500);
+ }
+ scope.requestPairing=async()=>{
+   if(scope.pairing.busy)return;
+   scope.pairing.busy=true;
+   try{
+     const result=await api('/pair',{});
+     if(!active)return;
+     clearTimeout(pairingTimer);
+     update(()=>Object.assign(scope.pairing,result,{message:''}));
+     pairingTimer=setTimeout(checkApproval,2500);
+   }catch(e){update(()=>scope.pairing.message=e.message);}
+   finally{update(()=>scope.pairing.busy=false);}
+ };
+ scope.approvePairing=async()=>{
+   if(scope.pairing.busy)return;
+   scope.pairing.busy=true;
+   try{
+     const result=await api('/approve',{code:scope.pairing.number});
+     update(()=>{scope.pairing.message=result.message;scope.pairing.number='';});
+   }catch(e){update(()=>scope.pairing.message=e.message);}
+   finally{update(()=>scope.pairing.busy=false);}
+ };
+ const mdDialog=angular.element(document.body).injector().get('$mdDialog');
+ const dialogTemplate='<md-dialog class="gh-power-dialog" aria-label="Aktion bestätigen">'+
+   '<md-dialog-content><h3>{{question}}</h3></md-dialog-content>'+
+   '<md-dialog-actions><button type="button" md-autofocus ng-click="no()">Nein</button>'+
+   '<button type="button" ng-click="yes()">Ja</button></md-dialog-actions></md-dialog>';
+ scope.prepare=function(event,h,action){
+   if(scope.busy)return;
+   const reboot=h.id==='piwest'?'PIWEST trotz SD-Lesefehler und unvollständiger Sicherung neu starten?':h.name+' jetzt neu starten?';
+   const question={reboot,wake:'Startsignal für Georgslaptop senden?',shutdown:'Georgslaptop jetzt herunterfahren?'}[action];
+   scope.reply='';
+   mdDialog.show({
+     parent:angular.element(document.body),targetEvent:event,template:dialogTemplate,clickOutsideToClose:false,escapeToClose:true,
+     locals:{question},controller:['$scope','$mdDialog','question',function(view,dialog,text){
+       view.question=text;view.no=()=>dialog.cancel();view.yes=()=>dialog.hide(true);
+     }]
+   }).then(()=>submit(h.id,action),()=>{});
+ };
+ async function submit(id,action){
+   if(scope.busy || !active)return;
+   scope.busy=true;scope.reply='Auftrag wird übermittelt …';
+   try{
+     const prepared=await api('/prepare',{id,action});
+     const result=await api('/execute',{ticket:prepared.ticket});update(()=>scope.reply=result.message);
+   }catch(e){update(()=>scope.reply=e.message);}
+   finally{update(()=>scope.busy=false);}
+ }
+ scope.$on('$destroy',()=>{active=false;clearTimeout(pollTimer);clearTimeout(pairingTimer);});scope.refresh();
+})(scope);
+</script>

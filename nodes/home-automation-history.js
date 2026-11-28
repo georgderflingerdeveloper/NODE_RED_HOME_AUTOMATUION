@@ -56,9 +56,11 @@ function sortDashboardRows(rows) {
 }
 
 module.exports = function registerHistoryStore(RED) {
-  let activeDatabasePath = null, galleryRuntime;
+  let activeDatabasePath = null, loadRuntime, galleryRuntime;
   const gallery=require('./gallery-http.cjs');
   if(RED.httpNode?.post)gallery.register(RED.httpNode,()=>galleryRuntime);
+  const loads=require('./load-devices.cjs');
+  if(RED.httpNode?.post)loads.register(RED.httpNode,()=>loadRuntime);
   if (RED.httpNode?.get) {
     for (const format of ['csv','md']) {
       RED.httpNode.get('/home-automation/solar/export.'+format, (request,response) => {
@@ -139,8 +141,17 @@ module.exports = function registerHistoryStore(RED) {
     const billing = chargeBilling.createBilling(database);
     const writeWallbox = wallbox.createSampleWriter(database,billing);
     const writeSmartmeter = smartmeter.createSampleWriter(database);
+    loads.initialize(database);
+    const monitor=loads.lightMonitor(database,message=>node.warn(message),{
+      notify:message=>node.send({topic:'load/night/notice',payload:message})
+    });
+    const loadCloud=loads.cloudWorker(database,message=>node.warn(message));
+    loadRuntime={db:database,monitor};
     const galleryService=gallery.runtime(database,RED.settings.userDir,message=>node.warn(message));
     galleryRuntime=galleryService;
+    node.stopGallery = () => galleryService.manager.command({action:'stop'});
+    const insights=require('./load-insights.cjs');
+    let lastRecognition=0;
     activeDatabasePath = databasePath;
     const insertPowerSample = database.prepare(`INSERT OR IGNORE INTO solar_power_samples
       (observed_at,received_at,online,pv_power_w,house_consumption_w,grid_import_w,grid_export_w,raw_json)
@@ -858,6 +869,11 @@ module.exports = function registerHistoryStore(RED) {
         }
         if (msg.topic === "history/source/smartmeter") {
           writeSmartmeter(msg.payload, new Date().toISOString());
+          if(Date.now()-lastRecognition>=60000){
+            lastRecognition=Date.now();loads.recognize(database,lastRecognition);
+            insights.analyzeLight(database,lastRecognition);
+            loadRuntime.analyzedAt=lastRecognition;
+          }
           done();
           return;
         }
@@ -1088,6 +1104,7 @@ module.exports = function registerHistoryStore(RED) {
       persistEnergyAccumulator();
       if(activeDatabasePath === databasePath) activeDatabasePath=null;
       galleryService.close();if(galleryRuntime===galleryService)galleryRuntime=null;
+      loadCloud.close();monitor.close();if(loadRuntime?.db===database)loadRuntime=null;
       database.close();
     });
   }

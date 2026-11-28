@@ -39,14 +39,16 @@ function createBilling(db) {
   function backfill(){
     db.exec('SAVEPOINT wallbox_billing_backfill');
     try {
-      const missing=db.prepare(`SELECT * FROM wallbox_sessions s WHERE energy_kwh>0 AND NOT EXISTS
+      const missing=db.prepare(`SELECT s.*, COALESCE(c.energy_kwh,0) carried FROM wallbox_sessions s
+        LEFT JOIN wallbox_start_counters c ON c.session_id=s.id WHERE s.energy_kwh>0 AND NOT EXISTS
         (SELECT 1 FROM wallbox_energy_deltas d WHERE d.session_id=s.id)`).all();
       const samples=db.prepare('SELECT observed_at,energy_kwh FROM wallbox_samples WHERE session_id=? ORDER BY observed_at');
       for(const row of missing){
         let time=row.started_at, kwh=0;
         for(const sample of samples.iterate(row.id)){
-          record(row.id,time,sample.observed_at,sample.energy_kwh-kwh);
-          kwh=Math.max(kwh,sample.energy_kwh);time=sample.observed_at;
+          const energy=sample.energy_kwh-row.carried;
+          record(row.id,time,sample.observed_at,energy-kwh);
+          kwh=Math.max(kwh,energy);time=sample.observed_at;
         }
         record(row.id,time,row.ended_at ?? row.last_seen,row.energy_kwh-kwh);
       }
@@ -71,7 +73,9 @@ function saveDetails(db,id,body) {
   if(body.appKwh!==null && !session.ended_at)throw Object.assign(Error('Den App-Endwert bitte nach Ladeende eintragen.'),{status:400});
   const now=new Date().toISOString();
   const result=body.revision===0
-    ? db.prepare('INSERT OR IGNORE INTO wallbox_session_details VALUES(?,?,?,1,?)').run(id,body.vehicle,body.appKwh,now)
+    ? db.prepare(`INSERT INTO wallbox_session_details VALUES(?,?,?,1,?)
+        ON CONFLICT(session_id) DO UPDATE SET vehicle=excluded.vehicle, app_kwh=excluded.app_kwh,
+          updated_at=excluded.updated_at, revision=1 WHERE wallbox_session_details.revision=0`).run(id,body.vehicle,body.appKwh,now)
     : db.prepare('UPDATE wallbox_session_details SET vehicle=?,app_kwh=?,updated_at=?,revision=revision+1 WHERE session_id=? AND revision=?')
         .run(body.vehicle,body.appKwh,now,id,body.revision);
   if(!result.changes)throw Object.assign(Error('Die Zuordnung wurde inzwischen geändert. Bitte neu öffnen.'),{status:409});
@@ -79,15 +83,8 @@ function saveDetails(db,id,body) {
 }
 
 function sessionCosts(db,rows) {
-  const cost=db.prepare(`SELECT SUM(p.cost_eur) AS cost, SUM(CASE WHEN p.ct_kwh IS NOT NULL THEN p.kwh ELSE 0 END) AS priced
-    FROM wallbox_energy_deltas d JOIN wallbox_price_parts p ON p.delta_id=d.id WHERE d.session_id=?`);
-  const details=db.prepare('SELECT vehicle, app_kwh, revision, updated_at FROM wallbox_session_details WHERE session_id=?');
-  return rows.map(s=>{
-    const {cost:eur,priced}=cost.get(s.id);
-    const complete=Math.abs(s.energy_kwh-(priced||0))<1e-6;
-    return {...s,vehicle:'Offen',app_kwh:null,revision:0,...details.get(s.id),
-      cost_eur:complete ? (eur ?? 0) : null, partial_eur:eur ?? 0, priced_kwh:priced ?? 0};
-  });
+  const charge=db.prepare('SELECT * FROM wallbox_charge_list WHERE id=?');
+  return rows.map(row=>charge.get(row.id));
 }
 
 function rangeSummary(db,start,end) {

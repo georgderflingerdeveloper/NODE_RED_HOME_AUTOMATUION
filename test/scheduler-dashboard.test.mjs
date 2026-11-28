@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const template=fs.readFileSync('flow-src/flows/schedulers--schedulers_flow/templates/schedulers-dashboard.html','utf8');
-function ui() {
+function ui(confirm = () => true) {
     let update, timer, destroy, clock=1000;const sent=[];
     const scope={$evalAsync(fn){fn();},$on(event,fn){destroy=fn;},$watch(_,cb){update=cb;},send(msg){sent.push(JSON.parse(JSON.stringify(msg)));}};
-    vm.runInNewContext(template.match(/<script>([\s\S]*?)<\/script>/)[1],{scope,Date:class extends Date {static now(){return clock;}},window:{confirm:()=>true,setInterval(fn){timer=fn;return 1;},clearInterval(){timer=null;}}});
+    vm.runInNewContext(template.match(/<script>([\s\S]*?)<\/script>/)[1],{scope,Date:class extends Date {static now(){return clock;}},window:{confirm,setInterval(fn){timer=fn;return 1;},clearInterval(){timer=null;}}});
     return {scope,sent,tick:()=>timer?.(),advance:ms=>clock+=ms,destroy:()=>destroy(),update:payload=>update({payload})};
 }
 test('Scheduler-Dashboard erhält Eingaben und Bearbeitungsrevision bei Live-Status',()=>{
@@ -87,4 +87,35 @@ test('Assistent hält Entwurf bis zur Bestätigung und wartet auf die passende S
  assert.deepEqual(req.plan.target.ids,['dose']);assert.equal(req.plan.enabled,false);
  update({ack:{id:req.plan.id,token:'fremd',revision:5}});assert.equal(scope.guide.pending,true);
  update({ack:{id:req.plan.id,token:req.token,revision:5}});assert.equal(scope.guide,null);
+});
+
+test('Löschen verwendet die gewählte Plan-ID und schließt den Editor erst nach passender Bestätigung',()=>{
+    let confirmed=false, question;
+    const {scope,update,sent}=ui(text=>{question=text;return confirmed;});
+    scope.newPlan();
+    const a={...scope.draft,id:'a',name:'Abend'}, b={...scope.draft,id:'b',name:'Morgen'};
+    const state={revision:3,plans:[a,b],targets:[]};
+    update(state);
+    scope.editPlan(a);
+    scope.deletePlan(b);
+    assert.match(question,/Morgen.*alle zugeordneten Geräte/);
+    assert.equal(sent.length,1);
+    confirmed=true;
+    update({...state,revision:4});
+    scope.deletePlan(b);
+    const fromList=sent.at(-1).payload;
+    assert.equal(fromList.id,b.id);assert.equal(fromList.revision,4);
+    update({ack:{...fromList,revision:5}});
+    assert.equal(scope.draft.id,a.id);
+    scope.deletePlan(scope.draft);
+    const fromEditor=sent.at(-1).payload;
+    assert.equal(fromEditor.id,a.id);assert.equal(fromEditor.revision,3);
+    update({failedToken:fromEditor.token,notice:'Liste neu laden'});
+    assert.equal(scope.draft.id,a.id);
+    scope.editPlan(a);scope.deletePlan(scope.draft);
+    const last=sent.at(-1).payload;
+    update({ack:{...last,token:'anderer-client'}});
+    assert.equal(scope.draft.id,a.id);
+    update({ack:last});
+    assert.equal(scope.draft,null);assert.match(scope.notice,/Abend.*gelöscht/);
 });

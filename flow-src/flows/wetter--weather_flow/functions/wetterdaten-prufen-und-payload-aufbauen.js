@@ -11,7 +11,18 @@ const times = Array.isArray(hourly.time) ? hourly.time : [];
 const sunshine = Array.isArray(hourly.sunshine_duration) ? hourly.sunshine_duration : [];
 const temperatures = Array.isArray(hourly.temperature_2m) ? hourly.temperature_2m : [];
 const clouds = Array.isArray(hourly.cloud_cover) ? hourly.cloud_cover : [];
-const rainProbability = Array.isArray(hourly.precipitation_probability) ? hourly.precipitation_probability : [];
+// Alle Mengen gelten für die am Zeitstempel endende Stunde.
+const amount = value => Number.isFinite(value) && value >= 0 ? value : null;
+const hourlyPrecipitation = index => {
+    const rain = amount(hourly.rain?.[index]);
+    const showers = amount(hourly.showers?.[index]);
+    const probability = hourly.precipitation_probability?.[index];
+    return {
+        PrecipitationProbabilityPercent: Number.isFinite(probability) ? clampPercent(probability) : null,
+        RainIncludingShowersMm: rain === null || showers === null ? null : rain + showers,
+        SnowfallCm: amount(hourly.snowfall?.[index])
+    };
+};
 const weatherCodes = Array.isArray(hourly.weather_code) ? hourly.weather_code : [];
 const daily = data.daily || {};
 const dailyDates = Array.isArray(daily.time) ? daily.time : [];
@@ -122,7 +133,7 @@ const forecastNext6Hours = futureIndexes.map(item => ({
     IsDaylight: daylightSecondsForInterval(times[item.index]) > 0,
     TemperatureC: Number(temperatures[item.index]) || 0,
     CloudCoverPercent: clampPercent(clouds[item.index]),
-    PrecipitationProbabilityPercent: clampPercent(rainProbability[item.index]),
+    ...hourlyPrecipitation(item.index),
     WeatherCode: Number(weatherCodes[item.index]) || 0
 }));
 const numeric = value => typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -131,7 +142,7 @@ const dashboardHours = times.map((value,i) => {
     const seconds = duration !== null && duration >= 0 && duration <= 3600 ? sunshineSeconds(duration,value) : null;
     return {StartEpoch: +parsedTimes[i]-3600000, SunshinePercent: seconds===null?null:clampPercent(seconds/36),
         SunshineMinutes:seconds===null?null:Math.round(seconds/6)/10, TemperatureC:numeric(temperatures[i]),
-        CloudCoverPercent:numeric(clouds[i]), PrecipitationProbabilityPercent:numeric(rainProbability[i]),
+        CloudCoverPercent:numeric(clouds[i]), ...hourlyPrecipitation(i),
         IsDaylight: daylightSecondsForInterval(value)>0};
 });
 const todayIndex=solarDateKeys.indexOf(localText(now).slice(0,10));

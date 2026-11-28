@@ -215,7 +215,7 @@
   <div class="weather-head">
     <div class="weather-light" ng-class="msg.payload.DataStaleFlag ? 'offline' : (msg.payload.SunPowerExpected ? 'sun' : 'low')"></div>
     <div>
-      <div class="weather-title">Sonnenprognose Reindlmühl</div>
+      <div class="weather-title">Wettervorhersage Reindlmühl</div>
       <div class="weather-status" ng-if="!msg.payload.DataStaleFlag">{{msg.payload.SunPowerExpected ? 'Sonnenstunden vorhanden' : 'Wenig bis keine Sonne
         erwartet'}}</div>
       <div class="weather-status" ng-if="msg.payload.DataStaleFlag">Wetterdienst offline · {{msg.payload.HasLastKnownValues ? 'letzte gültige Werte' : 'keine gültigen Werte vorhanden'}}</div>
@@ -245,7 +245,9 @@
           <th>Sonnendauer</th>
           <th>Temperatur am Ende</th>
           <th>Wolken am Ende</th>
-          <th>Regenrisiko</th>
+          <th>Niederschlagsrisiko</th>
+          <th>Regen inkl. Schauer</th>
+          <th>Neuschnee</th>
         </tr>
       </thead>
       <tbody>
@@ -255,13 +257,16 @@
           <td class="sun-cell" data-label="Sonnendauer">{{hour.SunshinePercent == null ? "—" : hour.SunshinePercent + " % · " + (hour.SunshineMinutes | number:1) + " min"}}</td>
           <td data-label="Temperatur am Ende">{{hour.TemperatureC == null ? "—" : (hour.TemperatureC | number:1) + " °C"}}</td>
           <td data-label="Wolken am Ende">{{hour.CloudCoverPercent == null ? "—" : hour.CloudCoverPercent + " %"}}</td>
-          <td data-label="Regenrisiko">{{hour.PrecipitationProbabilityPercent == null ? "—" : hour.PrecipitationProbabilityPercent + " %"}}</td>
+          <td data-label="Niederschlagsrisiko">{{hour.PrecipitationProbabilityPercent == null ? "—" : hour.PrecipitationProbabilityPercent + " %"}}</td>
+          <td data-label="Regen inkl. Schauer">{{hour.RainIncludingShowersMm == null ? "—" : (hour.RainIncludingShowersMm | number:1) + " mm"}}</td>
+          <td data-label="Neuschnee">{{hour.SnowfallCm == null ? "—" : (hour.SnowfallCm | number:2) + " cm"}}</td>
         </tr>
       </tbody>
     </table>
   </div>
   <p style="font-size:12px;color:var(--gh-muted)">Sonnendauer = Anteil der vollen Stunde (60 Minuten).
     Wolken = bedeckter Himmelsanteil am Stundenende. Beide Werte ergänzen sich nicht zu 100 %.
+    Regen und Neuschnee sind die erwarteten Mengen im jeweiligen Stundenintervall. Das Niederschlagsrisiko gilt für alle Niederschlagsarten.
     „Jetzt“ markiert die laufende Stunde. Die Sonnenwerte stammen aus dem Wettermodell.</p>
   <div class="weather-legend">
     <span><i class="legend-dot legend-yellow"></i>Sonnenstunden vorhanden</span><span><i class="legend-dot legend-grey"></i>wenig bis keine Sonne</span>

@@ -2,7 +2,7 @@
 
 const locations = [
     ['haus','HAUS','home'], ['wohnzimmer','WOHNZIMMER','weekend'], ['kitchen','KÜCHE','kitchen'],
-    ['vorhaus','VORHAUS','fa-sign-in'], ['oben','OBEN','fa-level-up'], ['bad','BAD','fa-tint'],
+    ['vorhaus','VORHAUS','fa-sign-in'], ['vorraum','VORRAUM','fa-key'], ['oben','OBEN','fa-level-up'], ['bad','BAD','fa-tint'],
     ['wc','WC','wc'], ['kinderzimmer','KINDERZIMMER','child_care'], ['sissi','Sissis Zimmer','girl'],
 ];
 function roomList(state) {

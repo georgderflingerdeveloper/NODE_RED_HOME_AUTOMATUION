@@ -196,3 +196,16 @@ test('Geräteerkennung erscheint automatisch, behält Zuordnungen und löst kein
  assert.deepEqual(new Scheduler(engine.state).status(Date.now()).discovered,rows);
  assert.deepEqual(engine.state.targets,[]);assert.equal(engine.state.revision,0);
 });
+
+test('Löschen entfernt nur den gewählten Plan und wiederholt keine unveränderte Helligkeitsvorgabe',()=>{
+    const {engine,now}=setup();
+    const original=structuredClone(engine.state.plans[0]);
+    save(engine,{...original,id:'second',name:'Zweiter Plan',enabled:false},now);
+    const request={topic:'scheduler/manage',payload:{command:'Delete',id:'second',revision:engine.state.revision,token:'delete-second'}};
+    const result=engine.handle(request,now);
+    assert.deepEqual(result.commands,[]);
+    assert.deepEqual(engine.state.plans,[original]);
+    assert.equal(result.status.ack.token,request.payload.token);
+    assert.deepEqual(new Scheduler(engine.state).state.plans,[original]);
+    assert.throws(()=>engine.handle({...request,payload:{...request.payload,revision:engine.state.revision}},now),/nicht mehr vorhanden/);
+});

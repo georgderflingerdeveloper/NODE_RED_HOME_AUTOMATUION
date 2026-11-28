@@ -5,7 +5,7 @@
 .gh-profile dialog{background:var(--gh-card,#303030);color:inherit;width:min(460px,calc(100vw - 24px));box-sizing:border-box;max-height:90dvh;overflow:auto;border-radius:16px;border:1px solid var(--gh-border,#666);padding:18px}
 .gh-profile dialog::backdrop{background:#101418a8;backdrop-filter:blur(3px)}.gh-profile header{display:flex;align-items:center;justify-content:space-between}.gh-profile h3{margin:0}.gh-profile>button{width:100%;text-align:left}
 </style>
-<div class="gh-profile"><button type="button" aria-haspopup="dialog" ng-click="openRamp($event)">Lichtprofil und Rampenbetrieb</button>
+<div class="gh-profile"><button type="button" aria-haspopup="dialog" data-search-opens="Rampenbetrieb in der Küche" ng-click="openRamp($event)">Lichtprofil und Rampenbetrieb</button>
 <dialog aria-label="Rampenbetrieb in der Küche"><header><h3>Küche · Lichtprofil</h3><button type="button" aria-label="Schließen" ng-click="closeRamp()">✕</button></header>
 <label>Profil<select ng-model="form.name" ng-options="s for s in info.scenes" ng-change="loadProfile()"></select></label>
 <label><input type="checkbox" ng-model="form.enabled" ng-change="edited()"> Rampenbetrieb</label>

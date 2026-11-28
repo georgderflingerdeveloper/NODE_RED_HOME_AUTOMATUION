@@ -412,6 +412,28 @@
     ]
   },
   {
+    "id": "power_learn_ui",
+    "type": "ui_template",
+    "z": "kosten_flow",
+    "group": "power_learn_group",
+    "name": "Geräte-Leistungsermittlung",
+    "order": 1,
+    "width": 14,
+    "height": 0,
+    "format": {
+      "$flowSource": "flows/kosten--kosten_flow/templates/geraete-leistung.html"
+    },
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": false,
+    "templateScope": "local",
+    "x": 600,
+    "y": 700,
+    "wires": [
+      []
+    ]
+  },
+  {
     "id": "gallery_effects_ui",
     "type": "ui_template",
     "z": "kosten_flow",

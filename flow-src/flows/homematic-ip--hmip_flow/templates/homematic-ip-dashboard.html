@@ -40,6 +40,25 @@
   <div><small>Status unbekannt</small><strong>{{summary.stale}}</strong></div>
  </div>
  <p class="hmip-alert" ng-if="attention.length">Prüfen: {{attention.join(' · ')}}</p>
+ <section aria-label="Homematic Raumtemperaturen" class="hmip-temperatures">
+  <h3>Raumtemperaturen</h3>
+  <small>Wiener Zeit · Tag 06–24 Uhr · Nacht 00–06 Uhr</small>
+  <div ng-if="state.temperatures">
+   <small>Warngrenzen · Tag {{state.temperatures.limits.day.min}}–{{state.temperatures.limits.day.max}} °C · Nacht {{state.temperatures.limits.night.min}}–{{state.temperatures.limits.night.max}} °C</small>
+   <div class="hmip-grid">
+    <article class="hmip-card" ng-repeat="r in state.temperatures.rooms track by r.name">
+     <h4>{{r.name}}</h4>
+     <p ng-if="r.latest">Letzte Messung <strong>{{degrees(r.latest.value)}}</strong> · {{viennaTime(r.latest.at)}}<span ng-if="r.latest.valve"> · am Heizventil</span></p>
+     <div ng-repeat="period in ['night','day']">
+      <strong>{{period==='day'?'Tag':'Nacht'}} · {{periodDate(state.temperatures.periods[period])}}</strong>
+      <p ng-if="r[period]">Min. {{degrees(r[period].min)}} · Max. {{degrees(r[period].max)}}<small>{{r[period].count}} Messzeitpunkte<span ng-if="r[period].valve"> · mit Ventilmessung</span></small></p>
+      <p ng-if="!r[period]">Keine Messwerte</p>
+     </div>
+    </article>
+   </div>
+  </div>
+  <p ng-if="!state.temperatures.rooms.length">Keine Raumtemperaturen verfügbar.</p>
+ </section>
  <details><summary>Geräte und Messwerte ansehen ({{state.rows.length}})</summary>
  <div class="hmip-toolbar">
   <input ng-model="query" aria-label="Geräte durchsuchen" placeholder="Name, Raum, Seriennummer …">
@@ -81,6 +100,11 @@
  }
  function filterRows(){var q=scope.query.toLocaleLowerCase('de');scope.visibleRows=scope.state.rows.filter(function(d){return (!scope.room||d.rooms===scope.room)&&(!scope.warningsOnly||scope.deviceStatus(d)!=='Online'||d.lowBattery===true)&&(!q||[d.name,d.rooms,d.serial,d.model].join(' ').toLocaleLowerCase('de').indexOf(q)!==-1);});}
  scope.$watch('query',filterRows);scope.$watch('room',filterRows);scope.$watch('warningsOnly',filterRows);
+ const temperatureFormat=new Intl.NumberFormat('de-AT',{minimumFractionDigits:1,maximumFractionDigits:2});
+ const measurementTime=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ scope.degrees=v=>temperatureFormat.format(v)+' °C';
+ scope.viennaTime=v=>measurementTime.format(v);
+ scope.periodDate=v=>v?v.split('-').reverse().join('.'):'';
  scope.tri=function(v){return v===true?'TRUE':v===false?'FALSE':'Unbekannt';};
  scope.display=function(v){return v===true?'TRUE':v===false?'FALSE':v===null?'—':v;};
  scope.qualityText=function(d){return {current:'Abgefragt',stale:'Veraltet',offline:'Offline',missing:'Nicht mehr gemeldet'}[d.quality]||'Unbekannt';};

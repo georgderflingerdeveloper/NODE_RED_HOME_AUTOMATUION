@@ -19,8 +19,8 @@
  </div>
  <div class="meter-grid wb-grid">
   <div class="meter-value">Ladeleistung · 1-min-Mittel<strong>{{fmt(sample.power_kw,'kW')}}</strong></div>
-  <div class="meter-value">Energie der Ladung<strong>{{fmt(sample.energy_kwh,'kWh')}}</strong></div>
-  <div class="meter-value">Ladedauer<strong>{{duration(sample.duration_s)}}</strong></div>
+  <div class="meter-value">Energie am Wallboxzähler<strong>{{fmt(sample.energy_kwh,'kWh')}}</strong></div>
+  <div class="meter-value">Ladezeit am Wallboxzähler<strong>{{duration(sample.duration_s)}}</strong></div>
  </div>
  <dl class="wb-details" ng-if="sample">
   <dt ng-if="sample.started_at">Ladebeginn · ca.</dt><dd ng-if="sample.started_at">{{when(sample.started_at)}}</dd>
@@ -32,19 +32,6 @@
  </dl>
  <h3>Zuletzt in der Wallbox gespeichert</h3>
  <div>Letzte Ladung <b>{{fmt(sample.previous_kwh,'kWh')}}</b> · Vorletzte <b>{{fmt(sample.penultimate_kwh,'kWh')}}</b></div>
- <h3>Historischer Verlauf</h3>
- <div class="meter-controls">
-  <label>Messgröße<select ng-model="metric" ng-options="key as group.label for (key,group) in groups" ng-change="reload()"></select></label>
-  <label>Zeitraum<select ng-model="hours" ng-options="r.hours as r.label for r in ranges" ng-change="resetRange()"></select></label>
-  <button type="button" ng-click="shift(-1)" aria-label="Vorheriger Zeitraum">←</button>
-  <button type="button" ng-click="shift(1)" ng-disabled="!until" aria-label="Nächster Zeitraum">→</button>
-  <button type="button" ng-click="resetRange()">Jetzt</button>
- </div>
- <p ng-if="data">{{when(data.start)}} – {{when(data.end)}}</p>
- <p role="alert" ng-if="meterError">{{meterError}}</p>
- <canvas role="img" aria-label="Zeitverlauf der gewählten Wallbox-Messgröße"></canvas>
- <p ng-if="data && !hasValues">Keine Messwerte in diesem Zeitraum.</p>
- <div class="meter-legend"><span ng-repeat="label in groups[metric].lines track by $index"><i ng-style="{'background-color':colors[$index]}"></i>{{label}}</span></div>
  <h3>Ladekosten</h3>
  <div class="meter-controls">
   <label>Stichtag<input type="date" ng-model="chargeDate" ng-change="reload()"></label>
@@ -60,31 +47,60 @@
  <tbody><tr ng-repeat="v in billPeriod.vehicles"><th>{{v.vehicle}}</th><td>{{v.count}}</td><td>{{fmt(v.kwh,'kWh')}}</td><td>{{cost(v)}}</td></tr></tbody></table>
  <p ng-if="billPeriod.comparison.count">Hyundai-Vergleich · {{billPeriod.comparison.count}} abgeschlossene Ladung(en) mit App-Wert nach Enddatum: Wallbox {{fmt(billPeriod.comparison.wallbox_kwh,'kWh')}}, myHyundai {{fmt(billPeriod.comparison.app_kwh,'kWh')}}, Differenz {{fmt(billPeriod.comparison.wallbox_kwh-billPeriod.comparison.app_kwh,'kWh')}}.</p>
  <p ng-if="billPeriod.total.missing>0">Tarif fehlt für {{fmt(billPeriod.total.missing,'kWh')}}. Bisher zugeordnet: {{money(billPeriod.total.eur)}}.</p></div>
- <h3>Ladungen · {{periodLabels[period]}}</h3>
+ <h3>Einzelne Ladungen · {{periodLabels[period]}}</h3>
+ <p>Neue Ladungen erhalten die Vorgabe Hyundai. Tippe auf das Fahrzeug, um die Zuordnung zu ändern.</p>
  <p ng-if="data && !data.calendarSessions.length">Keine aufgezeichnete Ladung in diesem Zeitraum.</p>
- <article class="wb-charge" ng-repeat="s in data.calendarSessions track by s.id">
-  <div class="wb-statusline"><b>{{s.vehicle==='Offen'?'Fahrzeug offen':s.vehicle}}</b><b>{{s.cost_eur===null?'Preis unvollständig':money(s.cost_eur)}}</b></div>
-  <div>{{when(s.started_at)}} – {{s.ended_at ? when(s.ended_at) : (connection.state==='online'?'läuft':'zuletzt offen')}}</div>
-  <div>{{duration(s.duration_s)}} · {{fmt(s.energy_kwh,'kWh')}}<span ng-if="s.incomplete"> · Messlücke</span></div>
-  <small ng-if="s.cost_eur===null">Bepreist: {{fmt(s.priced_kwh,'kWh')}} · {{money(s.partial_eur)}}</small>
-  <div ng-if="s.app_kwh!==null">myHyundai {{fmt(s.app_kwh,'kWh')}} · Wallbox minus App {{fmt(s.energy_kwh-s.app_kwh,'kWh')}}</div>
-  <button type="button" ng-click="editCharge(s)">{{s.vehicle==='Offen'?'Fahrzeug zuordnen':'Zuordnung bearbeiten'}}</button>
-  <form class="meter-controls" ng-if="edit.id===s.id" ng-submit="saveCharge()">
-   <label>Fahrzeug<select ng-model="edit.vehicle"><option>Offen</option><option>Hyundai</option><option>MG</option></select></label>
-   <label ng-if="edit.vehicle==='Hyundai' && s.ended_at">myHyundai · Energie dieser Ladung (kWh)<input type="number" min="0" max="1000" step="any" ng-model="edit.app"></label>
-   <button type="submit" ng-disabled="saving">Speichern</button><button type="button" ng-disabled="saving" ng-click="cancelCharge()">Abbrechen</button>
-  </form>
- </article>
+ <table class="wb-sessions" ng-if="data.calendarSessions.length" aria-label="Einzelne Ladungen">
+  <tbody><tr ng-repeat="s in data.calendarSessions track by s.id"><td>
+   <div class="wb-charge-heading">
+    <button type="button" ng-click="editCharge(s)" aria-label="Fahrzeug für Ladung {{s.id}} bearbeiten">{{s.vehicle}}</button>
+    <span ng-if="s.vehicle_source==='default'">Vorgabe</span>
+    <span ng-if="!s.ended_at">{{connection.state==='online'?'Läuft':'Zuletzt offen'}}</span>
+    <span ng-if="s.incomplete">Messlücke</span>
+   </div>
+   <dl class="wb-charge-values">
+    <dt>Dauer</dt><dd>{{chargeDuration(s.duration_s)}}</dd>
+    <dt>Energie</dt><dd>{{fmt(s.energy_kwh,'kWh')}}</dd>
+    <dt>Preis</dt><dd>{{s.cost_eur===null?'Tarif fehlt':money(s.cost_eur)}}<small ng-if="s.cost_eur===null && s.priced_kwh>0">{{money(s.partial_eur)}} für {{fmt(s.priced_kwh,'kWh')}}</small></dd>
+   </dl>
+   <p ng-if="s.app_kwh!==null">myHyundai {{fmt(s.app_kwh,'kWh')}} · Differenz {{fmt(s.energy_kwh-s.app_kwh,'kWh')}}</p>
+   <details>
+    <summary>Ladezeiten</summary>
+    <dl class="wb-charge-values">
+     <dt>Beginn</dt><dd><time ng-attr-datetime="{{s.started_at}}">{{chargeTime(s.started_at)}}</time></dd>
+     <dt>Ende</dt><dd><time ng-if="s.ended_at" ng-attr-datetime="{{s.ended_at}}">{{chargeTime(s.ended_at)}}</time><span ng-if="!s.ended_at">Noch offen</span></dd>
+    </dl>
+   </details>
+   <form ng-if="edit.id===s.id" class="meter-controls" ng-submit="saveCharge()">
+    <label>Fahrzeug<select ng-model="edit.vehicle"><option>Offen</option><option>Hyundai</option><option>MG</option></select></label>
+    <label ng-if="edit.vehicle==='Hyundai' && s.ended_at">myHyundai · Energie dieser Ladung (kWh)<input type="number" min="0" max="1000" step="any" ng-model="edit.app"></label>
+    <button type="submit" ng-disabled="saving">Speichern</button><button type="button" ng-disabled="saving" ng-click="cancelCharge()">Abbrechen</button>
+   </form>
+  </td></tr></tbody>
+ </table>
  <p ng-if="data.calendarSessions.length">Pro Ladung steht der Gesamtpreis. Die Kalenderübersicht verteilt grenzüberschreitende Ladungen nach Ladezeit und Energiezuwachs.</p>
  <p role="status" aria-live="polite" ng-if="chargeNotice">{{chargeNotice}}</p>
+ <h3>Historischer Verlauf</h3>
+ <div class="meter-controls">
+  <label>Messgröße<select ng-model="metric" ng-options="key as group.label for (key,group) in groups" ng-change="reload()"></select></label>
+  <label>Zeitraum<select ng-model="hours" ng-options="r.hours as r.label for r in ranges" ng-change="resetRange()"></select></label>
+  <button type="button" ng-click="shift(-1)" aria-label="Vorheriger Zeitraum">←</button>
+  <button type="button" ng-click="shift(1)" ng-disabled="!until" aria-label="Nächster Zeitraum">→</button>
+  <button type="button" ng-click="resetRange()">Jetzt</button>
+ </div>
+ <p ng-if="data">{{when(data.start)}} – {{when(data.end)}}</p>
+ <p role="alert" ng-if="meterError">{{meterError}}</p>
+ <canvas role="img" aria-label="Zeitverlauf der gewählten Wallbox-Messgröße"></canvas>
+ <p ng-if="data && !hasValues">Keine Messwerte in diesem Zeitraum.</p>
+ <div class="meter-legend"><span ng-repeat="label in groups[metric].lines track by $index"><i ng-style="{'background-color':colors[$index]}"></i>{{label}}</span></div>
 </section>
 <script>
 (function(scope){
  scope.groups={
   power:{label:'Mittlere Ladeleistung',unit:'kW',lines:['Ladeleistung · 1-min-Mittel']},
-  energy:{label:'Energie der Ladung',unit:'kWh',lines:['Energie seit Ladebeginn']},
+  energy:{label:'Energie am Wallboxzähler',unit:'kWh',lines:['Ladeenergie am Gerätezähler']},
   current:{label:'Stromvorgabe und Limit',unit:'A',lines:['Stromvorgabe','Stromlimit']},
-  duration:{label:'Ladezeit',unit:'min',lines:['Ladezeit seit Beginn']},
+  duration:{label:'Ladezeit',unit:'min',lines:['Ladezeit am Gerätezähler']},
   temperature:{label:'Gerätetemperatur',unit:'°C',lines:['Temperatur']}
  };
  scope.statusLabels={loading:'Verbindung wird geprüft …',online:'Wallbox online',offline:'Wallbox offline',unknown:'Wallboxstatus unbekannt'};
@@ -102,7 +118,14 @@
  scope.fault=code=>faults[code] || 'Fehlercode '+code;
  scope.duration=s=>Number.isFinite(s)?[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':'):'—';
 
- scope.period='day';
+ const chargeTimestamp=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',dateStyle:'medium',timeStyle:'medium'});
+ scope.chargeTime=value=>value?chargeTimestamp.format(new Date(value)):'—';
+ scope.chargeDuration=seconds=>{
+  if(!Number.isFinite(seconds))return '—';
+  const hours=Math.floor(seconds/3600), minutes=Math.floor(seconds/60)%60, rest=seconds%60;
+  return [hours && hours+' h',minutes && minutes+' min',rest && rest+' s'].filter(Boolean).join(' ') || '0 s';
+ };
+ scope.period='month';
  scope.periodLabels={day:'Tag',week:'Woche',month:'Monat'};
  const euro=new Intl.NumberFormat('de-AT',{style:'currency',currency:'EUR'});
  scope.money=n=>Number.isFinite(n)?euro.format(n):'—';

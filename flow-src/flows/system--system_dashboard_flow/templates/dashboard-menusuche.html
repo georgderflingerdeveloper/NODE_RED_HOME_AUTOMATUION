@@ -40,6 +40,15 @@
     background:var(--gh-card,#333); color:var(--gh-muted,#ccc);
   }
   .dashboard-element-match { outline: 3px solid #ffca55 !important; outline-offset: -2px; scroll-margin: 64px; }
+  #dashboard-menu-search:has(input:not([hidden])), #dashboard-page-search:has(input:not([hidden])) {
+    flex-wrap:wrap; width:min(32rem,calc(100% - 20px));
+  }
+  #dashboard-menu-search input:not([hidden]), #dashboard-page-search input:not([hidden]) { flex:1; width:6em; }
+  .gh-search-results { flex-basis:100%; max-height:min(42vh,22rem); overflow:auto; overscroll-behavior:contain; }
+  .gh-search-results button { display:block; width:100%; text-align:left; font:inherit; padding:7px 9px;
+    background:var(--gh-card,#333); color:inherit; border:0; border-bottom:1px solid var(--gh-border,#777);
+    cursor:pointer; white-space:normal; overflow-wrap:anywhere; }
+  .gh-search-results button:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
 </style>
 <script>
 (function() {
@@ -58,6 +67,14 @@
   }
 
 
+
+  const searchModule = import('/home-automation/dashboard-search.mjs');
+  function attachResults(form, menu) {
+    searchModule.then(module => {
+      const list = document.querySelector("md-sidenav md-list");
+      if (list && form.isConnected) module.attachResults(form,list,{submit:menu});
+    }).catch(() => { form.querySelector("[role=status]").textContent = "Suchkatalog konnte nicht geladen werden."; });
+  }
 
   function installToggle(form, input) {
     var toggle = form.querySelector("button[type=button]");
@@ -131,12 +148,12 @@
         if (scroll) current.scrollIntoView({block: "center"});
       }
       status.textContent = current ? (index + 1) + " von " + matches.length
-        : queryTerms(input).length ? "Kein Treffer" : "";
+        : queryTerms(input).length ? "Kein Treffer im Bereich" : "";
       form.querySelector("button[type=submit]").hidden = matches.length < 2;
     }
 
     installToggle(form, input);
-    input.addEventListener("input", function() { update(false, true); });
+    input.addEventListener("input", function() { update(false, false); });
     form.addEventListener("submit", function(event) {
       event.preventDefault();
       update(true, true);
@@ -149,6 +166,7 @@
       }, 250);
     });
     changes.observe(content, {subtree: true, childList: true, characterData: true});
+    attachResults(form,false);
     return input;
   }
 
@@ -163,7 +181,7 @@
     form.innerHTML = '<button class="menu-search-toggle" type="button" aria-controls="dashboard-menu-search-input" ' +
       'aria-expanded="false" aria-label="Menüsuche" title="Menü durchsuchen"><span class="material-icons" aria-hidden="true">search</span></button>' +
       '<input hidden id="dashboard-menu-search-input" type="search" aria-label="Dashboard-Menü durchsuchen" ' +
-      'placeholder="Wo ist das Kinderzimmer?" autocomplete="off">' +
+      'placeholder="Begriff oder Funktion suchen" autocomplete="off">' +
       '<span role="status"></span>';
     list.before(form);
 
@@ -178,46 +196,8 @@
     }, true);
 
     var input = form.querySelector("input");
-    var status = form.querySelector("[role=status]");
-
     installToggle(form, input);
-
-    function highlight(scrollToMatch) {
-      var terms = queryTerms(input);
-      var results = Array.from(list.querySelectorAll("md-list-item")).map(function(item) {
-        var label = normalize(item.querySelector("p")?.textContent || "");
-        var score = 0;
-        if (terms.length && terms.every(function(term) { return label.includes(term); })) {
-          score = label === terms.join(" ") ? 2 : 1;
-        }
-        return {item: item, score: score};
-      });
-      var best = Math.max(0, ...results.map(function(result) { return result.score; }));
-      var matches = [];
-      results.forEach(function(result) {
-        var match = best > 0 && result.score === best;
-        result.item.classList.toggle("dashboard-search-match", match);
-        if (match) matches.push(result.item);
-      });
-      status.textContent = !terms.length ? "" : matches.length
-        ? matches.length === 1 ? "1 Treffer" : matches.length + " Treffer"
-        : "Kein Treffer";
-      if (scrollToMatch && matches[0]) matches[0].scrollIntoView({block: "nearest"});
-    }
-
-    input.addEventListener("input", function() { highlight(true); });
-    form.addEventListener("submit", function(event) {
-      event.preventDefault();
-      var match = list.querySelector(".dashboard-search-match button");
-      if (!match) return;
-      match.click();
-      setTimeout(function() {
-        var field = installPageSearch();
-        if (field) field.form.querySelector(".page-search-toggle").focus();
-      }, 350);
-    });
-    var items = new MutationObserver(function() { highlight(false); });
-    items.observe(list, {childList: true, subtree: true, characterData: true});
+    attachResults(form,true);
     return true;
   }
 

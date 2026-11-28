@@ -10,6 +10,7 @@ import pwm from '../nodes/light-output-http.cjs';
 test('Haus-Aus merkt nur gemeldete Lichtkreise, auch über ein wiederholtes Aus und einen Neustart',async t => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(),'house-memory-'));
     t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+    let stops = 0;
     let eastOn = true, entryOn = true;
     const commands = [];
     t.mock.method(io,'sample',async side => side === 'east' ? {
@@ -26,7 +27,7 @@ test('Haus-Aus merkt nur gemeldete Lichtkreise, auch über ein wiederholtes Aus 
         nodes:{
             registerType(type,ctor){HouseLights=ctor;},
             createNode(node){node.on=(type,handler)=>{node[type]=handler;}; node.send=outputs=>sent.push(outputs);},
-            getNode(id){if(id==='vorraum_outputs')return {context:()=>({get:()=>({state:entryOn?'on':'off',validUntil:Date.now()+5000})})};}
+            getNode(id){if(id==='datenbank_history_store')return {stopGallery(){stops++;}};if(id==='vorraum_outputs')return {context:()=>({get:()=>({state:entryOn?'on':'off',validUntil:Date.now()+5000})})};}
         }
     });
     const node = new HouseLights({});
@@ -45,5 +46,6 @@ test('Haus-Aus merkt nur gemeldete Lichtkreise, auch über ein wiederholtes Aus 
     assert.deepEqual(commands,[{id:'down-1',on:true}]);
     assert.deepEqual(sent.filter(outputs=>outputs[1]).map(outputs=>outputs[1]),[{topic:'vorraum/set',payload:true}]);
     assert.ok(sent.every(outputs=>!outputs[0] && !outputs[2] && !outputs[3]));
+    assert.equal(stops,2);
     restarted.close();
 });

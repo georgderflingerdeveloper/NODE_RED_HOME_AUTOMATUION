@@ -1,5 +1,21 @@
 <style>
-  .cost-dashboard-group { width:calc(100vw - 220px) !important; max-width:none !important; }
+  #Tab_KOSTEN, #Tab_KOSTEN ui-card-panel, #Tab_KOSTEN .nr-dashboard-cardpanel,
+  #Tab_KOSTEN .nr-dashboard-cardcontainer, #Tab_KOSTEN md-card.nr-dashboard-template {
+    position: relative !important; inset: auto !important; transform: none !important;
+    width: 100% !important; max-width: 100%; min-width: 0; height: auto !important;
+    box-sizing: border-box;
+  }
+  #Tab_KOSTEN ui-card-panel { display: block; }
+  #Tab_KOSTEN .nr-dashboard-cardcontainer { display: flex; flex-direction: column; gap: 8px; }
+  #Tab_KOSTEN md-card.nr-dashboard-template { margin: 0; }
+  @media (max-width: 700px) {
+    body:has(#Tab_KOSTEN) md-sidenav.md-locked-open { position: absolute !important; z-index: 65 !important; }
+    body:has(#Tab_KOSTEN) md-sidenav.md-locked-open.md-closed {
+      transform: translateX(-110%) !important; visibility: hidden !important;
+    }
+    body:has(#Tab_KOSTEN) button[aria-label="menu button"] { display: inline-flex !important; }
+  }
+  .cost-dashboard-group { container-type:inline-size; }
   .cost-dashboard-grid { width:100% !important; min-height:calc(100vh - 118px) !important; min-height:calc(100dvh - 118px) !important; }
   .cost-dashboard-widget { width:100% !important; height:auto !important; min-height:calc(100vh - 145px) !important; min-height:calc(100dvh - 145px) !important; left:0 !important; }
   .cost-dashboard-template { height:auto !important; min-height:inherit !important; }
@@ -75,15 +91,13 @@
   .cost-badge.online { color:#b9ffdc; background:#14613f; }
   .cost-badge.offline { color:#ffd1c7; background:#71342d; }
   .cost-source-detail { margin-top:7px; color:var(--gh-muted,#c6c6c6); font-size:11px; line-height:1.45; }
-  @media(max-width:900px) {
-    .cost-dashboard-group { width:calc(100vw - 20px) !important; margin-right:10px !important; margin-left:10px !important; }
+  @container (max-width: 900px) {
     .cost-head { grid-template-columns:repeat(2,1fr); }
     .cost-forecast-grid { grid-template-columns:repeat(2,1fr); }
     .cost-anchor-grid { grid-template-columns:repeat(2,1fr); }
     .cost-diagnostics { grid-template-columns:1fr; }
   }
-  @media(max-width:600px) {
-    .cost-dashboard-group { width:calc(100vw - 12px) !important; margin-right:6px !important; margin-left:6px !important; }
+  @container (max-width: 760px) {
     .cost-dashboard-grid { min-height:calc(100dvh - 96px) !important; }
     .cost-dashboard-widget { min-height:calc(100dvh - 118px) !important; }
     .cost-card { min-height:calc(100dvh - 128px); padding:0 2px 12px; }
@@ -148,12 +162,26 @@
 .cost-chart-toolbar {display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .cost-chart-toolbar label {flex-direction:row;align-items:center;}
 .cost-chart-scroll {overflow-x:auto;overscroll-behavior-x:contain;}
-.cost-chart-svg {display:block;width:100%;min-width:620px;height:340px;touch-action:pan-y;color:var(--gh-muted,#c6c6c6);cursor:crosshair;}
+.cost-chart-svg {display:block;width:100%;min-width:0;height:clamp(190px,32vw,340px);touch-action:pan-y pinch-zoom;color:var(--gh-muted,#c6c6c6);cursor:crosshair;}
 .cost-chart-scroll:focus-visible {outline:2px solid #b6f29c;}
 .cost-range-editor label.cost-chart-slider-label {display:flex;width:100%;margin:10px 0;box-sizing:border-box;}
 .cost-range-editor input.cost-chart-slider {display:block;width:100%;height:44px;margin:8px 0;padding:0;border:0;background:transparent;accent-color:#a4f6a0;cursor:ew-resize;}
 .cost-chart-readout {min-height:32px;margin:10px 0;font-size:16px;}
 .cost-chart-note {font-size:12px;}
+  .cost-card, .cost-range-editor { overflow-wrap:anywhere; }
+  .cost-forecast-head, .cost-anchor-head, .cost-periods { flex-wrap:wrap; }
+  @container (max-width: 760px) {
+    .cost-kpi-value, .cost-range-price { white-space:normal; }
+    .cost-periods button { overflow-wrap:anywhere; }
+    .cost-row td { display:block; font-size:.92rem; }
+    .cost-row td::before { display:block; margin-bottom:3px; }
+    .cost-range-editor input, .cost-range-editor button { max-width:100%; box-sizing:border-box; }
+    .cost-chart-svg text { font-size:22px; }
+    .cost-chart-svg text[x="60"] { text-anchor:start; transform:translateX(-58px); }
+    .cost-chart-svg g:nth-of-type(even) text[y="305"],
+    .cost-chart-svg g:nth-of-type(even) text[y="323"] { visibility:hidden; }
+    .cost-chart-svg text[x="980"] { text-anchor:end; }
+  }
 </style>
 
 
@@ -221,7 +249,7 @@
     <label class="cost-chart-note cost-chart-slider-label">Zeitraum verschieben <input class="cost-chart-slider" type="range" min="0" max="1000" step="1" ng-model="chart.position" ng-change="slidePriceChart(chart.position)" aria-label="Sichtbaren Zeitraum verschieben"></label>
     <p class="cost-chart-note"><span class="cost-price-tag price-cheap">≤ {{priceBands.cheapMax}} grün</span> <span class="cost-price-tag price-medium">≤ {{priceBands.mediumMax}} gelb</span> <span class="cost-price-tag price-high">≤ {{priceBands.highMax}} orange</span> <span class="cost-price-tag price-expensive">&gt; {{priceBands.highMax}} rot</span> ct/kWh</p>
     <p class="cost-chart-note" ng-if="chart.average !== null">Gestrichelt: akkumulierter Netzbezugspreis {{rangeNumber(chart.average,2)}} ct/kWh (verbrauchsgewichtet).</p>
-    <p class="cost-chart-note">{{chart.lines.length ? 'Linie: gespeicherter Energiepreis je Tarifintervall. Lücken bedeuten fehlende oder widersprüchliche Tarife.' : 'Keine eindeutigen Tarifdaten für diesen Ausschnitt vorhanden.'}} Reine Energiepreise ohne Netzgebühren, Steuern und Zuschläge. Zoom über +/−; Verschieben über Schieberegler, Pfeile oder Tastatur. Bei 1× aktiviert der Schieberegler automatisch 2× Zoom. Auf schmalen Displays horizontal scrollbar.</p>
+    <p class="cost-chart-note">{{chart.lines.length ? 'Linie: gespeicherter Energiepreis je Tarifintervall. Lücken bedeuten fehlende oder widersprüchliche Tarife.' : 'Keine eindeutigen Tarifdaten für diesen Ausschnitt vorhanden.'}} Reine Energiepreise ohne Netzgebühren, Steuern und Zuschläge. Zoom über +/−; Verschieben über Schieberegler, Pfeile oder Tastatur. Bei 1× aktiviert der Schieberegler automatisch 2× Zoom.</p>
    </section>
    <p ng-if="rangeResult.cloud.error">{{rangeResult.cloud.error}} · Vorhandene Daten werden weiterhin ausgewertet.</p>
    <p>{{rangeResult.basis}}</p>

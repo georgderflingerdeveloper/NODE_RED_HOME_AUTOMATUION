@@ -4,6 +4,7 @@ const fs = require("node:fs");
 
 const HOUR = 3600000;
 const ENTRY = "DetectorEntryRoom";
+const ANTE = "DetectorPiAnte";
 const EAST = "DetectorPiEast";
 const WEST = "DetectorPiWest";
 const { randomUUID } = require("node:crypto");
@@ -15,8 +16,10 @@ const hourLabel = new Intl.DateTimeFormat("de-AT", {
   timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit"
 });
 
+const motionSenders = { [ANTE]: "192.168.0.125", [EAST]: "192.168.0.104", [ENTRY]: "192.168.0.190" };
+
 function readMotion(msg, received, detector) {
-  const ip = detector === EAST ? "192.168.0.104" : "192.168.0.190";
+  const ip = motionSenders[detector];
   if (msg.ip !== ip || typeof msg.payload !== "string" || msg.payload.length > 1024) return;
   let e;
   try { e = JSON.parse(msg.payload); } catch { return; }
@@ -24,7 +27,8 @@ function readMotion(msg, received, detector) {
   if (typeof e.boot !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(e.boot) ||
       !Number.isSafeInteger(e.seq) || e.seq < 1 || typeof e.ts !== "string" ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(e.ts)) return;
-  const time = Date.parse(e.ts);
+  // PIANTE sends the live edge immediately. Use the Home-PC clock for its hourly bin.
+  const time = detector === ANTE ? received : Date.parse(e.ts);
   if (!Number.isFinite(time) || time > received + 30000) return;
   return { ...e, time };
 }
@@ -131,8 +135,8 @@ module.exports = function registerMotion(RED) {
           ? dateTime.format(row.received_ms) + " · Eingang " + row.channel + " = " + row.state + " · Nr. " + row.seq
           : "Wartet auf ein Eingangstelegramm" };
       }
-      const row = lastEntryPacket.get(ENTRY);
-      return { source: "192.168.0.190 · UDP 10001", detail: row
+      const row = lastEntryPacket.get(detector);
+      return { source: motionSenders[detector] + (detector === ANTE ? " · Phidget 311893 · Eingang 3 · UDP 10001" : " · UDP 10001"), detail: row
         ? dateTime.format(row.received_ms) + " · Bewegung (Active) · Nr. " + row.seq
         : "Wartet auf ein Bewegungstelegramm" };
     }

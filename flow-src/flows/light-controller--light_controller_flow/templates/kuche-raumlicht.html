@@ -83,17 +83,17 @@ kitchen-room-outputs { display: block; }
         <option value="" disabled>Szene wählen</option>
       </select>
     </label>
-    <button type="button" class="kr-create" aria-haspopup="dialog" ng-click="openWizard($event)">
+    <button type="button" class="kr-create" aria-haspopup="dialog" data-search-opens="Szene erstellen" ng-click="openWizard($event)">
       <i class="fa fa-plus" aria-hidden="true"></i> Szene erstellen
     </button>
     <button type="button" class="kr-create" ng-if="room.scene" ng-click="planScene()">Szene planen</button>
-    <button type="button" class="kr-create" ng-click="openDelete($event)" aria-haspopup="dialog">Szene löschen</button>
+    <button type="button" class="kr-create" data-search-opens="Küchenszene löschen" ng-click="openDelete($event)" aria-haspopup="dialog">Szene löschen</button>
     <div class="kr-saved" role="status" ng-if="deleteNotice">{{deleteNotice}}</div>
     <div role="status" class="kr-saved" ng-if="createdScene">„{{createdScene}}“ wurde gespeichert.</div>
     <div class="kr-output-title">LED-Sollwerte <small>{{room.active}} von {{room.values.length}} aktiv</small></div>
     <kitchen-room-outputs ng-attr-values="{{room.values | json}}" aria-label="Berechnete LED-Ausgänge der Küche" role="list">{{outputNotice}}</kitchen-room-outputs>
   </div>
-  <dialog class="kr-wizard" aria-labelledby="kr-wizard-title">
+  <dialog data-search-section="Szene erstellen" class="kr-wizard" aria-labelledby="kr-wizard-title">
     <form ng-if="draft" ng-submit="advanceScene()" novalidate>
       <header><span>Szene erstellen · Schritt {{draft.step}} von 3</span>
         <button type="button" ng-click="closeWizard()" ng-disabled="draft.pending">Abbrechen</button>

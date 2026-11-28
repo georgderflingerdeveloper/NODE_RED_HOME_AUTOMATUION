@@ -68,6 +68,7 @@ function playbackSettings(mode,seconds,area){
 }
 function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.now,random=Math.random,timers=true}={}){
  const online=new Map();
+ let pendingWrite=null;
  let active='',teach=null,step=null,mask=null,issue='',serial=0,busy=false,next=0,index=0,target=null,closed=false,scheduledRun=false;
  db.prepare('UPDATE gallery_teach SET end=? WHERE end IS NULL').run(now());
  if(!db.prepare('PRAGMA table_info(gallery_config)').all().some(column=>column.name==='area')){
@@ -170,7 +171,8 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
    }
    const bit=Math.log2(current^desired);
    if(active==='effect'){lastChange=now();next=lastChange+c.seconds*1000;}
-   await write(lights[bit].id,!!(desired&(1<<bit)));
+   pendingWrite=write(lights[bit].id,!!(desired&(1<<bit)));
+   try {await pendingWrite;} finally {pendingWrite=null;}
    if(rev!==serial||closed)return;
    const confirmed=await read();if(rev!==serial||closed)return;
    if(teach ? confirmed!==desired : ((confirmed^desired)&selected)!==0)fail('Die Lichtsteuerung hat die Szene nicht bestätigt.');
@@ -218,7 +220,14 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
   resetSequence(c);
  }
  async function command(b){
-  if(b.action==='stop'){const w=windowKey(now(),config());if(w)db.prepare('UPDATE gallery_config SET last_window=? WHERE id=1').run(w);stop();return;}
+  if(b.action==='stop'){
+   const window=windowKey(now(),config());
+   if(window)db.prepare('UPDATE gallery_config SET last_window=? WHERE id=1').run(window);
+   stop();
+   // Haus-Aus darf erst nach einem bereits gesendeten Galerie-Schaltbefehl folgen.
+   if(pendingWrite)await pendingWrite.catch(()=>{});
+   return;
+  }
   if(b.action==='settings'){settings(b);return;}
   if(b.action==='playback'){applyPlayback(readPlayback(b));return;}
   if(b.action==='effect'||b.action==='teach')return start(b.action,{mode:b.mode,seconds:b.seconds,area:b.area,learnedId:b.learnedId,phone:b.phone,place:b.place});

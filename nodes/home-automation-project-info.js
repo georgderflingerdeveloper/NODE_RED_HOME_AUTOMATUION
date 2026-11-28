@@ -11,6 +11,8 @@ module.exports = function registerProjectInfo(RED) {
   // HTTP-Endpunkt für die Projektinformation: liefert eine JSON-Ausgabe mit
   // Versions-, Git- und Statusdaten für das aktuelle Projekt.
   if (!projectInfoRouteRegistered && RED.httpNode && typeof RED.httpNode.get === "function") {
+    RED.httpNode.get("/home-automation/dashboard-search.mjs", (_request, response) =>
+      response.set("Cache-Control", "no-cache").sendFile(require("node:path").join(__dirname, "dashboard-search.mjs")));
     RED.httpNode.get("/home-automation/project-info", (_request, response) => {
       try {
         const nodeRedVersion = typeof RED.version === "function" ? RED.version() : RED.version;

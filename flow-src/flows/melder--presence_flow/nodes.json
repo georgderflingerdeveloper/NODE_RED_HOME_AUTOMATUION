@@ -3,13 +3,14 @@
     "id": "presence_udp",
     "type": "udp in",
     "z": "presence_flow",
-    "name": "PIENTRY und PIEAST · UDP 10001",
+    "name": "PIENTRY, PIEAST und PIANTE · UDP 10001",
     "x": 160,
     "y": 100,
     "wires": [
       [
         "presence_store",
-        "presence_store_east"
+        "presence_store_east",
+        "presence_store_ante"
       ]
     ],
     "iface": "",
@@ -30,7 +31,8 @@
       [
         "presence_store",
         "presence_store_east",
-        "presence_store_west"
+        "presence_store_west",
+        "presence_store_ante"
       ]
     ],
     "props": [
@@ -241,6 +243,43 @@
     "templateScope": "local",
     "format": {
       "$flowSource": "flows/melder--presence_flow/templates/broadcast-messung.html"
+    }
+  },
+  {
+    "id": "presence_store_ante",
+    "type": "home-automation-motion",
+    "z": "presence_flow",
+    "name": "PIANTE_ · Bewegungshistorie",
+    "x": 470,
+    "y": 600,
+    "wires": [
+      [
+        "presence_widget_ante"
+      ]
+    ],
+    "databasePath": "projects/NODE_RED_HOME_AUTOMATION_SOLAR/data/home-automation.sqlite",
+    "detector": "DetectorPiAnte"
+  },
+  {
+    "id": "presence_widget_ante",
+    "type": "ui_template",
+    "z": "presence_flow",
+    "name": "PIANTE_ · Bewegungsverlauf",
+    "x": 750,
+    "y": 600,
+    "wires": [
+      []
+    ],
+    "group": "presence_group_ante",
+    "order": 1,
+    "width": "0",
+    "height": "0",
+    "storeOutMessages": true,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "format": {
+      "$flowSource": "flows/melder--presence_flow/templates/bewegungsverlauf.html"
     }
   }
 ]

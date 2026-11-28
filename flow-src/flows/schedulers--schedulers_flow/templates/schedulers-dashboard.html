@@ -33,6 +33,11 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
 .ha-scheduler .sc-links{display:grid;gap:6px;border-left:2px solid var(--gh-border,#777);margin:8px 0 8px 7px;padding-left:12px}
 .ha-scheduler .sc-links button{text-align:left;overflow-wrap:anywhere}
 .ha-scheduler .sc-links small{display:block}
+.ha-scheduler .sc-plan-controls{display:flex;align-items:stretch;flex-wrap:wrap;gap:6px}
+.ha-scheduler .sc-plan-controls>button:first-child{flex:1 1 160px}
+.ha-scheduler .sc-delete{color:var(--gh-text,#eee);border:1px solid var(--gh-border,#777)}
+.ha-scheduler .sc-actions{flex-wrap:wrap}
+.ha-scheduler .sc-actions button{flex:1 1 100px}
 .ha-scheduler .sc-select{display:flex;flex-wrap:wrap;gap:6px;min-width:0;padding:8px;border:1px solid var(--gh-border,#777)}
 .ha-scheduler .sc-select button{max-width:100%;overflow-wrap:anywhere}
 .ha-scheduler .sc-select button[aria-pressed=true]{background:var(--gh-text,#eee);color:var(--gh-card,#292929);font-weight:bold}
@@ -52,7 +57,7 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
   <div class="sc-health" role="status" title="{{health.reasons.join(' · ')}}"><span class="sc-lamp" ng-class="health.state" aria-hidden="true"></span><strong>{{health.label}}</strong><span class="sc-health-detail">{{health.reasons.join(' · ')}}</span></div>
   <div>Zeitzone: {{status.timeZone || 'Europe/Vienna'}} · <strong>{{status.enabled ? 'Automatik aktiv' : 'Automatik pausiert'}}</strong></div>
   <small ng-if="status.savedAt">Lokal gespeichert: {{formatDate(status.savedAt)}} · Google Drive: {{status.backupAt ? formatDate(status.backupAt) : 'Sicherung ausstehend'}}</small>
-  <div ng-if="notice" class="sc-notice" role="status">{{notice}}</div>
+  <div ng-if="notice || deleteNotice" class="sc-notice" role="status">{{notice || deleteNotice}}</div>
   <div class="sc-bad" ng-repeat="error in status.errors track by $index">{{error}}</div>
   <div class="sc-row"><button class="sc-primary" ng-click="startAdd()">+ Gerät hinzufügen</button><button ng-click="beginGuide()">Gerät mit Zeitplan verbinden</button><button ng-click="newPlan()">+ Zeitplan anlegen</button><button ng-click="refresh()">Liste laden</button></div>
  </div>
@@ -61,9 +66,12 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
   <p ng-if="!devices.length">Noch keine Geräte registriert.</p>
   <article ng-repeat="device in devices track by device.id">
    <div class="sc-device-head"><strong>{{device.name}}</strong><small>{{device.online?'Online':'Offline'}}</small></div>
-   <div class="sc-links"><button type="button" ng-repeat="plan in device.plans track by plan.id" ng-click="editPlan(plan)">
+   <div class="sc-links"><div class="sc-plan-controls" ng-repeat="plan in device.plans track by plan.id">
+    <button type="button" ng-click="editPlan(plan)">
     <b>{{describe(plan)}}</b> · {{plan.name}}<small>{{dayText(plan)}} · {{actionLabel(plan.action)}} · {{plan.enabled?'Aktiv':'Deaktiviert'}}</small>
-   </button><small ng-if="!device.plans.length">Kein Zeitplan zugeordnet</small></div>
+   </button>
+    <button type="button" class="sc-delete" ng-click="deletePlan(plan)" aria-label="Zeitplan löschen: {{plan.name}}">Zeitplan löschen</button>
+   </div><small ng-if="!device.plans.length">Kein Zeitplan zugeordnet</small></div>
    <button type="button" ng-click="beginGuide(device)">Zeitplan verknüpfen</button>
   </article>
   <article ng-repeat="item in status.availableDevices track by item.id">
@@ -88,7 +96,8 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
    <p>{{targetLabel(plan.target)}}</p>
    <div class="sc-health"><span class="sc-lamp" ng-class="planHealth(plan).state"></span>{{planHealth(plan).label}}</div>
    <div ng-if="plan.next">Nächste Ausführung {{formatDate(plan.next)}} · {{countdown(plan)}}</div>
-   <button class="sc-edit" ng-click="editPlan(plan)" aria-label="{{plan.name}} bearbeiten">Bearbeiten</button>
+   <div class="sc-plan-controls"><button type="button" ng-click="editPlan(plan)" aria-label="{{plan.name}} bearbeiten">Bearbeiten</button>
+    <button type="button" class="sc-delete" ng-click="deletePlan(plan)" aria-label="Zeitplan löschen: {{plan.name}}">Zeitplan löschen</button></div>
    <details><summary>Ausführungsdetails</summary><p>{{planHealth(plan).reason}} · {{plan.matchedTargets}} passende Empfänger · Priorität {{plan.priority}}</p>
     <p>{{plan.cycleText}}</p><p ng-if="plan.currentAction">Vorgabe: {{actionLabel(plan.currentAction)}}</p>
     <p>Letzter Versand: {{formatDate(plan.lastCommand.at)}} <span ng-if="plan.lastCommand">{{actionLabel(plan.lastCommand.action)}} · {{plan.lastCommand.targetId}}</span></p>
@@ -120,7 +129,12 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
    <div class="sc-row" ng-if="guideDevice().available.length"><button ng-click="guideStep('plans')">Ja, vorhandenen wählen</button><button ng-click="guideCreate()">Nein, neuen anlegen</button></div>
    <div class="sc-row" ng-if="!guideDevice().available.length"><button ng-click="guideCreate()">Ja, neuen anlegen</button><button ng-click="endGuide()">Nein, beenden</button></div>
   </div>
-  <div ng-if="guide.step==='plans'" class="sc-links"><button ng-repeat="plan in guideDevice().available track by plan.id" ng-click="guideSelect(plan)">{{plan.name}} · {{describe(plan)}} · {{actionLabel(plan.action)}}</button></div>
+  <div ng-if="guide.step==='plans'" class="sc-links">
+   <div class="sc-plan-controls" ng-repeat="plan in guideDevice().available track by plan.id"><button type="button" ng-click="guideSelect(plan)">{{plan.name}} · {{describe(plan)}} · {{actionLabel(plan.action)}}</button>
+    <button type="button" class="sc-delete" ng-click="deletePlan(plan)" aria-label="Zeitplan löschen: {{plan.name}}">Zeitplan löschen</button></div>
+   <p ng-if="!guideDevice().available.length">Kein weiterer passender Zeitplan.</p>
+   <p role="status" ng-if="deleteNotice">{{deleteNotice}}</p>
+  </div>
   <div ng-if="guide.step==='action'">
    <label>Aktion<select ng-model="draft.action.type" ng-options="a as actionNames[a] for a in guideDevice().actions" ng-change="guideActionChanged()"></select></label>
    <label ng-if="draft.action.type==='brightness'">Helligkeit (%)<input type="number" min="0" max="100" ng-model="draft.action.value"></label>
@@ -141,7 +155,7 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
   <div ng-if="guide.step==='confirm'">
    <strong>{{draft.name || actionLabel(draft.action)}}</strong><p>{{dayText(draft)}} {{describe(draft)}} · {{actionLabel(draft.action)}}</p>
    <p>Geräte: {{targetLabel(draft.target)}} · {{guide.enabled ? 'Zeitplan aktiv' : 'Zeitplan pausiert'}}</p>
-   <div class="sc-row"><button class="sc-primary" ng-disabled="guide.pending || incompatible()" ng-click="guideSave()">Ja, speichern</button><button ng-disabled="guide.pending" ng-click="guideBack()">Nein, zurück</button></div>
+   <div class="sc-row"><button class="sc-primary" ng-disabled="guide.pending || incompatible()" ng-click="guideSave()">Ja, speichern</button><button ng-disabled="guide.pending" ng-click="guideBack()">Nein, zurück</button><button type="button" class="sc-delete" ng-if="existing" ng-disabled="guide.pending" ng-click="deletePlan(draft)">Zeitplan löschen</button></div>
    <p role="alert" ng-if="incompatible()">Aktion nicht verfügbar für {{incompatible()}}.</p>
    <p role="status">{{notice}}</p>
   </div>
@@ -193,12 +207,12 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
   <div class="sc-row"><label>Gültig ab (optional)<input type="date" ng-model="fields.validFrom" ng-model-options="{timezone:'UTC'}" ng-change="syncField('validFrom')"></label><label>Gültig bis (optional)<input type="date" ng-model="fields.validUntil" ng-model-options="{timezone:'UTC'}" ng-change="syncField('validUntil')"></label></div>
   <p class="sc-muted" ng-if="draft.type==='window'">Nachtfenster: Wochentage beziehen sich auf den Beginn. Außerhalb gilt der zweite Prozentwert. 100 % = gespeicherte Szenariovorgabe; ausgeschaltetes Licht bleibt aus. Ereignisse werden nach Ausfall nicht nachgeholt. Nur registrierte, passende Empfänger erhalten Befehle.</p>
   <button type="button" ng-if="!existing" ng-disabled="editorForm.$invalid || incompatible() || (draft.target.scope==='devices' && !draft.target.ids.length) || (draft.type==='once' && timeError) || ((draft.type==='weekly'||draft.type==='window'||draft.type==='solar') && !draft.days.length)" ng-click="reviewOrSave(false)">{{guide ? 'Weiter · pausiert' : 'Pausiert speichern'}}</button>
-  <button type="button" ng-if="existing" ng-click="deletePlan()">Zeitplan löschen</button></details>
+  </details>
   <p role="alert" ng-if="incompatible()">Aktion nicht verfügbar für {{incompatible()}}.</p>
   <p role="status" ng-if="notice">{{notice}}</p>
   <p role="alert" class="sc-bad" ng-repeat="error in status.errors track by $index">{{error}}</p>
   
-  <div class="sc-actions"><button type="button" ng-click="guide ? guideBack() : closeEditor()">{{guide ? 'Zurück' : 'Zur Liste'}}</button><button type="button" class="sc-primary" ng-disabled="editorForm.$invalid || incompatible() || (draft.target.scope==='devices' && !draft.target.ids.length) || (draft.type==='once' && timeError) || ((draft.type==='weekly'||draft.type==='window'||draft.type==='solar') && !draft.days.length)" ng-click="reviewOrSave(existing ? draft.enabled : true)">{{guide ? 'Weiter zur Bestätigung' : existing ? 'Speichern' : 'Speichern &amp; aktivieren'}}</button></div>
+  <div class="sc-actions"><button type="button" class="sc-delete" ng-if="existing" ng-click="deletePlan(draft)">Zeitplan löschen</button><button type="button" ng-click="guide ? guideBack() : closeEditor()">{{guide ? 'Zurück' : 'Zur Liste'}}</button><button type="button" class="sc-primary" ng-disabled="editorForm.$invalid || incompatible() || (draft.target.scope==='devices' && !draft.target.ids.length) || (draft.type==='once' && timeError) || ((draft.type==='weekly'||draft.type==='window'||draft.type==='solar') && !draft.days.length)" ng-click="reviewOrSave(existing ? draft.enabled : true)">{{guide ? 'Weiter zur Bestätigung' : existing ? 'Speichern' : 'Speichern &amp; aktivieren'}}</button></div>
  </form>
  </dialog>
  <details class="sc-card"><summary>Registrierte Empfänger ({{status.targets.length}})</summary>
@@ -245,6 +259,7 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
   scope.weekdays = ['Mo','Di','Mi','Do','Fr','Sa','So'].map(function(name,index){return {id:index+1,name:name};});
   let editRevision = 0;
   let saveToken = null;
+  let deleteRequest = null;
   function send(payload) { scope.send({topic:'scheduler/manage',payload:payload}); }
   scope.$watch('msg', function(message) {
     if (!message || !message.payload) return;
@@ -258,6 +273,15 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
     if (Array.isArray(p.plans)) startKitchenPlan();
     if (p.notice) scope.notice = p.notice;
     else if (!scope.draft) scope.notice = '';
+    if (deleteRequest && p.ack?.command === 'Delete' && p.ack.token === deleteRequest.token && p.ack.id === deleteRequest.id) {
+      if (scope.draft?.id === deleteRequest.id) scope.endGuide();
+      scope.deleteNotice = 'Zeitplan „' + deleteRequest.name + '“ gelöscht.';
+      scope.notice = scope.deleteNotice;
+      deleteRequest = null;
+    } else if (deleteRequest && p.failedToken === deleteRequest.token) {
+      scope.deleteNotice = p.notice || 'Löschen fehlgeschlagen.';
+      deleteRequest = null;
+    }
     if (p.ack && p.ack.token === saveToken && scope.draft && p.ack.id === scope.draft.id) {
       editRevision = p.ack.revision; scope.existing=true;scope.notice=p.notice||'Zeitplan gespeichert.';
       if(scope.guide?.pending){scope.endGuide();scope.notice='Zeitplan gespeichert.';}
@@ -274,10 +298,11 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
     // Entwurf und seine Revision werden ausschließlich durch explizites Laden verändert.
   });
   scope.newPlan = function(device) {
+    scope.deleteNotice='';
     scope.draft = {id:'plan-'+Date.now().toString(36),name:'',enabled:false,priority:10,type:'weekly',target:{scope:'devices',ids:device?[device.id]:[],kind:'*'},action:{type:device&&!device.actions.includes('on')?device.actions[0]:'on',value:30},start:'21:00',end:'06:00',outsideValue:100,days:[1,2,3,4,5,6,7],intervalMinutes:60,solarEvent:'sunset',offsetMinutes:0};
     scope.existing=false;scope.notice='';loadFields();editRevision = scope.status.revision;
   };
-  scope.editPlan = function(plan) { scope.draft = JSON.parse(JSON.stringify(plan)); delete scope.draft.next; delete scope.draft.matchedTargets; ['matchedTargetIds','health','lastCommand','currentAction','cycleText'].forEach(function(key){delete scope.draft[key];}); editRevision = scope.status.revision; scope.existing=true;scope.notice='';loadFields(); };
+  scope.editPlan = function(plan) { scope.deleteNotice='';scope.draft = JSON.parse(JSON.stringify(plan)); delete scope.draft.next; delete scope.draft.matchedTargets; ['matchedTargetIds','health','lastCommand','currentAction','cycleText'].forEach(function(key){delete scope.draft[key];}); editRevision = scope.status.revision; scope.existing=true;scope.notice='';loadFields(); };
   scope.addDevice=function(plan,device){scope.editPlan(plan);scope.toggleDevice(device.id);};
   scope.startAdd=function(){scope.notice='';scope.guide={search:''};scope.guideStep('discover');};
   scope.filterCandidate=function(item){return (item.name+' '+item.location).toLowerCase().includes((scope.guide.search||'').trim().toLowerCase());};
@@ -300,7 +325,7 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
   };
   scope.guideDevice=function(){return scope.devices?.find(d=>d.id===scope.guide?.device?.id);};
   scope.beginGuide=function(device){
-    scope.guide={device};scope.notice='';
+    scope.guide={device};scope.notice='';scope.deleteNotice='';
     scope.guideStep(device?'choice':'device');
   };
   scope.actionNames={on:'Einschalten',off:'Ausschalten',brightness:'Helligkeit einstellen',scenario:'Szenario wählen'};
@@ -372,7 +397,17 @@ html.gh-mobile #nr-dashboard .ha-scheduler .sc-edit{width:100%;margin:6px 0}
   scope.savePlan = function(enabled) { if(typeof enabled==='boolean')scope.draft.enabled=enabled;const plan=JSON.parse(JSON.stringify(scope.draft));
     if(!plan.name?.trim())plan.name=(scope.actionLabel(plan.action)+' · '+scope.describe(plan)).slice(0,100);
     saveToken='save-'+Date.now()+'-'+Math.random().toString(36).slice(2);send({command:'Save',revision:editRevision,plan,token:saveToken}); };
-  scope.deletePlan = function() { if(window.confirm('Diesen Zeitplan löschen?')) send({command:'Delete',revision:editRevision,id:scope.draft.id}); };
+  scope.deletePlan = function(plan) {
+    const saved = scope.status.plans.find(item => item.id === plan.id);
+    if (!saved) { scope.notice = 'Dieser Zeitplan ist nicht mehr vorhanden.'; scope.deleteNotice = scope.notice; return; }
+    const revision = plan === scope.draft ? editRevision : scope.status.revision;
+    const question = 'Zeitplan „' + saved.name + '“ für alle zugeordneten Geräte löschen?';
+    if (!window.confirm(question)) return;
+    const token = 'delete-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+    deleteRequest = {id:saved.id, name:saved.name, token};
+    scope.deleteNotice = '';
+    send({command:'Delete', id:saved.id, revision, token});
+  };
   scope.refresh = function() { send({command:'List'}); };
   scope.setEnabled = function(value) { send({command:'Enable',revision:scope.status.revision,enabled:value}); };
   scope.targetCommand = function(command,id) { send({command:command,id:id}); };

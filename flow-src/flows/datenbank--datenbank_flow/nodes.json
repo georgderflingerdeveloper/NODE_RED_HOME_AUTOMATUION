@@ -265,12 +265,17 @@
         "vt": "str"
       },
       {
+        "t": "eq",
+        "v": "load/night/notice",
+        "vt": "str"
+      },
+      {
         "t": "else"
       }
     ],
     "checkall": "true",
     "repair": false,
-    "outputs": 7,
+    "outputs": 8,
     "x": 950,
     "y": 240,
     "wires": [
@@ -291,6 +296,9 @@
       ],
       [
         "datenbank_dashboard_out"
+      ],
+      [
+        "load_night_notice"
       ],
       [
         "datenbank_history_debug"
@@ -407,5 +415,23 @@
         "datenbank_history_store"
       ]
     ]
+  },
+  {
+    "id": "load_night_notice",
+    "type": "ui_toast",
+    "z": "datenbank_flow",
+    "name": "Nachtlernlauf · Lichtmeldung",
+    "position": "top right",
+    "displayTime": "10",
+    "highlight": "",
+    "outputs": 0,
+    "ok": "OK",
+    "cancel": "",
+    "topic": "Nachtlernlauf",
+    "sendall": true,
+    "raw": false,
+    "x": 1250,
+    "y": 360,
+    "wires": []
   }
 ]

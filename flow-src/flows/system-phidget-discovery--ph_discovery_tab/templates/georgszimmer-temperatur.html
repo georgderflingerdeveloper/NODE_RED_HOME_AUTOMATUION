@@ -1,0 +1,21 @@
+<section aria-label="Raumtemperatur Georgszimmer" class="gz-temperature" ng-if="msg.payload.limits">
+ <h4>Phidget · Georgszimmer</h4>
+ <strong style="font-size:1.6em">{{temp(msg.payload.value)}}</strong>
+ <div role="status">{{msg.payload.status}}</div>
+ <small ng-if="msg.payload.lastRead">Letzte Messung {{when(msg.payload.lastRead)}}</small>
+ <div ng-repeat="period in ['night','day']" style="border-top:1px solid var(--gh-border,#777);margin-top:.7em;padding-top:.5em">
+  <strong>{{period==='night'?'Nacht · 00–06 Uhr':'Tag · 06–24 Uhr'}}</strong> · {{dayLabel(msg.payload[period+'Date'])}}
+  <div ng-if="msg.payload[period]">Min. <b>{{temp(msg.payload[period].min)}}</b> · Max. <b>{{temp(msg.payload[period].max)}}</b></div>
+  <div ng-if="!msg.payload[period]">Noch keine Messung</div>
+  <small>Warngrenzen {{msg.payload.limits[period].min}}–{{msg.payload.limits[period].max}} °C</small>
+ </div>
+</section>
+<script>
+(function(scope){
+ const number=new Intl.NumberFormat('de-AT',{maximumFractionDigits:2});
+ const time=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ scope.temp=v=>Number.isFinite(v)?number.format(v)+' °C':'—';
+ scope.when=v=>v?time.format(v):'—';
+ scope.dayLabel=v=>v?v.split('-').reverse().join('.'):'';
+})(scope);
+</script>

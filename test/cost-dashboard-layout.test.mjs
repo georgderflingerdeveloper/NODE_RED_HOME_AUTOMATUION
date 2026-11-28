@@ -29,7 +29,7 @@ test("Kosten-Dashboard nutzt die verfügbare Höhe und Breite", () => {
   const template = fs.readFileSync(templatePath, "utf8");
 
   assert.match(template, /cost-dashboard-group/);
-  assert.match(template, /width:calc\(100vw - 220px\)/);
+  assert.match(template, /\.cost-dashboard-group \{ container-type:inline-size/);
   assert.match(template, /min-height:calc\(100dvh - 165px\)/);
   assert.match(template, /closest\("\.nr-dashboard-cardcontainer"\)/);
   assert.match(template, /closest\("\.nr-dashboard-cardpanel"\)/);
@@ -38,7 +38,7 @@ test("Kosten-Dashboard nutzt die verfügbare Höhe und Breite", () => {
 test("Kosten-Dashboard besitzt eine mobile Einspaltenansicht", () => {
   const template = fs.readFileSync(templatePath, "utf8");
 
-  assert.match(template, /@media\(max-width:600px\)/);
+  assert.match(template, /@container \(max-width: 760px\)/);
   assert.match(template, /\.cost-head \{ grid-template-columns:1fr/);
   assert.match(template, /\.cost-table thead \{ display:none/);
   assert.match(template, /\.cost-row td:nth-child\(8\)::before \{ content:"Daten"/);
