@@ -314,3 +314,67 @@ CREATE TABLE IF NOT EXISTS load_period_hint(
  UNIQUE(start,end,note)
 );
 CREATE INDEX IF NOT EXISTS load_hint_period ON load_period_hint(end,start);
+
+-- Preserve the device ID high-water mark even after removing the last device.
+CREATE TABLE IF NOT EXISTS load_catalog_state (
+ id INTEGER PRIMARY KEY CHECK(id=1), last_device INTEGER NOT NULL, last_run INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS load_device_icon (
+ device INTEGER PRIMARY KEY REFERENCES load_device(id), icon TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS load_training_device ON load_run(device,end DESC) WHERE state='learned';
+CREATE TABLE IF NOT EXISTS load_pattern_phases (
+ run INTEGER PRIMARY KEY REFERENCES load_run(id), phases TEXT NOT NULL
+);
+
+-- Price a complete run independently of the date filter used by the dashboard.
+CREATE TABLE IF NOT EXISTS load_run_bill (
+ run INTEGER PRIMARY KEY REFERENCES load_run(id) ON DELETE CASCADE,
+ energy_wh REAL, priced_wh REAL, cost_eur REAL, price_state TEXT NOT NULL, calculated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS load_bill_queue (run INTEGER PRIMARY KEY REFERENCES load_run(id) ON DELETE CASCADE);
+CREATE TRIGGER IF NOT EXISTS load_bill_new AFTER INSERT ON load_run WHEN NEW.end IS NOT NULL BEGIN
+ INSERT OR IGNORE INTO load_bill_queue VALUES(NEW.id);
+END;
+CREATE TRIGGER IF NOT EXISTS load_bill_changed AFTER UPDATE OF start,end,wh,state ON load_run WHEN NEW.end IS NOT NULL BEGIN
+ INSERT OR IGNORE INTO load_bill_queue VALUES(NEW.id);
+END;
+CREATE TRIGGER IF NOT EXISTS load_bill_segment AFTER INSERT ON load_segment BEGIN
+ INSERT OR IGNORE INTO load_bill_queue VALUES(NEW.run);
+END;
+CREATE INDEX IF NOT EXISTS load_run_start ON load_run(start DESC,id DESC);
+CREATE VIEW IF NOT EXISTS load_device_history AS
+ SELECT r.id,r.device,d.name,d.room,r.start,r.end,r.program,r.state,r.source,r.wh,
+ CASE WHEN r.end>r.start THEN r.wh*3600000./(r.end-r.start) END AS watts,
+ CASE WHEN q.run IS NULL THEN b.cost_eur END AS cost_eur,
+ CASE WHEN q.run IS NULL THEN b.priced_wh END AS priced_wh,
+ CASE WHEN q.run IS NOT NULL OR b.run IS NULL THEN 'pending' ELSE b.price_state END AS price_state,
+ b.calculated_at,m.similarity FROM load_run r JOIN load_device d ON d.id=r.device
+ LEFT JOIN load_run_bill b ON b.run=r.id LEFT JOIN load_bill_queue q ON q.run=r.id
+ LEFT JOIN load_match m ON m.run=r.id
+ WHERE r.end IS NOT NULL AND r.state IN ('automatic','confirmed','observed','learned','saved','candidate');
+
+CREATE TABLE IF NOT EXISTS load_analysis_job (
+ id INTEGER PRIMARY KEY, started INTEGER NOT NULL, finished INTEGER, task TEXT NOT NULL, service TEXT NOT NULL,
+ status TEXT NOT NULL, detail TEXT NOT NULL, run INTEGER, range_start INTEGER, range_end INTEGER,
+ credits REAL CHECK(credits>=0), budget_bp INTEGER CHECK(budget_bp>=0)
+);
+-- Basis points refer to the device-analysis allowance since this ledger was created.
+CREATE TRIGGER IF NOT EXISTS load_analysis_limit BEFORE INSERT ON load_analysis_job
+ WHEN NEW.budget_bp>0 AND (SELECT coalesce(sum(budget_bp),0) FROM load_analysis_job WHERE budget_bp>0)+NEW.budget_bp>1000
+ BEGIN SELECT RAISE(ABORT,'10 % Gerätebudget ausgeschöpft'); END;
+CREATE INDEX IF NOT EXISTS load_analysis_charge ON load_analysis_job(budget_bp) WHERE budget_bp>0;
+CREATE TABLE IF NOT EXISTS load_scan_state (
+ id INTEGER PRIMARY KEY CHECK(id=1), profile_key TEXT NOT NULL, through_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS load_analysis_time ON load_analysis_job(started DESC,id DESC);
+CREATE INDEX IF NOT EXISTS load_analysis_run ON load_analysis_job(run,task) WHERE run IS NOT NULL;
+CREATE TRIGGER IF NOT EXISTS load_analysis_charge_fixed BEFORE UPDATE OF credits,budget_bp ON load_analysis_job
+ WHEN NEW.credits IS NOT OLD.credits OR NEW.budget_bp IS NOT OLD.budget_bp
+ BEGIN SELECT RAISE(ABORT,'Erfasster Creditverbrauch ist unveränderlich'); END;
+
+CREATE TABLE IF NOT EXISTS load_meter_sample (
+ device INTEGER NOT NULL REFERENCES load_device(id) ON DELETE CASCADE,
+ at INTEGER NOT NULL, kwh REAL NOT NULL CHECK(kwh>=0),
+ PRIMARY KEY(device,at)
+) WITHOUT ROWID;

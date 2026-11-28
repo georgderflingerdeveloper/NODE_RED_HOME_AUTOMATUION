@@ -75,3 +75,13 @@ test('Raumtemperatur priorisiert Luftfühler, trennt Tag und Nacht und bewahrt l
  report=h.roomTemperatures(later);
  assert.equal(report.rooms[0].latest.valve,true);assert.match(h.temperatureAlerts(report,later)[0],/zu kalt.*Ventilmessung/);
 }));
+
+test('Raumübersicht enthält alle Soll- und Istwerte, getrennte Mittel und Räume ohne Temperatur',()=>setup(h=>{
+ const thermostat=(id,rooms,temp)=>({...row([{name:'1.valveActualTemperature',value:temp},{name:'1.setPointTemperature',value:25}]),id,rooms});
+ h.record([thermostat('a','Nord ',18),thermostat('b','Nord',22),thermostat('c','Süd',16),
+  thermostat('d','Süd',20),{...row([{name:'1.windowState',value:'OPEN'}]),rooms:'Bad'}],start);
+ const r=h.roomOverview({from:start,to:start+M});
+ assert.deepEqual(r.roomNames.sort(),['Bad','Nord','Süd']);
+ assert.equal(r.series.length,8);
+ assert.deepEqual(Object.fromEntries(r.roomMeans.map(s=>[s.rooms,s.points[0].value])),{Nord:20,Süd:18});
+}));

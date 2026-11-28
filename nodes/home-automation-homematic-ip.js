@@ -113,8 +113,14 @@ module.exports=RED=>{
   }
   node.on('input',(msg,send,done)=>{
    // Refresh is rate-limited; repeated dashboard clicks cannot flood the cloud.
-   if(['homematic-ip/history/catalog','homematic-ip/history/query'].includes(msg.topic)){
-    let payload;try{if(!history)throw Error('Historisches Messarchiv ist nicht verfügbar.');payload=msg.topic.endsWith('/catalog')?history.catalog():history.query(msg.payload||{});}catch(e){payload={error:e.message};}
+   if(['homematic-ip/history/catalog','homematic-ip/history/query','homematic-ip/history/rooms'].includes(msg.topic)){
+    let payload;
+    try{
+     if(!history)throw Error('Historisches Messarchiv ist nicht verfügbar.');
+     if(msg.topic.endsWith('/catalog'))payload=history.catalog();
+     else if(msg.topic.endsWith('/rooms'))payload=history.roomOverview(msg.payload);
+     else payload=history.query(msg.payload);
+    }catch(e){payload={error:e.message};}
     (send||node.send.bind(node))({topic:msg.topic+'/result',socketid:msg.socketid,payload:{...payload,requestId:msg.payload?.requestId}});
    }
    else if(msg.topic==='homematic-ip/get')emit();

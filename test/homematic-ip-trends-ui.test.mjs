@@ -62,3 +62,24 @@ test('Interpolationsgrenze bei acht Stunden, keine Verlängerung über die letzt
  plot(8*H+1);assert.equal(u.scope.graph.hasEstimates,false);
  plot(H);assert.equal(u.scope.plotted[0].estimates[0].right.at,start+H);
 });
+
+test('Raumverläufe lassen sich unabhängig ausblenden, alte Zeitfenster bleiben verworfen',()=>{
+ const u=ui(),scope=u.scope;
+ u.receive({topic:'homematic-ip/state',payload:{lastSuccess:1,rows:[{rooms:'Bad '},{rooms:'EG'}]}});
+ const first=u.sent.find(m=>m.topic.endsWith('/rooms'));
+ const sample={...actual,points:[{at:start,value:21}],canInterpolate:true};
+ const payload={requestId:first.payload.requestId,roomNames:['EG'],from:start,to:start+H,
+  intervalMs:M,bucketMs:1000,series:[sample],roomMeans:[{...sample,id:'mean:EG',roomMean:true}]};
+ u.receive({topic:first.topic+'/result',payload});
+ const [bad,eg]=scope.roomCharts;
+ assert.equal(bad.name,'Bad');assert.equal(bad.series.length,0);
+ assert.equal(eg.graph.lines.length,2);assert.equal(eg.graph.hasPoints,true);
+ const sent=u.sent.length;
+ eg.series[0].visible=false;scope.toggleRoomSeries(eg,eg.series[0]);
+ eg.visible=false;scope.toggleRoom(eg);eg.visible=true;scope.toggleRoom(eg);
+ assert.deepEqual(Array.from(eg.graph.lines,s=>s.id),['mean:EG']);
+ assert.equal(bad.visible,true);assert.equal(u.sent.length,sent);
+ scope.presetHistory('week');
+ u.receive({topic:first.topic+'/result',payload:{requestId:first.payload.requestId,error:'Veraltet'}});
+ assert.notEqual(scope.roomStatus,'Veraltet');assert.equal(u.sent.at(-1).payload.mode,'history');
+});

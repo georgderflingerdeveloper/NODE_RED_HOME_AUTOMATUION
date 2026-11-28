@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "flowFile": "flows.json",
-  "flowSha256": "0630fee64a5620a3b336125dc2c2d835d1fd9a7eed2d5989432042856808aa6a",
+  "flowSha256": "e69d9f36dbbf6cc74bbf81ff7d572c7eeb0ee7ef43efe37d979d3c53a7c853b6",
   "formatting": {
     "indent": 4,
     "trailingNewline": false
@@ -1749,7 +1749,7 @@
     "flows/homematic-ip--hmip_flow/nodes.json": "2d3ee7a65e9bce557a6a32a8a70e056a25b5c64886e0220a5239a096af2ed2d1",
     "flows/homematic-ip--hmip_flow/templates/georgszimmer-homematic-temperatur.html": "1e0da991239a18d0236eb509e07ee4117ad5c93118175c7dd92513b3bc19c0aa",
     "flows/homematic-ip--hmip_flow/templates/homematic-ip-dashboard.html": "17ea8cac967ca9144992984d64f23df43136a77f6867f97f0fc4839dfddc82b7",
-    "flows/homematic-ip--hmip_flow/templates/homematic-ip-trends.html": "db9e9de651b88397d36630171d3ec4d14b6e392c99ab20f3018c815bd4d4bf76",
+    "flows/homematic-ip--hmip_flow/templates/homematic-ip-trends.html": "eb5eb4ae70dffbc48ca60f4573d33bfe02bc86943b19128114862f9db5868f72",
     "flows/homematic-ip--hmip_flow/templates/wohnzimmer-raumlicht.html": "4ce35522bb77be003979cd8b1b751d2de347946a0fbf5dc749d71a1159011f3d",
     "flows/hostrechner--host_monitor_flow/nodes.json": "aa471261aa9f830b4049ae8f474462777ce3c5aeb04168278cd0187e10424563",
     "flows/hostrechner--host_monitor_flow/templates/hostrechner-live-ubersicht.html": "11336d32d563783696ab599d0f4114cf9bc2fe80cf0f53e8bb46b0e526b79f1e",
@@ -1759,7 +1759,7 @@
     "flows/kosten--kosten_flow/templates/cost-dashboard.html": "8453a63ee7a5a56c20a93b276deb58a946a547b892cf391da323f7ca088badbc",
     "flows/kosten--kosten_flow/templates/gallery-learned.html": "cb7005ae69ce299d460c0f0a035da89d03eb3f4ff40c99445e1f6de6165289e5",
     "flows/kosten--kosten_flow/templates/gallery.html": "48f1248eff9d13007e40e9f6cf382bece7fc6fbe5fc2db823bf660408a28437c",
-    "flows/kosten--kosten_flow/templates/geraete-leistung.html": "9bdbcf5e2c812bde215f8eb2d3ff6b98ce5dad52c92804a577ccb8dbfb2fe87e",
+    "flows/kosten--kosten_flow/templates/geraete-leistung.html": "2eab3d63a8570a059181bd2f5bea3b53230a8c99d56c02de6ad18e63b573bf9b",
     "flows/kosten--kosten_flow/templates/ki-auswertung.html": "9394e5e217a05f58b7a091ace48a14fbf7abf6f122bc6722988ec5a4841ca30f",
     "flows/kosten--kosten_flow/templates/phone.html": "a74eb2d47e5c655f2b0937afba2a0af33beb4a9cfea3f3965d9e6845e7e07e05",
     "flows/kosten--kosten_flow/templates/solaredge-comparison.html": "e538fe0d9da4a4aad16ebf53d8cd20ab55ec3c6a1e9cc3c383bcac6bb2960dbc",

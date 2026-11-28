@@ -26,18 +26,17 @@
 .hmip-trends svg.ht-no-crosshair{cursor:default}
 .hmip-trends .ht-frame{position:relative}
 html.gh-mobile .hmip-trends .ht-tip{position:static;max-width:100%;max-height:none}
+.hmip-trends .ht-room-choices{display:flex;flex-wrap:wrap;gap:4px 14px}
+.hmip-trends .ht-room-choices label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;min-height:40px;cursor:pointer}
+.hmip-trends .ht-room-key{width:24px;flex:none;border-top:solid currentColor}
+.hmip-trends .ht-room h4{font-size:1.15em;margin:0 0 6px}
+.hmip-trends .ht-room svg{height:clamp(200px,25vw,280px)}
 </style>
 <div class="hmip-trends">
- <h3>Messverlauf</h3>
+ <h3>Temperaturverläufe nach Raum</h3>
 
  <p class="ht-warning" ng-if="historyError">{{historyError}}</p>
- <details class="ht-card">
-  <summary><strong>Messreihen wählen</strong> ({{selectedIds().length}} / 6)</summary>
-  <div class="ht-controls"><label>Gerät / Raum<select ng-model="filter.device" aria-label="Trendgerät wählen"><option value="">Alle Geräte</option><option ng-repeat="d in devices track by d.id" value="{{d.id}}">{{d.name}} · {{d.rooms || 'Ohne Raum'}}</option></select></label><label>Trend suchen<input ng-model="filter.query" placeholder="Temperatur, Luftfeuchte, Ventil …" aria-label="Trends durchsuchen"></label><button ng-click="clearTrends()">Auswahl leeren</button></div>
-  <p><small>Bis zu sechs Trends mit gleicher Einheit; Textzustände einzeln. Solltemperaturen sind dünn und gestrichelt, Isttemperaturen dick und durchgezogen.</small></p>
-  <div class="ht-points"><label ng-repeat="s in catalog | filter:matchesTrend track by s.id"><input type="checkbox" ng-model="selected[s.id]" ng-change="selectTrend(s)" aria-label="{{s.deviceName}} {{s.label}} auswählen"><span><strong>{{s.deviceName}}</strong> · {{s.label}}<br><small>{{s.rooms || 'Ohne Raum'}} · {{s.unit || (s.kind==='binary' ? 'Ja / Nein' : s.kind==='state' ? 'Zustand' : 'Wert')}} · zuletzt {{valueText(s,s.latestValue,s.latestText)}}</small></span></label></div>
-  <p ng-if="!catalog.length">Noch keine historischen Messwerte. Die Aufzeichnung beginnt mit der nächsten erfolgreichen Geräteabfrage.</p>
- </details>
+
  <div class="ht-controls">
   <label>Ansicht<select ng-model="form.mode" ng-change="changeMode()" aria-label="Live oder historische Trends"><option value="live">Aktueller Verlauf · Live</option><option value="history">Historischer Verlauf</option></select></label>
   <label ng-if="form.mode==='live'">Live-Zeitraum<select ng-model="form.hours" ng-options="h.value as h.label for h in liveHours" ng-change="changeMode()" aria-label="Live-Zeitfenster"></select></label>
@@ -45,6 +44,39 @@ html.gh-mobile .hmip-trends .ht-tip{position:static;max-width:100%;max-height:no
   <label ng-if="form.mode==='history'">Datum bis<input type="date" ng-model="form.toDate" aria-label="Trend Datum bis"></label><label ng-if="form.mode==='history'">Uhrzeit bis<input type="time" ng-model="form.toTime" aria-label="Trend Uhrzeit bis"></label>
   <button ng-if="form.mode==='history'" ng-click="changeMode()">Zeitraum anzeigen</button><button ng-click="presetHistory('yesterday')">Gestern</button><button ng-click="presetHistory('week')">Letzte 7 Tage</button><button ng-click="useLive()">Jetzt / Live</button>
  </div>
+ <div class="ht-room-choices" aria-label="Raumdiagramme einblenden">
+  <label ng-repeat="room in roomCharts track by room.name"><input type="checkbox" ng-model="room.visible" ng-change="toggleRoom(room)">{{room.name}}</label>
+ </div>
+ <p ng-if="roomStatus" role="status">{{roomStatus}}</p>
+ <article class="ht-card ht-room" ng-repeat="room in roomCharts track by room.name" ng-if="room.visible">
+  <h4>{{room.name}}</h4>
+  <p ng-if="!room.series.length && !roomStatus">Für diesen Raum ist keine Temperaturmessreihe im Archiv vorhanden.</p>
+  <div class="ht-room-choices" ng-if="room.series.length">
+   <label ng-repeat="s in room.series track by s.id"><input type="checkbox" ng-model="s.visible" ng-change="toggleRoomSeries(room,s)">
+    <span class="ht-room-key" ng-style="{color:s.ink,'border-top-style':s.role==='Soll'?'dashed':'solid','border-top-width':s.roomMean?'1px':'3px'}"></span>
+    <span>{{s.caption}}<b ng-if="room.cursor && s.visible"> · {{s.cursorEstimated ? '≈ ' : ''}}{{valueText(s,s.cursorValue,null)}}</b></span></label>
+  </div>
+  <svg ng-if="room.graph.hasPoints" viewBox="0 0 1000 360" preserveAspectRatio="none" role="img" ng-attr-aria-label="Temperaturverlauf {{room.name}} in Grad Celsius" ng-mousemove="hoverRoom(room,$event)" ng-click="hoverRoom(room,$event)">
+   <defs><clipPath ng-attr-id="{{room.clipId}}"><rect x="75" y="20" width="905" height="270"/></clipPath></defs>
+   <g ng-repeat="tick in room.graph.yTicks track by $index"><line x1="75" x2="980" ng-attr-y1="{{tick.y}}" ng-attr-y2="{{tick.y}}" stroke="currentColor" opacity=".15"/><text x="67" ng-attr-y="{{tick.y+4}}" text-anchor="end" fill="currentColor">{{tick.label}}</text></g>
+   <g ng-repeat="tick in room.graph.xTicks track by $index"><text ng-attr-x="{{tick.x}}" y="320" ng-attr-text-anchor="{{$last?'end':'middle'}}" fill="currentColor">{{tick.day}}</text><text ng-attr-x="{{tick.x}}" y="341" ng-attr-text-anchor="{{$last?'end':'middle'}}" fill="currentColor">{{tick.time}}</text></g>
+   <g ng-attr-clip-path="{{'url(#'+room.clipId+')'}}"><g ng-repeat="line in room.graph.lines track by line.id">
+    <path ng-attr-d="{{line.path}}" ng-attr-stroke="{{line.stroke}}" ng-attr-stroke-dasharray="{{line.dash}}" ng-attr-stroke-width="{{line.width}}" fill="none"/>
+    <path ng-attr-d="{{line.estimatePath}}" ng-attr-stroke="{{line.stroke}}" ng-attr-stroke-width="{{line.width}}" stroke-dasharray="2 5" fill="none"/>
+   </g></g>
+   <line ng-if="room.cursor" ng-attr-x1="{{room.cursor.x}}" ng-attr-x2="{{room.cursor.x}}" y1="20" y2="290" stroke="currentColor" stroke-dasharray="4 4"/>
+  </svg>
+  <p ng-if="room.series.length && !room.graph.hasPoints && !roomStatus">{{room.graph.lines.length ? 'Keine gültigen Messwerte im gewählten Zeitraum.' : 'Alle Kurven ausgeblendet.'}}</p>
+  <small ng-if="room.graph.hasPoints">Temperatur in °C · {{room.cursor ? timeText(room.cursor.at) : 'Wiener Zeit'}}<span ng-if="room.graph.hasEstimates"> · Gepunktete Abschnitte sind interpoliert (bis 8 Stunden)</span></small>
+ </article>
+ <h3>Messverlauf einzelner Geräte</h3>
+ <details class="ht-card">
+  <summary><strong>Messreihen wählen</strong> ({{selectedIds().length}} / 6)</summary>
+  <div class="ht-controls"><label>Gerät / Raum<select ng-model="filter.device" aria-label="Trendgerät wählen"><option value="">Alle Geräte</option><option ng-repeat="d in devices track by d.id" value="{{d.id}}">{{d.name}} · {{d.rooms || 'Ohne Raum'}}</option></select></label><label>Trend suchen<input ng-model="filter.query" placeholder="Temperatur, Luftfeuchte, Ventil …" aria-label="Trends durchsuchen"></label><button ng-click="clearTrends()">Auswahl leeren</button></div>
+  <p><small>Bis zu sechs Trends mit gleicher Einheit; Textzustände einzeln. Solltemperaturen sind dünn und gestrichelt, Isttemperaturen dick und durchgezogen.</small></p>
+  <div class="ht-points"><label ng-repeat="s in catalog | filter:matchesTrend track by s.id"><input type="checkbox" ng-model="selected[s.id]" ng-change="selectTrend(s)" aria-label="{{s.deviceName}} {{s.label}} auswählen"><span><strong>{{s.deviceName}}</strong> · {{s.label}}<br><small>{{s.rooms || 'Ohne Raum'}} · {{s.unit || (s.kind==='binary' ? 'Ja / Nein' : s.kind==='state' ? 'Zustand' : 'Wert')}} · zuletzt {{valueText(s,s.latestValue,s.latestText)}}</small></span></label></div>
+  <p ng-if="!catalog.length">Noch keine historischen Messwerte. Die Aufzeichnung beginnt mit der nächsten erfolgreichen Geräteabfrage.</p>
+ </details>
  <p ng-if="pending || error" class="ht-status" role="status">{{pending ? 'Messwerte werden geladen …' : error}}</p>
  <div class="ht-card" ng-if="base && selectedIds().length">
   <strong ng-repeat="s in plotted track by s.id">{{s.deviceName}} · {{s.label}}{{$last ? '' : ' / '}}</strong>
@@ -102,15 +134,34 @@ html.gh-mobile .hmip-trends .ht-tip{position:static;max-width:100%;max-height:no
  function calendar(v,kind){if(typeof v==='string')return v;if(!(v instanceof Date)||!Number.isFinite(v.getTime()))return '';const pad=n=>String(n).padStart(2,'0');return kind==='date'?v.getFullYear()+'-'+pad(v.getMonth()+1)+'-'+pad(v.getDate()):pad(v.getHours())+':'+pad(v.getMinutes());}
  function historyForm(days){const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).split('-').map(Number),to=new Date(parts[0],parts[1]-1,parts[2]),from=new Date(to);from.setDate(from.getDate()-days);Object.assign(scope.form,{fromDate:from,fromTime:new Date(from),toDate:to,toTime:new Date(to)});}
  historyForm(1);
- scope.loadBase=function(){if(!scope.selectedIds().length){stopQuery();return;}if(scope.form.mode==='live')sendQuery({mode:'live',hours:Number(scope.form.hours)},'base');else{const from=calendar(scope.form.fromDate,'date')+'T'+calendar(scope.form.fromTime,'time'),to=calendar(scope.form.toDate,'date')+'T'+calendar(scope.form.toTime,'time');if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(to)||from>=to){scope.error='Bitte Datum und Uhrzeit vollständig wählen; Bis muss nach Von liegen.';return;}sendQuery({mode:'history',from,to},'base');}};
+ function selectedRange(){
+  if(scope.form.mode==='live')return {mode:'live',hours:Number(scope.form.hours)};
+  const from=calendar(scope.form.fromDate,'date')+'T'+calendar(scope.form.fromTime,'time');
+  const to=calendar(scope.form.toDate,'date')+'T'+calendar(scope.form.toTime,'time');
+  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(to)||from>=to){
+   scope.error='Bitte Datum und Uhrzeit vollständig wählen; Bis muss nach Von liegen.';
+   return null;
+  }
+  return {mode:'history',from,to};
+ }
+ scope.loadBase=function(){
+  if(!scope.selectedIds().length){stopQuery();return;}
+  const range=selectedRange();
+  if(range)sendQuery(range,'base');
+ };
  scope.selectTrend=function(s){defaultsChosen=true;const ids=scope.selectedIds(),selected=ids.map(id=>scope.catalog.find(s=>s.id===id));if(ids.length>6||selected.some(t=>!compatible(selected[0],t))){scope.selected[s.id]=false;scope.error='Bis zu sechs Trends mit gleicher Einheit wählen; Textzustände einzeln.';return;}scope.cursor=null;scope.plotted=[];scope.graph.lines=[];scope.graph.zoom=1;scope.graph.position=1000;scope.loadBase();};
  scope.clearTrends=function(){defaultsChosen=true;stopQuery();scope.selected={};scope.cursor=null;scope.plotted=[];scope.graph.lines=[];scope.base=null;scope.error='';};
- scope.changeMode=function(){scope.graph.zoom=1;scope.graph.position=1000;scope.loadBase();};
+ scope.changeMode=function(){scope.graph.zoom=1;scope.graph.position=1000;loadRooms();scope.loadBase();};
  scope.useLive=function(){scope.form.mode='live';scope.changeMode();};
  scope.presetHistory=function(kind){scope.form.mode='history';historyForm(kind==='week'?7:1);scope.changeMode();};
  function viewRange(){const c=scope.graph,b=scope.base,span=(b.to-b.from)/c.zoom;c.position=Math.round(Math.max(0,Math.min(1000,Number(c.position)||0)));c.start=b.from+(b.to-b.from-span)*c.position/1000;c.end=c.start+span;}
  function between(span,t){return span.left.value+(span.right.value-span.left.value)*(t-span.left.at)/(span.right.at-span.left.at);}
- function draw(){const c=scope.graph;if(!scope.base)return;viewRange();scope.cursor=null;const all=scope.plotted;c.unit=all[0]?all[0].unit:'';c.temperature=all.length>0&&all.every(s=>s.kind==='temperature');
+ function draw(){const c=scope.graph;if(!scope.base)return;viewRange();scope.cursor=null;drawSeries(c,scope.plotted);
+ }
+ const tickDay=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit'});
+ const tickTime=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit',timeZoneName:'shortOffset'});
+ function drawSeries(c,all){
+  c.unit=all[0]?all[0].unit:'';c.temperature=all.length>0&&all.every(s=>s.kind==='temperature');
   c.hasEstimates=false;
   // Nur die sichtbaren Enden einer geschätzten Strecke bestimmen die Skalierung.
   const inView=t=>t>=c.start&&t<c.end;
@@ -142,11 +193,11 @@ html.gh-mobile .hmip-trends .ht-tip{position:static;max-width:100%;max-height:no
    s.dash=target?'8 4':s.kind==='temperature'?'':dashes[index];
    s.points.filter(p=>p.at>=c.start&&p.at<c.end).forEach(p=>{if(p.value===null){previous=null;return;}s.windowLast=p;const px=x(p.at),py=y(p.value),gap=p.breakBefore||estimateEnds.has(p.at)||!previous||p.at-previous.at>Math.max(s.bucketMs*2.5,(scope.intervalMs||60000)*2.5);if(gap)pieces.push('M '+(px-1.5)+' '+py+' L '+(px+1.5)+' '+py+' M '+px+' '+py);else if(['state','binary'].includes(s.kind)||/setPointTemperature$/.test(s.point))pieces.push(' H '+px+' V '+py);else pieces.push(' L '+px+' '+py);previous=p;});
    const estimatePath=s.estimates.map(e=>'M '+x(e.left.at)+' '+y(e.left.value)+' L '+x(e.right.at)+' '+y(e.right.value)).join(' ');
-   return {id:s.id,estimatePath,path:pieces.join(' '),width:s.roomMean||target?1.2:s.kind==='temperature'?4:3,stroke:s.roomMean?'currentColor':s.kind==='temperature'?'url(#'+scope.gradientId+')':s.color,dash:s.dash};
+   return {id:s.id,estimatePath,path:pieces.join(' '),width:s.roomMean||target?1.2:s.kind==='temperature'?4:3,stroke:s.ink||(s.roomMean?'currentColor':s.kind==='temperature'?'url(#'+scope.gradientId+')':s.color),dash:s.dash};
   });
   if(binary||state){const labels=binary?['Nein / Aus','Ja / Ein']:all[0].states;c.yTicks=labels.map((label,i)=>({y:y(i),label:words[label]||label})).filter((_,i)=>i%Math.max(1,Math.ceil(labels.length/8))===0||i===labels.length-1);}
   else c.yTicks=Array.from({length:5},(_,i)=>({y:290-270*i/4,label:scope.number(c.low+(c.high-c.low)*i/4)}));
-  c.xTicks=Array.from({length:5},(_,i)=>{const t=c.start+(c.end-c.start)*i/4;return {x:75+905*i/4,day:new Date(t).toLocaleDateString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit'}),time:new Date(t).toLocaleTimeString('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit',timeZoneName:'shortOffset'})};});
+  c.xTicks=Array.from({length:5},(_,i)=>{const t=c.start+(c.end-c.start)*i/4;return {x:75+905*i/4,day:tickDay.format(t),time:tickTime.format(t)};});
  }
  function windowQuery(){if(!scope.base||!scope.selectedIds().length)return;scope.plotted=overview;draw();sendQuery({mode:'window',from:Math.floor(scope.graph.start),to:Math.floor(scope.graph.end)},'window',200);}
  scope.maxZoom=function(){
@@ -175,10 +226,14 @@ html.gh-mobile .hmip-trends .ht-tip{position:static;max-width:100%;max-height:no
  };
  scope.hover=function(e){
   if(!scope.cursorDisplay.line&&!scope.cursorDisplay.values)return;
-  const c=scope.graph,rect=e.currentTarget.getBoundingClientRect(),x=Math.max(75,Math.min(980,(e.clientX-rect.left)/rect.width*1000)),at=Math.min(c.end-1,c.start+(x-75)/905*(c.end-c.start));const frame=e.currentTarget.closest?.('.ht-frame')?.getBoundingClientRect()||rect;
+  scope.cursor=cursorAt(e,scope.graph,scope.plotted);
+ };
+ scope.hoverRoom=function(room,e){room.cursor=cursorAt(e,room.graph,room.visibleSeries);};
+ function cursorAt(e,c,series){
+  const rect=e.currentTarget.getBoundingClientRect(),x=Math.max(75,Math.min(980,(e.clientX-rect.left)/rect.width*1000)),at=Math.min(c.end-1,c.start+(x-75)/905*(c.end-c.start));const frame=e.currentTarget.closest?.('.ht-frame')?.getBoundingClientRect()||rect;
   const relative=(e.clientX-frame.left)/frame.width;
   const tipStyle=relative<.5?{left:(relative*100+1)+'%'}:{right:((1-relative)*100+1)+'%'};
-  scope.cursor={x,at,tipStyle};scope.plotted.forEach(s=>{
+  series.forEach(s=>{
    const span=s.estimates.find(e=>e.left.at<at && at<e.right.at);
    s.cursorEstimated=Boolean(span);
    if(span){s.cursorValue=between(span,at);s.cursorText=null;s.cursorAt=null;return;}
@@ -187,9 +242,67 @@ html.gh-mobile .hmip-trends .ht-tip{position:static;max-width:100%;max-height:no
    const candidates=[points[lo-1],points[lo]].filter(Boolean).sort((a,b)=>Math.abs(a.at-at)-Math.abs(b.at-at));
    const p=candidates[0],valid=p&&p.value!==null&&Math.abs(p.at-at)<=Math.max(s.bucketMs*1.5,(scope.intervalMs||60000)*1.5);
    s.cursorValue=valid?p.value:null;s.cursorText=valid?p.text:null;s.cursorAt=valid?p.at:null;
-  });};
+  });
+  return {x,at,tipStyle};
+ }
+ let roomRequest=0,roomState='',deviceRooms=[];
+ const hiddenSeries=new Set();
+ const preferenceKey='hmip.hiddenRoomCharts';
+ let hiddenRooms=new Set();
+ try{const saved=JSON.parse(localStorage.getItem(preferenceKey));if(Array.isArray(saved))hiddenRooms=new Set(saved);}catch{}
+ scope.roomCharts=[];
+ function loadRooms(){
+  const range=selectedRange();
+  ++roomRequest;
+  if(!range){scope.roomStatus=scope.error;scope.roomCharts=[];return;}
+  scope.roomStatus='Raumverläufe werden geladen …';
+  scope.send({topic:'homematic-ip/history/rooms',payload:{...range,requestId:roomRequest}});
+ }
+ function drawRoom(room){
+  room.cursor=null;
+  room.visibleSeries=room.series.filter(s=>s.visible);
+  drawSeries(room.graph,room.visibleSeries);
+ }
+ scope.toggleRoom=function(room){
+  if(room.visible){hiddenRooms.delete(room.name);drawRoom(room);}else hiddenRooms.add(room.name);
+  try{localStorage.setItem(preferenceKey,JSON.stringify([...hiddenRooms]));}catch{}
+ };
+ scope.toggleRoomSeries=function(room,s){
+  if(s.visible)hiddenSeries.delete(s.visibilityKey);else hiddenSeries.add(s.visibilityKey);
+  drawRoom(room);
+ };
+ function showRooms(result){
+  if(result.requestId!==roomRequest)return;
+  scope.roomStatus=result.error||'';
+  if(result.error){scope.roomCharts=[];return;}
+  scope.intervalMs=result.intervalMs;
+  const names=[...new Set([...deviceRooms,...result.roomNames])].sort((a,b)=>a.localeCompare(b,'de'));
+  const rooms=new Map(names.map((name,i)=>[name,{name,visible:!hiddenRooms.has(name),series:[],
+   clipId:scope.clipId+'-room-'+i,graph:{start:result.from,end:result.to}}]));
+  for(const s of [...result.series,...result.roomMeans]){
+   const role=s.roomMean?'Raummittelwert':s.point.endsWith('setPointTemperature')?'Soll':s.point.endsWith('valveActualTemperature')?'Ist am Heizventil':'Ist am Raumfühler';
+   for(const name of s.rooms.split(',').map(n=>n.trim()).filter(Boolean)){
+    const room=rooms.get(name);
+    const visibilityKey=JSON.stringify([name,s.id]);
+    const caption=s.roomMean?role:role+' · '+s.deviceName;
+    room.series.push({...s,bucketMs:result.bucketMs,visibilityKey,visible:!hiddenSeries.has(visibilityKey),
+     role,caption,ink:s.roomMean?'currentColor':colors[room.series.length%colors.length]});
+   }
+  }
+  scope.roomCharts=[...rooms.values()];
+  for(const room of scope.roomCharts)if(room.visible)drawRoom(room);
+  if(!rooms.size)scope.roomStatus='Noch keine Homematic-Räume gemeldet.';
+ }
  scope.$watch('msg',function(msg){if(!msg||!msg.payload)return;const p=msg.payload;
-  if(msg.topic==='homematic-ip/state'){scope.historyError=p.historyError||'';const signature=String(p.lastSuccess)+p.status;if(signature!==lastState){lastState=signature;requestCatalog();}return;}
+  if(msg.topic==='homematic-ip/history/rooms/result'){showRooms(p);return;}
+  if(msg.topic==='homematic-ip/state'){
+   const signature=[p.lastSuccess,p.nextAttemptAt,p.status].join('|');
+   if(!roomRequest || (scope.form.mode==='live' && signature!==roomState)){
+    deviceRooms=(p.rows||[]).flatMap(d=>(d.rooms||'').split(',').map(name=>name.trim()).filter(Boolean));
+    loadRooms();
+   }
+   roomState=signature;
+   scope.historyError=p.historyError||'';const catalogSignature=String(p.lastSuccess)+p.status;if(catalogSignature!==lastState){lastState=catalogSignature;requestCatalog();}return;}
   if(msg.topic==='homematic-ip/history/catalog/result'){if(p.requestId!==catalogSequence)return;if(p.error){scope.error=p.error;return;}scope.catalog=p.series||[];scope.retentionDays=p.retentionDays;scope.intervalMs=p.intervalMs;const devices=new Map();scope.catalog.forEach(s=>devices.set(s.deviceId,{id:s.deviceId,name:s.deviceName,rooms:s.rooms}));scope.devices=[...devices.values()];
    if(!defaultsChosen&&!scope.selectedIds().length&&scope.catalog.length){defaultsChosen=true;const first=scope.catalog.find(s=>s.kind==='temperature'&&/actualTemperature$/.test(s.point))||scope.catalog[0];scope.selected[first.id]=true;const second=scope.catalog.find(s=>s.deviceId===first.deviceId&&s.id!==first.id&&s.kind==='temperature'&&/setPointTemperature$/.test(s.point));if(second&&compatible(first,second))scope.selected[second.id]=true;scope.loadBase();}
    else if(scope.form.mode==='live'&&scope.graph.zoom===1&&scope.selectedIds().length)scope.loadBase();return;

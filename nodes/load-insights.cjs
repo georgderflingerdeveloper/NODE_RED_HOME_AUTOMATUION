@@ -1,10 +1,26 @@
 'use strict';
+const ledger=require('./load-ledger.cjs');
 const {shape,meter,hour}=require('./load-profile.cjs');
 
 function setFeedback(db,run,correct) {
  if(typeof correct!=='boolean')throw Error('Bitte die Zuordnung bestätigen oder verneinen.');
  const result=db.prepare('UPDATE load_match SET correct=? WHERE run=?').run(Number(correct),run);
  if(!result.changes)throw Error('Für diesen Lauf liegt kein Vorschlag vor.');
+ const record=db.prepare("SELECT * FROM load_run WHERE id=? AND state='observed'").get(run);
+ if(!record)return;
+ if(!correct && record.source==='Lichtrückmeldung · bestätigte Differenzmessung'){
+  db.prepare('DELETE FROM load_segment WHERE run=?').run(run);
+  db.prepare("UPDATE load_run SET wh=NULL,source='Lichtrückmeldung' WHERE id=?").run(run);
+ }else if(correct)fillConfirmed(db,record);
+}
+function fillConfirmed(db,r){
+ if(r.wh!=null)return false;
+ const match=db.prepare('SELECT watts FROM load_match WHERE run=? AND correct=1 AND measured_end=?').get(r.id,r.end);
+ if(!Number.isFinite(match?.watts) || r.end<=r.start || db.prepare('SELECT 1 FROM load_segment WHERE run=?').get(r.id))return false;
+ db.prepare('INSERT INTO load_segment(run,start,end,watts) VALUES(?,?,?,?)').run(r.id,r.start,r.end,match.watts);
+ db.prepare("UPDATE load_run SET wh=?,source='Lichtrückmeldung · bestätigte Differenzmessung' WHERE id=?").run(match.watts*(r.end-r.start)/hour,r.id);
+ ledger.job(db,'Lichtverbrauch zuordnen','Bestätigte Smartmeterdifferenz zeitanteilig auf das gemeldete Einschaltintervall angewandt.',{run:r.id,from:r.start,to:r.end});
+ return true;
 }
 
 function analyzeLight(db,now) {
@@ -22,6 +38,7 @@ function analyzeLight(db,now) {
   ON CONFLICT(run) DO UPDATE SET measured_end=excluded.measured_end,similarity=excluded.similarity,
   watts=excluded.watts,detail=excluded.detail,correct=NULL`).run(run.id,run.device,run.end,similarity,watts,
   measured.issue || 'Laständerung auf L'+measured.phase+' während der Lichtrückmeldung.');
+ ledger.job(db,'Lichtrückmeldung prüfen',measured.issue||'Phasendifferenz '+Math.round(watts)+' W als Prüfvorschlag gespeichert.',{run:run.id,from:run.start,to:run.end,status:measured.issue?'unklar':'zur Prüfung'});
 }
 
 function evidence(db) {
@@ -54,4 +71,4 @@ function saveHint(db,b,now){
 function hints(db,from,to){
  return db.prepare('SELECT id,start,end,note FROM load_period_hint WHERE end>? AND start<? ORDER BY start DESC,id DESC').all(from,to);
 }
-module.exports={saveHint,hints,analyzeLight,evidence,describe,period,setFeedback};
+module.exports={fillConfirmed,saveHint,hints,analyzeLight,evidence,describe,period,setFeedback};

@@ -1,10 +1,5 @@
 'use strict';
-const fs = require('node:fs/promises');
-const os = require('node:os');
-const path = require('node:path');
-const {execFile} = require('node:child_process');
-const {promisify} = require('node:util');
-const exec = promisify(execFile);
+const ledger = require('./load-ledger.cjs');
 const {meter, quality, median, hour} = require('./load-profile.cjs');
 const margin = 100000;
 
@@ -36,46 +31,25 @@ function summarize(samples, start) {
     return blocks;
 }
 
-async function analyzeCloud(input, signal) {
-    const binDir = path.join(os.homedir(), '.local/bin');
-    let quota;
-    try {
-        const check = await exec(process.env.GEORG_CODEX_QUOTA_CHECK || path.join(binDir,'georg-codex-kontingent'), [], {timeout:18000, signal});
-        quota = check.stdout.trim();
-        if (!quota) throw Error();
-    } catch {
-        throw Error('Cloud pausiert. Bitte Codex-Kontingent prüfen und die Auswertung danach erneut starten.');
+function analyzeLocal([before,on,after], kind) {
+    const phases=[];
+    for(let phase=0;phase<3;phase++){
+        const values=rows=>rows.map(p=>p.v[phase]);
+        const pre=values(before),post=values(after),active=values(on);
+        const a=median(pre),b=median(post);
+        const noise=Math.max(2,Math.abs(a-b),...pre.map(v=>Math.abs(v-a)),...post.map(v=>Math.abs(v-b)));
+        const deltas=active.map(v=>v-(a+b)/2).sort((x,y)=>x-y);
+        const peak=deltas[Math.floor(.90*(deltas.length-1))];
+        if(peak<=Math.max(kind==='cycle'?100:6,noise*5))continue;
+        if(kind!=='cycle'){
+            const center=median(deltas);
+            if(center<noise*4 || median(deltas.map(v=>Math.abs(v-center)))>center*.25)
+                return {clear:false,phases:[],summary:'Die Last war während der geführten Messung nicht stabil.'};
+        }
+        phases.push(phase+1);
     }
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'georg-load-'));
-    try {
-        const output = path.join(dir, 'answer.json'), schema = path.join(dir,'schema.json');
-        await fs.writeFile(schema, JSON.stringify({type:'object',additionalProperties:false,required:['clear','phases','summary'],
-            properties:{clear:{type:'boolean'},phases:{type:'array',items:{type:'integer',enum:[1,2,3]}},summary:{type:'string'}}}));
-        const prompt = 'Der Home-PC hat unmittelbar vor diesem automatischen GPT-Aufruf das gemeinsame Kontingent ' +
-            'mit georg-codex-kontingent geprüft. Ergebnis: ' + quota + '\n' +
-            'Arbeite ausschließlich mit den folgenden Daten. Prüfe diese isolierte Schaltmessung auf ein erkennbares Lastmuster. Bezug positiv in Watt. ' +
-            'before, on, after sind Messblöcke [Sekunden ab Einschalten, L1, L2, L3], pro Phase [Mittel,Min,Max]. ' +
-            'Ordne ausschließlich Phasen mit passendem Verbrauch während des markierten Intervalls und plausibler Rückkehr zur Grundlast zu. ' +
-            'Bei Störungen, schwachem Signal oder konkurrierender plausibler Erklärung clear=false. Eine Gruppe kann mehrere Phasen belegen. ' +
-            'Beschreibe das beobachtete Muster und Unsicherheiten kurz auf Deutsch. Keine Geräteidentität erraten.\n' + JSON.stringify(input);
-        const args = ['exec','--ephemeral','--ignore-user-config','--skip-git-repo-check','--sandbox','read-only',
-            '--disable','apps','--disable','plugins','--disable','shell_tool','--disable','unified_exec',
-            '-c','web_search="disabled"','-c','approval_policy="never"','-c','model_reasoning_effort="low"',
-            '--output-schema',schema,'-o',output,'-'];
-        const task = exec(process.env.GEORG_CODEX_BIN || path.join(binDir,'codex'), args,
-            {cwd:dir, signal, timeout:120000, maxBuffer:512*1024});
-        task.child.stdin.on('error', () => {});
-        task.child.stdin.end(prompt);
-        await task;
-        const answer = JSON.parse(await fs.readFile(output,'utf8'));
-        if (typeof answer.clear !== 'boolean' || !Array.isArray(answer.phases) ||
-            !answer.phases.every(p => [1,2,3].includes(p)) || (answer.clear && !answer.phases.length) ||
-            typeof answer.summary !== 'string' || !answer.summary.trim() || answer.summary.length > 2500)
-            throw Error();
-        return answer;
-    } catch {
-        throw Error('Keine gültige Cloud-Antwort erhalten. Die Messung kann erneut ausgewertet werden.');
-    } finally { await fs.rm(dir, {recursive:true, force:true}); }
+    const clear=phases.length>0;
+    return {clear,phases,summary:clear?'Last über der Grundlast auf '+phases.map(p=>'L'+p).join(' + ')+'. Vorlauf und Nachlauf geprüft.':'Keine Laständerung ausreichend von der Grundlast unterscheidbar.'};
 }
 
 function estimate(run, [pre,on,post], phases) {
@@ -100,7 +74,7 @@ function estimate(run, [pre,on,post], phases) {
     return {segments,bins,phase:phases.length===1?phases[0]:null,wh,watts:wh*hour/(run.end-run.start)};
 }
 
-function worker(db, {archive,transaction,analyze=analyzeCloud,log=()=>{}}) {
+function worker(db, {archive,transaction,analyze,log=()=>{}}) {
     const controller = new AbortController();
     let busy = false;
     db.prepare("UPDATE load_cloud SET status='waiting' WHERE status='running'").run();
@@ -112,34 +86,39 @@ function worker(db, {archive,transaction,analyze=analyzeCloud,log=()=>{}}) {
         const run = next.get(now-margin);
         if (!run) return;
         busy = true;
+        const job=ledger.job(db,'Lernlauf auswerten','Grundlast, Messfenster und Nachlauf prüfen.',{run:run.id,from:run.start,to:run.end,status:'läuft'});
         try {
             db.prepare("UPDATE load_cloud SET status='running' WHERE run=?").run(run.id);
             let sample;
             try { sample=windows(db,run); }
-            catch (e) { finish.run('unclear',e.message,null,null,null,now,run.id); return; }
-            const [before,on,after] = sample.map(rows=>summarize(rows,run.start));
-            const answer = await analyze({kind:run.kind,durationSeconds:(run.end-run.start)/1000,before,on,after},controller.signal);
+            catch (e) { transaction(db,()=>{finish.run('unclear',e.message,null,null,null,now,run.id);ledger.finish(db,job,'unklar',e.message);}); return; }
+            let answer;
+            if(analyze){
+                const [before,on,after]=sample.map(rows=>summarize(rows,run.start));
+                answer=await analyze({kind:run.kind,durationSeconds:(run.end-run.start)/1000,before,on,after},controller.signal);
+            }else answer=analyzeLocal(sample,run.kind);
             if (controller.signal.aborted) return;
             const phases = [...new Set(answer.phases)].sort();
             const result = answer.clear ? estimate(run,sample,phases) : {};
             const clear = answer.clear && !result.issue;
             transaction(db, () => {
                 const detail = [answer.summary,result.issue].filter(Boolean).join(' ');
+                ledger.finish(db,job,clear?'fertig':'unklar',detail);
                 finish.run(clear?'done':'unclear', detail, JSON.stringify(phases), clear?result.watts:null, clear?result.wh:null, Date.now(), run.id);
                 if (!clear || run.state!=='review') return;
                 archive(db,run.id,result);
-                db.prepare("UPDATE load_run SET state='learned',source='Cloud-Musteranalyse' WHERE id=?").run(run.id);
+                db.prepare("UPDATE load_run SET state='learned',source='Lokale Musteranalyse' WHERE id=?").run(run.id);
                 if (run.kind!=='cycle') {
-                    const rating=db.prepare("INSERT INTO load_rating(device,at,watts,source) VALUES(?,?,?,'Cloud-Musteranalyse')").run(run.device,Date.now(),result.watts);
+                    const rating=db.prepare("INSERT INTO load_rating(device,at,watts,source) VALUES(?,?,?,'Lokale Musteranalyse')").run(run.device,Date.now(),result.watts);
                     db.prepare('INSERT INTO load_rating_origin(rating,run) VALUES(?,?)').run(rating.lastInsertRowid,run.id);
                 }
             });
         } catch (error) {
-            if (!controller.signal.aborted) finish.run('failed',error.message,null,null,null,Date.now(),run.id);
+            if (!controller.signal.aborted) transaction(db,()=>{finish.run('failed',error.message,null,null,null,Date.now(),run.id);ledger.finish(db,job,'Fehler',error.message);});
         } finally { busy=false; }
     }
     const timer = setInterval(()=>tick().catch(e=>log(e.message)),15000);
     timer.unref();
     return {tick,close(){controller.abort();clearInterval(timer);}};
 }
-module.exports={worker,analyzeCloud,windows,summarize,estimate,margin};
+module.exports={worker,analyzeLocal,windows,summarize,estimate,margin};

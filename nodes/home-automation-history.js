@@ -147,6 +147,7 @@ module.exports = function registerHistoryStore(RED) {
     });
     const loadCloud=loads.cloudWorker(database,message=>node.warn(message));
     loadRuntime={db:database,monitor};
+    const recognition=loads.background(database,loadRuntime,message=>node.warn(message));
     const galleryService=gallery.runtime(database,RED.settings.userDir,message=>node.warn(message));
     galleryRuntime=galleryService;
     node.stopGallery = () => galleryService.manager.command({action:'stop'});
@@ -173,6 +174,8 @@ module.exports = function registerHistoryStore(RED) {
     function mergedRows(from,to,local=localRowsFor(from,to)){
       return effectiveRows(local,cloud.rows(Date.parse(from),Date.parse(to)),coverageFor(from,to));
     }
+    loadRuntime.houseUsage=(from,to)=>require('./load-ledger.cjs').houseUsage(
+      mergedRows(new Date(Math.floor(from/HOUR_MS)*HOUR_MS).toISOString(),new Date(to).toISOString()),from,to);
     function rangeResult(range){
       const from=new Date(range.from).toISOString(),to=new Date(range.to).toISOString();
       const tariffs=database.prepare('SELECT * FROM tariff_slots WHERE valid_from<? AND valid_until>? ORDER BY valid_from').all(to,from);
@@ -862,6 +865,11 @@ module.exports = function registerHistoryStore(RED) {
     node.status({ fill: "green", shape: "dot", text: "SQLite bereit" });
     node.on("input", (msg, send, done) => {
       try {
+        if (msg.topic === "history/source/device-meter") {
+          loads.recordMeter(database,msg.payload);
+          done();
+          return;
+        }
         if (msg.topic === "history/source/wallbox") {
           writeWallbox(msg.payload, new Date().toISOString());
           done();
@@ -870,7 +878,7 @@ module.exports = function registerHistoryStore(RED) {
         if (msg.topic === "history/source/smartmeter") {
           writeSmartmeter(msg.payload, new Date().toISOString());
           if(Date.now()-lastRecognition>=60000){
-            lastRecognition=Date.now();loads.recognize(database,lastRecognition);
+            lastRecognition=Date.now();recognition.live(lastRecognition);
             insights.analyzeLight(database,lastRecognition);
             loadRuntime.analyzedAt=lastRecognition;
           }
@@ -1081,7 +1089,10 @@ module.exports = function registerHistoryStore(RED) {
                 JSON.stringify(slot)
               );
             }
-            if (earliest && latest) billing.reprice(earliest,latest);
+            if (earliest && latest) {
+              billing.reprice(earliest,latest);
+              require('./load-ledger.cjs').reprice(database,Date.parse(earliest),Date.parse(latest));
+            }
             storeSource("tariff", payload, asIso(payload.fetchedAt || payload.validFrom), payload.online !== false);
             database.exec("RELEASE tariff_update");
           } catch (e) {
@@ -1104,7 +1115,7 @@ module.exports = function registerHistoryStore(RED) {
       persistEnergyAccumulator();
       if(activeDatabasePath === databasePath) activeDatabasePath=null;
       galleryService.close();if(galleryRuntime===galleryService)galleryRuntime=null;
-      loadCloud.close();monitor.close();if(loadRuntime?.db===database)loadRuntime=null;
+      recognition.close();loadCloud.close();monitor.close();if(loadRuntime?.db===database)loadRuntime=null;
       database.close();
     });
   }

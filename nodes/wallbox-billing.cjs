@@ -103,6 +103,45 @@ function rangeSummary(db,start,end) {
   return {start,end,total,comparison,vehicles:vehicles.map(vehicle=>rows.find(r=>r.vehicle===vehicle) ||
     {vehicle,kwh:0,eur:0,missing:0,count:0})};
 }
+// Each tariff part carries its share of the wallbox counter increment, including unpriced energy.
+function deviceChartRows(db, intervals) {
+  const from=intervals[0].from, to=intervals.at(-1).to;
+  const rows=db.prepare(`SELECT p.from_at,p.to_at,p.kwh,p.cost_eur,coalesce(v.vehicle,'Offen') vehicle,v.revision
+    FROM wallbox_price_parts p JOIN wallbox_energy_deltas d ON d.id=p.delta_id
+    LEFT JOIN wallbox_session_details v ON v.session_id=d.session_id
+    WHERE p.local_day BETWEEN ? AND ? AND p.to_at>? AND p.from_at<?`);
+  const vehicles=new Map();
+  const step=intervals[0].to-from;
+  function vehicleRow(name){
+    let row=vehicles.get(name);
+    if(!row){
+      row={id:'wallbox-'+name,name:name==='Offen'?'E-Auto · Fahrzeug offen':'E-Auto · '+name,
+        symbol:'directions_car',direct:true,wh:null,defaultVehicle:false,cost:{eur:0,priced:false,missing:false},
+        bins:intervals.map(({from,to})=>({from,to,wh:null}))};
+      vehicles.set(name,row);
+    }
+    return row;
+  }
+  // Keep previously recorded vehicles on the axis even in periods without a charging event.
+  const known=db.prepare(`SELECT DISTINCT coalesce(v.vehicle,'Offen') vehicle FROM wallbox_sessions s
+    LEFT JOIN wallbox_session_details v ON v.session_id=s.id WHERE s.energy_kwh>0`);
+  for(const v of known.iterate())vehicleRow(v.vehicle);
+  for(const part of rows.iterate(localDay(from),localDay(to-1),iso(from),iso(to))){
+    const start=Date.parse(part.from_at),end=Date.parse(part.to_at);
+    if(end<=start)continue;
+    const vehicle=vehicleRow(part.vehicle);
+    if(part.revision===0)vehicle.defaultVehicle=true;
+    const first=Math.floor((Math.max(start,from)-from)/step);
+    for(let i=first;i<intervals.length && intervals[i].from<end;i++){
+      const b=vehicle.bins[i],fraction=(Math.min(end,b.to)-Math.max(start,b.from))/(end-start);
+      const wh=1000*part.kwh*fraction;
+      b.wh=(b.wh??0)+wh;vehicle.wh=(vehicle.wh??0)+wh;
+      if(part.cost_eur==null)vehicle.cost.missing=true;
+      else {vehicle.cost.priced=true;vehicle.cost.eur+=part.cost_eur*fraction;}
+    }
+  }
+  return Array.from(vehicles.values());
+}
 function summary(db,day) {
   return ['day','week','month'].map(type=>{
     const {start,end}=periodFor(type,day);
@@ -126,4 +165,4 @@ function calendarSessions(db,day,type){
   return sessionCosts(db,db.prepare(`SELECT * FROM wallbox_sessions WHERE started_at<?
     AND COALESCE(ended_at,last_seen)>=? ORDER BY started_at DESC`).all(to,from));
 }
-module.exports={rangeSummary,periodType,calendarSessions,createBilling,saveDetails,sessionCosts,summary,summaryDay};
+module.exports={deviceChartRows,rangeSummary,periodType,calendarSessions,createBilling,saveDetails,sessionCosts,summary,summaryDay};

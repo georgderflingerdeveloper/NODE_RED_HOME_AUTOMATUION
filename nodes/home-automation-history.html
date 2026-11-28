@@ -25,6 +25,7 @@ RED.nodes.registerType('home-automation-history', {
 </script>
 <script type="text/x-red" data-help-name="home-automation-history">
   <p>SolarEdge: Site-ID und Site-API-Schlüssel hier hinterlegen. Der Schlüssel bleibt im Node-RED-Credential-Speicher. Alternativ SOLAREDGE_SITE_ID/SOLAREDGE_API_KEY als Server-Umgebungsvariablen. Anlagen-Zeitzone: Europe/Vienna. Automatischer Abgleich alle sechs Stunden, standardmäßig sieben Tage rückwirkend. Ältere Zeiträume im Menü SolarEdge Vergleich auswählen. Die letzten zwei Stunden werden wegen Cloud-Verzögerung nicht importiert. Lokale Rohdaten bleiben erhalten.</p>
+  <p>Messsteckdosen und Home-Assistant-Zähler können kumulierte Netzbezugsenergie an <code>history/source/device-meter</code> liefern. Beispiel für <code>msg.payload</code>: <code>{"device":7,"at":1800000000000,"kwh":123.456}</code>. Geräte-ID aus der Geräteansicht, UTC-Zeit in Millisekunden, pro Gerät ein Zähler. In Abständen bis 15 Minuten melden. Nach Zählerrückgang oder längerer Lücke beginnt ein neuer Vergleich. Die Zeitstatistik verwendet bei vorhandener Direktmessung nur deren abgedeckte kWh.</p>
   <p>Speichert fachliche Telemetrie sicher in einer projektlokalen SQLite-Datenbank.</p>
   <p><code>history/source/energy</code>, <code>history/source/weather</code> und
     <code>aWATTar/tariff/current</code> aktualisieren die Datenquellen.</p>

@@ -17,6 +17,7 @@ function shape(rows,start,end,kind,requiredPhase){
   return {issue:'Für die Messung fehlen zusammenhängende Messpunkte vor, während oder nach dem Lauf.'};
  const phases=[];
  for(let i=0;i<3;i++){
+  if(requiredPhase && i+1!==requiredPhase)continue;
   if([...pre,...on,...post].some(r=>r.v[i]===null))continue;
   const a=median(pre.map(r=>r.v[i])),b=median(post.map(r=>r.v[i]));
   const noise=Math.max(2,Math.abs(a-b),...pre.map(r=>Math.abs(r.v[i]-a)),...post.map(r=>Math.abs(r.v[i]-b)));

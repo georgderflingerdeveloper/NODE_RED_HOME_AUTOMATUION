@@ -59,18 +59,22 @@ function createHistory(file,{intervalMs:cadence=60000,retentionDays=365,now=Date
    (SELECT observed_at FROM samples p WHERE p.series_id=s.id ORDER BY observed_at DESC LIMIT 1) AS latest_at FROM series s ORDER BY device_name,label`).all();
   return {series:rows.map(s=>({id:s.id,deviceId:s.device_id,deviceName:s.device_name,rooms:s.rooms,point:s.point_name,label:s.label,unit:s.unit,kind:s.kind,states:JSON.parse(s.states_json),firstAt:s.first_at,lastAt:s.latest_at,latestValue:s.latest_value,latestText:s.latest_text})),retentionDays:retention,intervalMs};
  }
- function query(request={}){
+ function query(request={}, roomOverview=false){
   const intervalMs=typeof cadence==='function'?cadence():cadence;
   const ids=request.seriesIds;
-  if(!Array.isArray(ids)||!ids.length||ids.length>6||ids.some(id=>typeof id!=='string')||new Set(ids).size!==ids.length)throw Error('Bitte ein bis sechs unterschiedliche Trends auswählen.');
+  if(!roomOverview&&(!Array.isArray(ids)||!ids.length||ids.length>6||ids.some(id=>typeof id!=='string')||new Set(ids).size!==ids.length))throw Error('Bitte ein bis sechs unterschiedliche Trends auswählen.');
   let from,to;
   if(request.mode==='live'){const hours=Number(request.hours);if(![1,6,24,168].includes(hours))throw Error('Ungültiger Live-Zeitraum');to=now();from=to-hours*3600000;}
   else if(typeof request.from==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(request.from)){({from,to}=parseRange(request));}
   else {from=Number(request.from);to=Number(request.to);}
   if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from<0||!(to>from)||to-from>366*DAY||to>now()+60000)throw Error('Bitte einen gültigen Zeitraum bis maximal 366 Tage wählen.');
-  const all=catalog().series,selected=ids.map(id=>all.find(s=>s.id===id));
+  const all=catalog().series;
+  const roomsOf=s=>s.rooms.split(',').map(room=>room.trim()).filter(Boolean);
+  const selected=roomOverview
+   ? all.filter(s=>s.kind==='temperature' && roomsOf(s).length && /(?:^|\.)(actualTemperature|valveActualTemperature|setPointTemperature)$/.test(s.point))
+   : ids.map(id=>all.find(s=>s.id===id));
   if(selected.some(s=>!s))throw Error('Ein ausgewählter Trend ist nicht mehr verfügbar.');
-  const first=selected[0];if(selected.some(s=>s.unit!==first.unit||(['state','binary'].includes(first.kind)?s.kind!==first.kind:s.kind==='state'||s.kind==='binary'))||first.kind==='state'&&selected.length>1)throw Error('Trends mit gleicher Einheit wählen; Textzustände bitte einzeln anzeigen.');
+  const first=selected[0];if(selected.some(s=>s.unit!==first.unit||(['state','binary'].includes(first.kind)?s.kind!==first.kind:s.kind==='state'||s.kind==='binary'))||first?.kind==='state'&&selected.length>1)throw Error('Trends mit gleicher Einheit wählen; Textzustände bitte einzeln anzeigen.');
   // Keep first/minimum/maximum/last and gap marker per bucket. Never draw across a bucket containing gaps.
   const bucketMs=Math.max(1,Math.ceil((to-from)/320));
   function readSeries(s,source,args){
@@ -100,7 +104,6 @@ function createHistory(file,{intervalMs:cadence=60000,retentionDays=365,now=Date
     after:canInterpolate?neighbor(to,to+margin+1,'ASC'):null};
   }
   const series=selected.map(s=>readSeries(s,'SELECT observed_at,value,text_value,quality FROM samples WHERE series_id=? AND observed_at>=? AND observed_at<?',[s.id,from,to]));
-  const roomsOf=s=>s.rooms.split(', ').filter(Boolean);
   const rooms=new Set(selected.filter(s=>s.kind==='temperature').flatMap(roomsOf));
   const roomMeans=[];
   for(const room of rooms){
@@ -116,8 +119,8 @@ function createHistory(file,{intervalMs:cadence=60000,retentionDays=365,now=Date
     AND observed_at>=? AND observed_at<? GROUP BY observed_at`;
    roomMeans.push(readSeries({id:'mean:'+room,rooms:room,deviceName:room,label:'Raummittelwert',point:'roomMean',kind:'temperature',unit:'°C',roomMean:true},source,[...sensors.values(),from,to]));
   }
-  return {from,to,series,roomMeans,bucketMs,intervalMs,retentionDays:retention,observed:true};
+  return {from,to,series,roomMeans,...(roomOverview?{roomNames:[...new Set(all.flatMap(roomsOf))]}:{}),bucketMs,intervalMs,retentionDays:retention,observed:true};
  }
- return {record,catalog,query,roomTemperatures:(time=now())=>roomTemperatures(db,time),temperatureAlerts:(report,time)=>temperatureAlerts(db,report,time),close(){if(!closed){closed=true;db.close();}}};
+ return {record,catalog,query,roomOverview:request=>query(request,true),roomTemperatures:(time=now())=>roomTemperatures(db,time),temperatureAlerts:(report,time)=>temperatureAlerts(db,report,time),close(){if(!closed){closed=true;db.close();}}};
 }
 module.exports={definition,createHistory};

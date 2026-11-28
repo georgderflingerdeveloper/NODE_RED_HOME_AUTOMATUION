@@ -7,9 +7,41 @@
 .gh-load button[role=switch][aria-checked=true]{border-color:#71ad9f;font-weight:bold}
 .gh-load .lp-record {padding:8px 0;border-bottom:1px solid var(--gh-border,#666)}
 .gh-load .lp-record button {margin:3px 4px 3px 0}
+.gh-load .lp-symbol{color:#91c9be;vertical-align:middle;margin-right:6px}
+.gh-load .lp-ledger nav button[aria-pressed=true]{border-color:#91c9be;font-weight:bold}
+.gh-load .lp-ledger .lp-record{overflow-wrap:anywhere}
+.gh-load .lp-danger{color:#ffc7be}
+.gh-load .lp-training{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--gh-border)}
+.gh-load .lp-stats nav [aria-pressed=true]{border-color:#91c9be;font-weight:bold}
+.gh-load .lp-ranking{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;margin:12px 0}
+.gh-load .lp-rank-device{text-align:left;justify-self:start;border:0;padding:0;background:transparent;overflow-wrap:anywhere}
+.gh-load .lp-track{grid-column:1/-1;height:12px;overflow:hidden;background:var(--gh-control,#444);border-radius:3px}
+.gh-load .lp-spectrum{height:100%;width:100%;background:linear-gradient(90deg,#41c887 0%,#96cf68 25%,#f4cf55 50%,#f69b47 75%,#ed584a 100%)}
+.gh-load .lp-ranking>small{grid-column:1/-1}
+.gh-load .lp-columns{display:flex;gap:8px;overflow-x:auto;padding:8px 2px;align-items:stretch}
+.gh-load .lp-column{flex:1 0 90px;max-width:170px;display:grid;grid-template-rows:1.5em 110px auto;align-content:start;gap:4px;text-align:center;font-size:.9em;overflow-wrap:anywhere}
+.gh-load .lp-upright{display:block;height:100%;border-bottom:1px solid var(--gh-muted);padding-inline:15%}
+.gh-load .lp-upright>span,.gh-load .lp-vfill{display:block;height:100%;background:linear-gradient(to top,#41c887,#96cf68 25%,#f4cf55 50%,#f69b47 75%,#ed584a);border-radius:3px 3px 0 0}
+.gh-load .lp-chart{padding-block:12px;border-bottom:1px solid var(--gh-border);scroll-margin-top:80px}
+.gh-load .lp-chart header{overflow-wrap:anywhere}
+.gh-load .lp-timebars{display:flex;align-items:stretch;height:60px;gap:2px;margin-top:8px;border-bottom:1px solid var(--gh-muted)}
+.gh-load .lp-timebars button{position:relative;min-width:0;border:none;border-radius:0;background:var(--gh-control,#41484a);padding:0}
+.gh-load .lp-timebars button.lp-missing{background:repeating-linear-gradient(135deg,transparent 0 5px,#80888833 5px 7px)}
+.gh-load .lp-axis{display:flex;justify-content:space-between;gap:8px}.gh-load .lp-axis small:last-child{text-align:right}
+.gh-load .lp-chart input[type=number]{width:8em}.gh-load .lp-chart a{color:var(--gh-text);text-decoration:underline}
+.gh-load .lp-column.lp-open .lp-upright{background:repeating-linear-gradient(135deg,transparent 0 6px,#80888829 6px 8px);background-clip:content-box}
+.gh-load .lp-column .lp-symbol{font-size:1.05em}
 </style>
 <section class="gh-load" id="lp-{{$id}}">
 <header class="lp-line"><h3>Geräte-Leistungsermittlung</h3><button data-search-opens="Gerät oder Gruppe hinzufügen" ng-click="open('add')">Gerät oder Gruppe hinzufügen</button></header>
+<section class="lp-card" aria-label="Laufende Mustererkennung"><h4>Laufende Mustererkennung</h4>
+<div ng-repeat="hit in liveMatches track by hit.device"><strong><i class="material-icons lp-symbol" aria-hidden="true">{{hit.symbol}}</i>{{hit.name}} · vermutlich in Betrieb</strong>
+<p>{{hit.program}} · seit {{when(hit.start)}} · {{hit.examples}} passende Lernläufe · {{num((1-hit.score)*100)}} % Musterähnlichkeit</p>
+<p>{{num(hit.watts)}} W · bisher {{num(hit.wh)}} Wh · {{price(hit.cost)}} · geschätzt</p></div>
+<div ng-repeat="light in activeLights track by light.device"><strong><i class="material-icons lp-symbol" aria-hidden="true">{{light.symbol}}</i>{{light.name}} · eingeschaltet gemeldet</strong>
+<p>Seit {{when(light.start)}}<span ng-if="light.examples"> · {{light.examples}} übereinstimmende Lernläufe</span>
+ · {{light.watts==null?'Leistung offen':num(light.watts)+' W'}} · {{light.wh==null?'Energie offen':num(light.wh)+' Wh'}} · {{price(light.cost)}} · geschätzt</p></div>
+<p ng-if="!liveMatches.length && !activeLights.length">Aktuell keine eindeutige Zuordnung.</p></section>
 <section class="lp-card" aria-label="Automatische Nachtlernlauf-Steuerung">
 <h4>Automatischer Nachtlernlauf</h4>
 <button type="button" role="switch" aria-label="Automatische Nachtlernläufe" ng-attr-aria-checked="{{!!data.night.enabled}}" ng-disabled="busy || !data.night" ng-click="action('nightEnabled',{enabled:!data.night.enabled})">{{data.night.enabled?'Nachtlernlauf deaktivieren':'Nachtlernlauf aktivieren'}}</button>
@@ -22,6 +54,75 @@
 <button ng-if="dev.nightEligible" type="button" role="switch" aria-label="Licht für Nachtlernlauf freigeben" ng-attr-aria-checked="{{!!dev.nightEnabled}}" ng-disabled="busy || dev.id!==selected" ng-click="action('nightDevice',{enabled:!dev.nightEnabled})">{{dev.nightEnabled?'Dieses Licht von Nachtläufen ausschließen':'Dieses Licht für Nachtläufe freigeben'}}</button></div>
 <h4>Zeitraum und Auswertung</h4><nav><button ng-click="period(1)">24 Stunden</button><button ng-click="period(7)">7 Tage</button><button ng-click="period(30)">30 Tage</button><button ng-click="period(0)">Gesamtes Archiv</button></nav>
 <div class="lp-line"><label>Von<input type="datetime-local" ng-model="dates.from"></label><label>Bis<input type="datetime-local" ng-model="dates.to"></label><button ng-click="range()">Anzeigen</button></div>
+<section class="lp-card lp-stats" aria-label="Leistungsstatistik">
+<h4>Leistungsstatistik</h4>
+<nav aria-label="Datenquelle"><button ng-click="setSource('archive')" ng-attr-aria-pressed="{{source==='archive'}}">Erfasste Verbräuche</button><button ng-click="setSource('simulation')" ng-attr-aria-pressed="{{source==='simulation'}}">Simulationsvorschau</button></nav>
+<nav aria-label="Kennzahl"><button ng-repeat="m in metrics" ng-click="setMetric(m.key)" ng-disabled="source==='simulation' && m.key==='peak'" ng-attr-aria-pressed="{{metric===m.key}}">{{m.title}}</button></nav>
+<p ng-if="source==='archive'">Geräteläufe aus dem Archiv und gezählte Ladeenergie der Wallbox. Fehlende Zuordnungen bleiben offen.</p>
+<div ng-if="source==='simulation'" class="lp-guide">
+<strong>Simulation · Beispielbetrieb</strong><p>Die Vorschau verteilt die angenommenen Betriebsstunden nach einer Beispielwoche mit festen Zeitfenstern (MEZ). Die Beispielgeräte und Annahmen gelten nur in diesem Browser.</p>
+<div class="lp-line"><label>Weiteres Beispielgerät<select ng-model="preview.choice" ng-options="p as p.name for p in profiles"><option value="">Gerätetyp wählen</option></select></label><button ng-disabled="!preview.choice" ng-click="addExample()">Zur Vorschau hinzufügen</button></div>
+</div>
+<h4>Geräte im Vergleich · {{source==='simulation'?'Simulation':'Archiv'}}</h4>
+<small>Grün = niedrig · Gelb = mittel · Rot = hoch, jeweils relativ zum größten Balken. Gerät antippen für den Zeitverlauf.</small>
+<div class="lp-columns" ng-if="overview.length"><button class="lp-column" ng-repeat="r in overview track by r.id" ng-class="{'lp-open':r.value==null}" ng-click="goToChart(r.id)">
+ <strong>{{r.value==null?'offen':r.label}}</strong><span class="lp-upright"><span ng-if="r.value!=null" ng-style="r.fill"></span></span>
+ <span><b ng-if="r.place">{{r.place}}.</b> <i class="material-icons lp-symbol" aria-hidden="true">{{r.symbol}}</i>{{r.name}}<small ng-if="r.room"><br>{{r.room}}</small></span>
+</button></div>
+<p ng-if="!ranking.length">Für diese Kennzahl liegen im Zeitraum noch keine Werte vor.</p>
+<details class="lp-timelines"><summary>Verlauf und Details je Gerät</summary>
+<label ng-if="charts.length>4">Gerät oder Raum suchen<input type="search" ng-model="preview.search"></label>
+<article class="lp-chart" ng-repeat="r in charts | filter:matchChart track by r.id" ng-attr-id="lp-chart-{{$id}}-{{r.id}}" data-device="{{r.id}}">
+ <header><i class="material-icons lp-symbol" aria-hidden="true">{{r.symbol}}</i><strong>{{r.name}}</strong> <small>{{r.room}}</small></header>
+ <small>{{r.origin}}<span ng-if="r.partial"> · Leistungswerte für einen Teil der Betriebszeit</span><span ng-if="r.costText"> · {{r.costText}}</span></small>
+ <div class="lp-timebars" ng-if="r.hasValues"><button ng-repeat="b in r.bins track by $index" ng-style="b.width" ng-attr-title="{{b.hint}}" ng-attr-aria-label="{{b.hint}}" ng-click="inspect(r.id,$index)" ng-focus="inspect(r.id,$index)" ng-class="{'lp-missing':b.value==null}"><span class="lp-vfill" ng-style="b.fill"></span></button></div>
+ <div class="lp-axis" ng-if="r.hasValues"><small>{{chartFrom}}</small><small>{{chartTo}}</small></div>
+ <p ng-if="r.hasValues"><small>{{r.bins[inspected[r.id]].hint || 'Zeitbalken für den Einzelwert auswählen.'}}</small></p>
+ <p ng-if="!r.hasValues"><small>{{r.empty}}</small></p>
+ <p ng-if="r.projection"><small>{{r.projection}}</small></p>
+ <details ng-if="source==='simulation'"><summary>Simulationsannahmen bearbeiten</summary>
+ <p>{{r.note}} <a ng-if="r.link" ng-href="{{r.link}}" target="_blank" rel="noopener noreferrer">Herstellerdaten</a></p>
+ <div class="lp-line"><label>Im Betrieb (W)<input type="number" min="0" step="any" ng-model="r.assumption.watts" ng-change="editSimulation()"></label>
+ <label>Betrieb (h/Woche)<input type="number" min="0" max="168" step="any" ng-model="r.assumption.hours" ng-change="editSimulation()"></label>
+ <label>In Bereitschaft (W)<input type="number" min="0" step="any" ng-model="r.assumption.standby" ng-change="editSimulation()"></label></div>
+ <button ng-if="r.example" ng-click="registerExample(r)">Als eigenes Gerät anlegen</button> <button ng-if="r.example" ng-click="removeExample(r.id)">Beispiel entfernen</button>
+ </details>
+</article></details>
+<details class="lp-prognosis"><summary>Prognose zur zuverlässigen Zuordnung</summary>
+<p>{{forecastSummary}}</p>
+<small>Die Einschätzung beschreibt, wie gut der Gerätetyp am Hauszähler erkennbar sein dürfte. Die Trefferquote bezieht sich auf manuell bewertete Vorschläge aus dem gesamten Archiv. Unentdeckte Läufe lassen sich nur mit unabhängigen Kontrollmessungen zählen.</small>
+<div class="lp-record" ng-repeat="r in charts | filter:matchChart track by r.id"><strong>{{r.name}}</strong> · {{r.outlook}}<br><small>{{r.evidence}}</small></div>
+</details>
+<div ng-if="data.houseUsage.kwh!=null">
+ <strong>SolarEdge-Hausverbrauch · {{energy(data.houseUsage.kwh)}}</strong>
+ <small> · {{num(data.houseUsage.coveredPercent)}} % Zeitabdeckung · Teilstunden zeitanteilig</small>
+ <details ng-open="!ranking.length"><summary>Hausverbrauch im Zeitverlauf</summary>
+ <div class="lp-ranking" ng-repeat="b in houseBars track by b.from">
+  <span>{{when(b.from)}} – {{when(b.to)}}</span><strong>{{b.kwh==null?'Messlücke':energy(b.kwh)}}</strong>
+  <div class="lp-track" aria-hidden="true"><div class="lp-spectrum" ng-style="b.bar"></div></div>
+ </div></details></div>
+<p ng-if="data.houseUsage && data.houseUsage.kwh==null"><small>SolarEdge-Hausverbrauch · keine gültigen Stundenwerte im Zeitraum</small></p>
+</section>
+<section class="lp-card lp-ledger" aria-label="Gerätehistorie und Auswertungsprotokoll">
+<nav><button ng-attr-aria-pressed="{{panel==='history'}}" ng-click="showPanel('history')">Gerätehistorie</button>
+<button ng-attr-aria-pressed="{{panel==='jobs'}}" ng-click="showPanel('jobs')">Auswertungsprotokoll</button></nav>
+<h4>{{panel==='history'?'Geräteläufe im Zeitraum':'Hintergrundauswertungen im Zeitraum'}}</h4>
+<small ng-if="panel==='history'">Energie und Tarifwert beziehen sich auf den gesamten Lauf.</small>
+<p ng-if="panel==='jobs' && data.analysisBudget">Externe Credits seit Protokollbeginn · {{num(data.analysisBudget.credits)}} · Budget {{num(data.analysisBudget.usedPercent)}} von {{data.analysisBudget.limitPercent}} % verbraucht</p>
+<p ng-if="!data.journal.rows.length">Keine Einträge im gewählten Zeitraum.</p>
+<div ng-repeat="entry in data.journal.rows track by entry.id" class="lp-record">
+ <div ng-if="panel==='history'"><strong>{{entry.name}}</strong> {{entry.room}} · {{status(entry.state)}}<br>
+ {{when(entry.start)}} – {{when(entry.end)}} · {{entry.program || entry.source}}<br>
+ <small>Ø {{entry.watts==null?'—':num(entry.watts)+' W'}} · {{entry.wh==null?'Energie offen':num(entry.wh)+' Wh'}} · {{entry.price_state==='pending'?'Tarifberechnung ausstehend':price({priced:entry.cost_eur!=null,eur:entry.cost_eur,missing:entry.price_state==='partial'})}}</small></div>
+ <div ng-if="panel==='jobs'"><strong>{{entry.task}}</strong> · {{entry.status}}<br>{{when(entry.started)}} · {{entry.service}} · {{entry.credits==null?'Credits unbekannt':num(entry.credits)+' Credits'}}<br>
+ <small>{{entry.detail}} <span ng-if="entry.run">· Lauf {{entry.run}}</span></small>
+ <details ng-if="entry.range_start || entry.finished"><summary>Zeiten</summary>
+ <small ng-if="entry.finished">Abgeschlossen {{when(entry.finished)}}<br></small>
+ <small ng-if="entry.range_start">Messzeitraum {{when(entry.range_start)}} – {{when(entry.range_end)}}</small></details></div>
+</div>
+<nav ng-if="data.journal.next || listPage"><button ng-disabled="!listPage" ng-click="flipPage(-1)">Neuere Einträge</button>
+ <button ng-disabled="!data.journal.next" ng-click="flipPage(1)">Ältere Einträge</button></nav>
+</section>
 <button type="button" ng-disabled="asking" ng-click="askPeriod()">Was ist in diesem Zeitraum möglicherweise gelaufen?</button>
 <p ng-if="asking" role="status">Zeitraum wird ausgewertet …</p>
 <section ng-if="answer" class="lp-card" aria-label="Antwort für den Zeitraum"><strong>{{when(answer.from)}} – {{when(answer.to)}}</strong>
@@ -34,15 +135,28 @@
 <p role="status" ng-if="data.analyzedAt">Letzte Hintergrundprüfung der Smartmeterdaten · {{when(data.analyzedAt)}}</p>
 <p ng-if="error" role="alert">{{error}}</p>
 <details><summary>Alle Geräte und Betriebsstunden</summary><button class="lp-device" ng-repeat="d in data.devices track by d.id" ng-click="choose(d.id)" ng-attr-aria-pressed="{{selected===d.id}}">
-<strong>{{d.name}}</strong> {{d.kind==='group'?'Gerätegruppe':d.room}} · {{d.learned}} Lernläufe<br>
+<i class="material-icons lp-symbol" aria-hidden="true">{{d.symbol}}</i><strong>{{d.name}}</strong> {{d.kind==='group'?'Gerätegruppe':d.room}} · {{d.learned}} Lernläufe<br>
 {{num(d.allHours)}} h seit {{day(d.since)}} <span ng-if="d.estimatedHours">· davon {{num(d.estimatedHours)}} h GESCHÄTZT</span><br>
-<small>Zeitraum · {{num(d.period.ms/3600000)}} h · {{d.wh==null?'Energie offen':num(d.wh)+' Wh GESCHÄTZT'}} <span ng-if="d.period.unknown">· {{d.period.unknown}} mit offener Energie</span></small></button></details>
-<div ng-if="dev" class="lp-card"><h3>{{dev.name}}</h3><p ng-if="dev.members">{{dev.members.join(' · ')}}</p><p ng-if="dev.rating">{{num(dev.rating.watts)}} W · GESCHÄTZT · {{dev.rating.source}}</p>
+<small>Zeitraum · {{num(d.period.ms/3600000)}} h · {{d.wh==null?'Energie offen':num(d.wh)+' Wh GESCHÄTZT'}} · {{price(d.cost)}} <span ng-if="d.period.unknown">· {{d.period.unknown}} mit offener Energie</span></small></button></details>
+<div ng-if="dev" class="lp-card"><h3><i class="material-icons lp-symbol" aria-hidden="true">{{dev.symbol}}</i>{{dev.name}}</h3><small>Geräte-ID {{dev.id}} für Node-RED-Messmeldungen</small><p ng-if="dev.members">{{dev.members.join(' · ')}}</p><p ng-if="dev.rating">{{num(dev.rating.watts)}} W · GESCHÄTZT · {{dev.rating.source}}</p>
 <div class="lp-line"><button data-search-opens="Zählerstand" ng-click="open('counter')">Zählerstand seit …</button><button data-search-opens="Watt eingeben" ng-click="open('rate')" ng-if="dev.kind!=='cycle'">Watt eingeben</button></div>
+<div class="lp-line"><button ng-click="open('icon')">Symbol ändern</button><button class="lp-danger" ng-click="open('removeDevice')">Gerät entfernen</button></div>
+<h4>Lernläufe für {{dev.name}} ({{dev.learned}})</h4>
+<p ng-if="!dev.channel">Ab drei ähnlichen Lernläufen vergleicht das System das Muster mit den Smartmeterdaten. Eindeutige Treffer werden automatisch gebucht. Ähnliche Geräte bleiben zur Prüfung offen.</p>
+<button ng-click="open('learn')" ng-disabled="busy">{{active?'Offenen Lernlauf fortsetzen':'Weiteren Lernlauf starten'}}</button>
+<div class="lp-training" ng-repeat="r in training track by r.id">
+ <span>{{when(r.start)}} · {{r.program || dev.name}} · {{num((r.end-r.start)/60000)}} min</span>
+ <button ng-click="action('removeRun',{run:r.id})" ng-disabled="busy">Lernlauf löschen</button>
+</div>
+<details ng-if="trainingTrash.length"><summary>Gelöschte Lernläufe ({{trainingTrash.length}})</summary>
+ <div class="lp-training" ng-repeat="r in trainingTrash track by r.id"><span>{{when(r.start)}} · {{r.program || dev.name}}</span>
+ <div><button ng-click="action('restoreRun',{run:r.id})" ng-disabled="busy">Wiederherstellen</button>
+ <button class="lp-danger" ng-click="purge(r)" ng-disabled="busy">Endgültig löschen</button></div></div>
+</details>
 <h4>Leistungsverlauf</h4><small>Smartmeter · Bezug positiv · L1 blau, L2 orange, L3 grün · Gerät violett GESCHÄTZT</small>
 <canvas tabindex="0" aria-label="Leistungstrend, Cursor mit Pfeiltasten verschieben"></canvas><p role="status">{{cursor || 'Messpunkt mit Maus, Finger oder Pfeiltasten auswählen.'}}</p>
 <h4>Archivierte Läufe</h4><p ng-if="!records.length">Keine Läufe im Zeitraum.</p>
-<div ng-repeat="r in records track by r.id" class="lp-record"><span>{{when(r.start)}} – {{r.end?when(r.end):'läuft'}} · {{r.program || dev.name}} · {{status(r.state)}}<br><small>{{r.hours_label}} · {{r.wh==null?'Energie offen':num(r.wh)+' Wh GESCHÄTZT'}}</small></span>
+<div ng-repeat="r in records track by r.id" class="lp-record"><span>{{when(r.start)}} – {{r.end?when(r.end):'läuft'}} · {{r.program || dev.name}} · {{status(r.state)}}<br><small>{{r.hours_label}} · {{r.wh==null?'Energie offen':num(r.wh)+' Wh GESCHÄTZT'}}<span ng-if="r.wh!=null && r.end>r.start"> · Ø {{num(r.wh*3600000/(r.end-r.start))}} W · {{price(r.cost)}} im gewählten Zeitraum</span></small></span>
 <span ng-if="r.cloud_status && r.state!=='baseline' && r.state!=='recording'"><strong>{{cloudStatus(r.cloud_status)}}</strong> <span ng-if="r.cloud_watts!=null">{{num(r.cloud_watts)}} W · {{num(r.cloud_wh)}} Wh GESCHÄTZT · {{phases(r)}}</span><br><small>{{r.cloud_detail}}</small></span>
 <button ng-if="r.cloud_status==='unclear' || r.state==='candidate' || (r.match_detail && r.measured_watts==null && r.similarity==null)" ng-click="askAboutRun(r)">Was könnte während dieses Laufs aktiv gewesen sein?</button>
 <p ng-if="r.match_detail">{{r.match_detail}} <span ng-if="r.measured_watts!=null">· {{num(r.measured_watts)}} W</span> <span ng-if="r.similarity!=null || r.measured_watts!=null">· {{confidence(r)}}</span></p>
@@ -50,7 +164,7 @@
 <button ng-click="action('matchFeedback',{run:r.id,correct:true})" ng-disabled="busy || r.correct===1">Ja</button>
 <button ng-click="action('matchFeedback',{run:r.id,correct:false})" ng-disabled="busy || r.correct===0">Nein</button></div>
 <button ng-if="r.end && !r.auto_light && r.cloud_status!=='running' && r.cloud_status!=='waiting'" ng-disabled="busy" ng-click="action('removeRun',{run:r.id})">Lauf löschen</button>
-<button ng-if="canAnalyze(r)" ng-disabled="busy" ng-click="action('cloud',{run:r.id})">{{r.cloud_status==='failed'?'Cloud erneut versuchen':'Muster in der Cloud prüfen'}}</button>
+<button ng-if="canAnalyze(r)" ng-disabled="busy" ng-click="action('cloud',{run:r.id})">{{r.cloud_status==='failed'?'Auswertung wiederholen':'Muster lokal prüfen'}}</button>
 <button ng-if="r.state==='candidate'" ng-click="candidate(r)">Zuordnung prüfen</button></div>
 <details><summary>Gelöschte Läufe ({{removed.length}})</summary><p ng-if="!removed.length">Keine gelöschten Läufe im Zeitraum.</p>
 <div class="lp-line" ng-repeat="r in removed track by r.id">{{when(r.start)}} · {{r.program || dev.name}}
@@ -58,11 +172,15 @@
 <dialog aria-label="Geräte und Lernaufnahme"><h3>{{heading()}}</h3><p ng-if="error" role="alert">{{error}}</p>
 <div data-search-section="Gerät oder Gruppe hinzufügen" ng-if="mode==='add'">
 <label>Verbraucher<select ng-model="form.channel"><option value="">Manuell anlegen</option><option ng-repeat="c in data.channels" value="{{c.key}}">{{c.room}} · {{c.name}}</option></select></label>
-<div ng-if="!form.channel"><label>Gerätename<input ng-model="form.name" maxlength="100"></label><label>Raum<input ng-model="form.room" maxlength="100"></label>
+<div ng-if="!form.channel"><label>Vorlage (optional)<select ng-model="form.template" ng-options="p as p.name for p in profiles" ng-change="applyTemplate()"><option value="">Freie Eingabe</option></select></label><label>Gerätename<input ng-model="form.name" maxlength="100"></label><label>Raum<input ng-model="form.room" maxlength="100"></label>
 <label>Verhalten<select ng-model="form.kind"><option value="constant">Konstante Leistung</option><option value="cycle">Wiederkehrendes Programm</option><option value="group">Gerätegruppe</option></select></label>
 <fieldset ng-if="form.kind==='group'"><legend>Gemeinsam zu messende Geräte</legend>
 <label class="lp-line" ng-repeat="d in data.devices | filter:individual"><input type="checkbox" ng-model="form.members[d.id]">{{d.room}} {{d.name}}</label></fieldset></div>
 </div>
+<div ng-if="mode==='removeDevice'"><p>„{{form.deviceName}}“ mit allen Lernläufen, Zuordnungen, Leistungswerten und Betriebsstunden dauerhaft entfernen?</p>
+<button class="lp-danger" ng-disabled="busy" ng-click="action('removeDevice',{device:form.deviceId})">Gerät dauerhaft entfernen</button></div>
+<label ng-if="mode==='add' || mode==='icon'">Gerätesymbol<select ng-model="form.icon"><option value="">Automatisch nach Gerät</option><option ng-repeat="(key,title) in data.icons" value="{{key}}">{{title}}</option></select></label>
+<button ng-if="mode==='icon'" ng-disabled="busy" ng-click="action('icon',{device:form.deviceId,icon:form.icon})">Symbol speichern</button>
 <div ng-if="mode==='add'||mode==='counter'"><label>Zählerbeginn<input type="datetime-local" ng-model="form.since"></label><label>Anfangsstand (h)<input type="number" min="0" step="any" ng-model="form.opening"></label></div>
 <div ng-if="mode==='rate'||mode==='add' && form.kind!=='cycle'"><label>Leistung (W) <small ng-if="mode==='add'">optional</small><input type="number" min="0" step="any" ng-model="form.watts"></label></div>
 <button ng-if="['rate','counter','add'].includes(mode)" ng-disabled="busy" ng-click="saveForm()">Speichern</button>
@@ -70,49 +188,214 @@
 <div class="lp-guide"><strong>{{stepLabel()}}</strong>
 <p ng-if="!active && !completed">Den Verbraucher ausschalten. Danach misst der Assistent die Grundlast. Bei einem angebundenen Licht kannst du das Ein- und Ausschalten für diese Messung übernehmen lassen.</p>
 <p ng-if="active">{{data.guide}}</p></div>
-<p ng-if="dev.members"><strong>Gemeinsam schalten</strong><br>{{dev.members.join(' · ')}}</p>
+<small>Geräte-ID {{dev.id}} für Node-RED-Messmeldungen</small><p ng-if="dev.members"><strong>Gemeinsam schalten</strong><br>{{dev.members.join(' · ')}}</p>
 
-<div ng-if="completed" role="status"><strong>Ergebnis gespeichert</strong><p>{{num(completed.cloud_watts)}} W im Mittel · {{num(completed.cloud_wh)}} Wh GESCHÄTZT · {{phases(completed)}}</p><p>{{completed.cloud_detail}}</p></div>
+<div ng-if="completed" role="status"><strong>Ergebnis gespeichert</strong><p>{{num(completed.cloud_watts)}} W im Mittel · {{num(completed.cloud_wh)}} Wh GESCHÄTZT · {{phases(completed)}}</p><p>{{completed.cloud_detail}}</p><button ng-click="repeatLearning()">Weiteren Lernlauf vorbereiten</button></div>
 <div ng-if="!active && !completed">
 <label ng-if="dev.kind==='cycle'">Programm (optional)<input ng-model="form.program" placeholder="z. B. Eco 50 °C"></label>
-<p>Nach dem Ausschalten werden die drei Phasen in der Cloud ausgewertet. Das Ergebnis wird bei diesem Verbraucher gespeichert.</p>
+<p>Nach dem Ausschalten werden die drei Phasen auf dem Home-PC ausgewertet. Das Ergebnis wird bei diesem Verbraucher gespeichert.</p>
 <div class="lp-line"><button ng-disabled="busy" ng-click="action('prepare',{program:form.program})">Ausgeschaltet · Vorlauf starten</button><button ng-if="dev.channel" ng-disabled="busy" ng-click="action('auto',{guided:true})">Licht automatisch 150 s messen</button></div></div>
 <div ng-if="active"><p>{{dev.name}} · {{active.program}} {{when(active.start)}} · {{status(active.state)}}</p>
 <button ng-if="active.state==='baseline'" ng-disabled="busy || !data.ready" ng-click="action('switchedOn')">Eingeschaltet bestätigen</button>
 <canvas class="lp-record-chart" tabindex="0" aria-label="Lernaufnahme, Phasenleistung mit Cursor"></canvas><small>L1 blau · L2 orange · L3 grün · Bezug positiv</small><p>{{learningCursor}}</p>
 <div ng-if="active.state==='recording'"><p>Die Aufnahme läuft bei geschlossenem Dialog weiter.</p><div class="lp-line"><button ng-disabled="busy" ng-click="action('stop')">{{active.auto_light?'Lichttest beenden':'Ausgeschaltet bestätigen'}}</button><button ng-if="!active.auto_light" ng-disabled="busy||active.interference" ng-click="action('mark')">{{active.interference?'Überlagerung markiert':'Weiteres Gerät gestartet'}}</button></div></div>
 <div ng-if="active.state==='review' && active.cloud_status">
-<button ng-if="active.cloud_status==='failed'" ng-click="action('cloud')" ng-disabled="busy">Cloud erneut versuchen</button>
+<button ng-if="active.cloud_status==='failed'" ng-click="action('cloud')" ng-disabled="busy">Auswertung wiederholen</button>
 <button ng-if="['unclear','failed'].includes(active.cloud_status)" ng-click="action('save')" ng-disabled="busy">Laufzeit ohne Leistungswert speichern</button></div>
 <div ng-if="active.state==='review' && !active.cloud_status"><p>Start und Ende der Lernaufnahme prüfen.</p>
 <label>Beginn<input type="datetime-local" step="1" ng-model="edit.start"></label><label>Ende<input type="datetime-local" step="1" ng-model="edit.end"></label>
 <div class="lp-line"><button ng-click="review('preview')" ng-disabled="busy">Messung prüfen</button><button ng-click="review('learn')" ng-disabled="busy">Als Lernbeispiel übernehmen</button><button ng-click="review('save')" ng-disabled="busy">Nur im Verlauf speichern</button></div>
 <p role="status">{{feedback}}</p></div>
 <button ng-if="!active.auto_light && (active.state!=='review' || !['waiting','running'].includes(active.cloud_status))" ng-disabled="busy" ng-click="discard()">Aufnahme verwerfen</button></div></div>
-<div ng-if="mode==='candidate'"><p>Vorschlag · {{dev.name}} · {{when(proposal.start)}} · {{proposal.program}}</p><label>Verbraucher<select ng-model="form.target" ng-options="d.id as d.name for d in data.devices | filter:{kind:'cycle'}"></select></label><div class="lp-line"><button ng-click="assign()" ng-disabled="busy">Zuordnung übernehmen</button><button ng-click="action('discard',{run:proposal.id})" ng-disabled="busy">Vorschlag verwerfen</button></div></div>
+<div ng-if="mode==='candidate'"><p>Vorschlag · {{dev.name}} · {{when(proposal.start)}} · {{proposal.program}}</p><label>Verbraucher<select ng-model="form.target" ng-options="d.id as d.name for d in data.devices | filter:canAssign"></select></label><div class="lp-line"><button ng-click="assign()" ng-disabled="busy">Zuordnung übernehmen</button><button ng-click="action('discard',{run:proposal.id})" ng-disabled="busy">Vorschlag verwerfen</button></div></div>
 <button ng-click="close()" ng-disabled="busy">Schließen</button></dialog></section>
 <script>
 (function(s){
  let questionVersion=0;
  const url='/home-automation/device-power',root=()=>document.getElementById('lp-'+s.$id);
+ const pages=[{}];s.listPage=0;s.panel='history';
+ function firstPage(){pages.length=1;s.listPage=0;}
+ s.showPanel=panel=>{s.panel=panel;firstPage();s.data.journal=null;refresh();};
+ s.flipPage=direction=>{
+  if(direction>0 && s.data.journal?.next){pages[++s.listPage]=s.data.journal.next;}
+  else if(direction<0 && s.listPage>0)s.listPage--;
+  else return;
+  refresh();
+ };
  s.dates={};s.data={devices:[],records:[]};s.form={};s.edit={};let days=1,custom=false,sequence=0,editId,canvas,idx=-1,closed=false;
  s.num=v=>Number(v||0).toLocaleString('de-AT',{maximumFractionDigits:2});
  s.when=t=>new Date(t).toLocaleString('de-AT',{timeZone:'Europe/Vienna'});s.day=t=>new Date(t).toLocaleDateString('de-AT',{timeZone:'Europe/Vienna'});
+ s.metrics=[{key:'energy',title:'Arbeit (kWh)'},{key:'watts',title:'Ø Leistung im Betrieb (W)'},{key:'peak',title:'Höchste erfasste Leistung (W)'},{key:'hours',title:'Betriebszeit (h)'}];
+ s.metric='energy';
+ const hour=3600000,week=168*hour;
+ const energyFormat=new Intl.NumberFormat('de-AT',{maximumFractionDigits:4});
+ const timeFormat=new Intl.DateTimeFormat('de-AT',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Vienna'});
+ s.energy=kwh=>energyFormat.format(kwh)+' kWh';
+ s.statValue=v=>v==null?'—':s.metric==='energy'?s.energy(v):s.num(v)+(s.metric==='hours'?' h':' W');
+ function bar(value,max){const part=max>0?Math.max(0,Math.min(1,value/max)):0;return {'clip-path':'inset(0 '+(100-part*100)+'% 0 0)'};}
+ function upright(value,max){
+  const fraction=max>0?Math.max(0,Math.min(1,value/max)):0;
+  return {'clip-path':'inset('+(100-100*fraction)+'% 0 0 0)'};
+ }
+ // Watt and weekly hours describe editable scenarios. Only the archive feeds recognition and billing.
+ function profile(name,match,symbol,watts,hours,outlook,options={}){
+  return {name,match,symbol,watts,hours,outlook,standby:0,kind:'constant',...options};
+ }
+ const varying='Bedingt erkennbar · wechselnde Last oder ähnliche Geräte';
+ const weak='Schwer einzeln erkennbar · kleine oder dauerhafte Grundlast';
+ const distinct='Günstiges Muster bei deutlich abgegrenzten Läufen';
+ s.profiles=[
+  profile('Waschmaschine',/waschmaschine/i,'local_laundry_service',370,4,distinct,{kind:'cycle'}),
+  profile('Geschirrspüler',/geschirr|spülmaschine/i,'restaurant',200,20,distinct,{kind:'cycle'}),
+  profile('Holzspalter',/holzspalter/i,'nature',1700,1,varying),
+  profile('LED-Licht',/licht|lampe|leuchte/i,'lightbulb_outline',8,14,weak),
+  profile('Kühlschrank',/kühl|kuehl/i,'ac_unit',75,45,varying,{note:'Die Stunden zählen nur die Einschaltzeit des Kompressors.'}),
+  profile('Gefriertruhe',/gefrier|tiefkühl/i,'ac_unit',90,50,varying,{note:'Die Stunden zählen nur die Einschaltzeit des Kompressors.'}),
+  profile('Fröling S3 Turbo',/s3.?turbo|turbo.?s3|fr[öo]h?ling/i,'whatshot',51,28,varying,{standby:6,note:'Beispiel S3 Turbo 30: 51 W Hilfsstrom bei Nennlast und 6 W in Bereitschaft. Externe Pumpen separat erfassen.',link:'https://shop.solarprofi-24.de/media/pdf/fa/91/ee/Froling-S3-Turbo-Produktdaten.pdf'}),
+  profile('LW-Pumpe',/lw.?pumpe|wärmepumpe|waermepumpe/i,'toys',null,null,varying,{note:'Leistung und Laufzeit deiner Pumpenausführung eintragen.'}),
+  profile('Umwälzpumpe',/pumpe/i,'toys',15,84,varying),
+  profile('Staubsauger',/staubsaug/i,'blur_on',750,1,distinct),
+  profile('Holzofen ohne Stromanschluss',/holzofen|kaminofen/i,'whatshot',0,0,'Ohne elektrischen Verbraucher am Stromzähler unsichtbar'),
+  profile('SolarEdge Wechselrichter',/wechselrichter|umrichter/i,'settings_input_component',3,84,weak,{note:'Beispiel für nächtlichen Netzbezug. PV-Erzeugung und Umwandlungsverluste sind separate Größen.'}),
+  profile('SolarEdge Boiler',/sola.*boiler/i,'whatshot',1500,7,varying,{note:'Mittlere elektrische Heizleistung bei PV-Regelung und wöchentliche Heizzeit anpassen.'}),
+  profile('Junkers Boiler',/junkers/i,'whatshot',null,null,varying,{note:'Typ und Betriebsart prüfen. Bei Gasgeräten nur den elektrischen Hilfsverbrauch eintragen.'}),
+  profile('Elektrischer Warmwasserboiler',/warmwasser.?boiler|elektro.?boiler/i,'whatshot',2000,6,distinct,{note:'Beispiel für einen elektrischen Heizstab. Leistung und Einschaltzeit anhand der Betriebsart anpassen.'}),
+  profile('E-Auto an der Wallbox',/e.auto|wallbox|elektroauto/i,'directions_car',3700,7,'Ladeenergie über die Wallbox direkt erfassbar',{note:'Beispiel für einphasiges Laden mit rund 3,7 kW. Ladeleistung und Wochenstunden anpassen.'}),
+  profile('Ladegerät',/ladeger[äa]t/i,'memory',10,8,weak),
+  profile('Kleinelektronik / Netzteil',/elektronik|versorgung|netzteil/i,'memory',5,168,weak,{note:'Bei Netzteilen zählt die tatsächliche Aufnahme an der Steckdose.'}),
+  profile('Fernseher',/fernseher|\btv\b/i,'tv',90,21,varying,{standby:0.5})
+ ];
+ const generic=profile('Eigener Verbraucher',/$^/,'power',null,null,'Erkennbarkeit offen · Lernläufe oder Direktmessung erforderlich');
+ function typeOf(d){return s.profiles.find(p=>p.name===settings[d.id]?.profileName)||s.profiles.find(p=>p.match.test(d.name))||(d.kind==='light'?s.profiles[3]:generic);}
+ s.preview={};s.inspected={};
+ const storageKey='georg-device-simulation-v1';
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem(storageKey));}catch{}
+ const settings=saved?.settings||{},examples=Array.isArray(saved?.examples)?saved.examples:[];
+ function persist(){try{localStorage.setItem(storageKey,JSON.stringify({settings,examples}));}catch{}}
+ s.applyTemplate=()=>{const p=s.form.template;if(p)Object.assign(s.form,{name:p.name,icon:p.symbol,kind:p.kind});};
+ s.addExample=()=>{
+  const p=s.preview.choice;if(!p)return;
+  examples.push({id:'example-'+Date.now(),name:p.name});s.preview.choice=null;persist();rank();
+ };
+ s.removeExample=id=>{const i=examples.findIndex(d=>d.id===id);if(i>=0)examples.splice(i,1);delete settings[id];persist();rank();};
+ s.registerExample=r=>{s.open('add');s.form.exampleId=r.id;s.form.template=typeOf(r);s.applyTemplate();};
+ s.editSimulation=()=>{persist();rank();};
+ function simulation(a,ms,metric=s.metric,onHours=ms/week*a.hours){
+  if(!Number.isFinite(a.watts)||a.watts<0||!Number.isFinite(a.hours)||a.hours<0||a.hours>168||!Number.isFinite(a.standby)||a.standby<0)return null;
+  if(metric==='hours')return onHours;
+  if(metric==='watts')return onHours>0?a.watts:null;
+  return (onHours*a.watts+(ms/hour-onHours)*a.standby)/1000;
+ }
+ // Model operating windows repeat every week. Integrate across boundaries so any selected range
+ // and its individual time bars contain exactly the same simulated operating hours.
+ function modelHours(p,weeklyHours){
+  if(!Number.isFinite(weeklyHours)||weeklyHours<0||weeklyHours>168)return ()=>null;
+  if(weeklyHours===0||weeklyHours===168)return (from,to)=>(to-from)/hour*weeklyHours/168;
+  const allDays=[0,1,2,3,4,5,6];
+  let days=allDays,cycles=1,offset=8;
+  if(p.symbol==='ac_unit'){cycles=8;offset=0;}
+  else if(p.symbol==='local_laundry_service'){days=[0,2,5];offset=9;}
+  else if(p.symbol==='restaurant'||p.symbol==='tv'||p.symbol==='lightbulb_outline'){offset=18;}
+  else if(p.symbol==='nature'||p.symbol==='blur_on'){days=[5];offset=11;}
+  else if(p.symbol==='whatshot'||p.symbol==='toys'){cycles=2;offset=5;}
+  const daily=Math.min(24,weeklyHours/days.length);
+  const other=days.length===7?0:(weeklyHours-daily*days.length)/(7-days.length);
+  const windows=[];
+  for(const day of allDays){
+   const length=(days.includes(day)?daily:other)/cycles;
+   if(length<=0)continue;
+   const slot=24/cycles;
+   for(let i=0;i<cycles;i++){
+    const start=24*day+i*slot+Math.min(offset,slot-length);
+    windows.push({start,end:start+length});
+   }
+  }
+  const monday=Date.UTC(2024,0,7,23);
+  function elapsed(at){
+   const h=(at-monday)/hour,w=Math.floor(h/168),within=h-w*168;
+   let total=w*weeklyHours;
+   for(const item of windows){
+    if(item.start>=within)break;
+    total+=Math.min(within,item.end)-item.start;
+   }
+   return total;
+  }
+  return (from,to)=>Math.max(0,Math.min((to-from)/hour,elapsed(to)-elapsed(from)));
+ }
+ function archiveValue(data){
+  if(s.metric==='energy')return data.wh==null?null:data.wh/1000;
+  if(s.metric==='hours')return data.runMs>0?data.runMs/hour:null;
+  if(s.metric==='peak')return data.peakWatts??null;
+  return data.measuredMs>0?data.wh*hour/data.measuredMs:null;
+ }
+ s.matchChart=r=>!s.preview.search||[r.name,r.room].join(' ').toLowerCase().includes(s.preview.search.toLowerCase());
+ s.goToChart=id=>{s.preview.search='';root().querySelector('.lp-timelines').open=true;requestAnimationFrame(()=>root()?.querySelector('[data-device="'+id+'"]')?.scrollIntoView({block:'center',behavior:'smooth'}));};
+ s.inspect=(id,index)=>{s.inspected[id]=index;};
+ function rank(){
+  const d=s.data;if(!d.to)return;
+  const devices=d.devices||[],reports=d.wallboxDevices||[];
+  if(!s.source)s.source=devices.some(dev=>dev.wh!=null||dev.meter)||reports.some(dev=>dev.wh!=null)?'archive':'simulation';
+  const simulated=s.source==='simulation';
+  const reference=d.intervals||devices[0]?.bins||reports[0]?.bins||[];
+  const extra=simulated?examples.map(e=>({...e,example:true,bins:reference})):[];
+  const rows=[...devices,...reports,...extra].map(dev=>{
+   const meter=!simulated && s.metric==='energy'?dev.meter:null;
+   const p=typeOf(dev),r={id:dev.id,name:dev.name,room:dev.room,symbol:dev.symbol||p.symbol,example:dev.example};
+   const a=settings[r.id]||(settings[r.id]={watts:dev.rating?.watts??p.watts,hours:p.hours,standby:p.standby});
+   const operating=simulated?modelHours(p,a.hours):null;
+   const weekly=simulation(a,week,'energy');
+   if(simulated&&weekly!=null)r.projection='Beispielverbrauch · 7 Tage ≈ '+s.energy(weekly)+' · Ø 30 Tage ≈ '+s.energy(weekly*30/7);
+   r.note=p.note||'Gerundete Beispielwerte. Für deine Nutzung anpassen.';r.link=p.link;r.assumption=a;
+   r.origin=simulated?'Simulation · angenommener Betrieb':dev.direct?'Wallbox-Zähler · Fahrzeug laut Ladearchiv'+(dev.defaultVehicle?' (enthält Standardzuordnung)':''):
+    'Archiv · '+(dev.period?.runs||0)+' zugeordnete Läufe · Energie aus Leistungswerten geschätzt';
+   if(meter)r.origin='Messsteckdose · '+s.num(meter.coveredPercent)+' % Zeitabdeckung';
+   r.outlook=dev.meter?'Direkte Gerätemessung für abgedeckte Zeiten':dev.direct?'Ladeenergie direkt gezählt':dev.channel?'Schaltzustand direkt gemeldet · Leistung separat bestimmen':p.outlook;
+   const reviewed=dev.reviewed||{n:0,hits:0};
+   r.evidence=dev.direct?'Die Fahrzeugidentität folgt dem Eintrag im Ladearchiv.':(dev.learned||0)+' Lernläufe · '+(reviewed.n?
+    reviewed.hits+' von '+reviewed.n+' bewerteten Vorschlägen bestätigt ('+s.num(100*reviewed.hits/reviewed.n)+' %)':'noch keine manuell bewerteten Vorschläge');
+   r.partial=!meter&&!simulated && dev.measuredMs>0 && dev.measuredMs<dev.period?.ms;
+   const cost=meter?.cost||dev.cost;r.costText=!simulated&&cost?s.price(cost):'';
+   r.empty=simulated?'Für die Vorschau bitte passende Annahmen eintragen.':dev.direct?(s.metric==='energy'?'In diesem Zeitraum liegt keine gezählte Ladeenergie vor.':'Im Gerätevergleich liefert die Wallbox gezählte kWh.'):'Für diese Kennzahl fehlen zugeordnete Werte im Zeitraum.';
+   r.value=simulated?simulation(a,d.to-d.from,s.metric,operating(d.from,d.to)):meter?meter.wh/1000:archiveValue({...dev,runMs:dev.period?.ms});
+   r.label=s.statValue(r.value);
+   r.bins=(meter?.bins||dev.bins||[]).map(b=>{
+    const ms=b.to-b.from,onHours=simulated?operating(b.from,b.to):null;
+    const value=simulated?simulation(a,ms,s.metric,onHours):archiveValue(b);
+    return {value,width:{flex:ms/(d.to-d.from)+' 1 0%'},hint:timeFormat.format(b.from)+' – '+timeFormat.format(b.to)+' · '+(value==null?'Wert offen':s.statValue(value))};
+   });
+   r.hasValues=r.bins.some(b=>b.value!=null);
+   return r;
+  });
+  const ranked=rows.filter(r=>r.value!=null).sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name,'de'));
+  ranked.forEach((r,i)=>{r.place=i>0&&r.value===ranked[i-1].value?ranked[i-1].place:i+1;r.fill=upright(r.value,ranked[0].value);});
+  let max=0;for(const r of rows)for(const b of r.bins)max=Math.max(max,b.value||0);
+  for(const r of rows)for(const b of r.bins)b.fill=upright(b.value,max);
+  s.chartFrom=timeFormat.format(d.from);s.chartTo=timeFormat.format(d.to);s.charts=rows;s.ranking=ranked;
+  s.overview=ranked.concat(rows.filter(r=>r.value==null));
+  const n=devices.filter(dev=>dev.learned>=3).length;
+  const reviewed=devices.reduce((sum,dev)=>sum+(dev.reviewed?.n||0),0);
+  s.forecastSummary=n+' von '+devices.length+' angelegten Geräten haben mindestens drei Lernläufe. Für die automatische Zuordnung müssen auch die Muster übereinstimmen. '+reviewed+' manuell bewertete Vorschläge im Archiv. Für 90 % Geräteabdeckung müssten mindestens '+Math.ceil(devices.length*.9)+' dieser '+devices.length+' Geräte in Kontrollläufen zuverlässig zugeordnet werden.';
+ }
+ s.setMetric=key=>{s.metric=key;rank();};
+ s.setSource=source=>{s.source=source;if(source==='simulation' && s.metric==='peak')s.metric='watts';rank();};
+ s.canAssign=d=>!d.channel;
+ s.price=cost=>cost?.priced?cost.eur.toLocaleString('de-AT',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:4})+(cost.missing?' (Teiltarifwert)':' Tarifwert'):'Tarifwert offen';
  s.individual=d=>d.kind!=='group';
  s.phases=r=>JSON.parse(r.cloud_phases||'[]').map(n=>'L'+n).join(' + ');
- s.cloudStatus=v=>({waiting:'Cloud-Auswertung vorgemerkt',running:'Cloud wertet aus',done:'Cloud-Musteranalyse',unclear:'Zuordnung unklar',failed:'Auswertung ausstehend'}[v]);
+ s.cloudStatus=v=>({waiting:'Auswertung vorgemerkt',running:'Lokale Auswertung läuft',done:'Muster ausgewertet',unclear:'Zuordnung unklar',failed:'Auswertung ausstehend'}[v]);
  s.canAnalyze=r=>['review','observed','saved','learned','confirmed'].includes(r.state) && r.end && Date.now()-r.end>=100000 && (!r.cloud_status || r.cloud_status==='failed');
  s.nightMessage=()=>{const n=s.data.night;if(!n)return 'Status wird geladen.';if(n.last?.auto_light)return n.last.name+' · '+s.nightLast();return n.enabled?(n.notice||'Wartet auf das nächste Messfenster.'):'Automatische Lichtmessungen sind deaktiviert.';};
  s.nightLast=()=>{const r=s.data.night?.last;if(!r)return '';if(r.auto_light===2)return 'Rückschaltung angefordert';if(r.auto_light)return 'Lichtmessung läuft';if(r.canceled)return 'Abgebrochen · Licht aus bestätigt';return r.cloud?s.cloudStatus(r.cloud):s.status(r.state);};
  s.stepLabel=()=>s.completed?'4 von 4 · Ergebnis gespeichert':({baseline:'1 von 4 · Grundlast erfassen',recording:'2 von 4 · Verbrauch messen',review:'3 von 4 · Nachlauf und Auswertung'}[s.active?.state]||'1 von 4 · Messung vorbereiten');
  s.confidence=r=>[r.similarity!=null?'Musterähnlichkeit '+Math.round(100*r.similarity)+' %':'',r.probability==null?'Trefferwahrscheinlichkeit noch offen ('+r.examples+'/3 Bewertungen)':'Geschätzte Trefferwahrscheinlichkeit '+r.probability+' % (geglättet, '+r.correctExamples+' von '+r.examples+' bestätigt)'].filter(Boolean).join(' · ');
  s.status=v=>({baseline:'Vorlauf',learned:'Lernbeispiel',saved:'Bestätigt',automatic:'Automatisch · GESCHÄTZT',confirmed:'Zuordnung bestätigt',observed:'Lichtrückmeldung',recording:'Aufnahme läuft',review:'Zur Prüfung',candidate:'Zuordnung offen',aborted:'Abgebrochen',removed:'Gelöscht'}[v]||v);
- s.heading=()=>({add:'Verbraucher hinzufügen',counter:'Betriebsstundenzähler',rate:'Leistung hinterlegen',learn:'Lernaufnahme · '+(s.dev?.name||''),candidate:'Erkennung prüfen'}[s.mode]);
- function bounds(){const now=Date.now();return custom?[+s.dates.from,+s.dates.to]:[days?now-days*86400000:Math.min(now,...s.data.devices.map(d=>d.since)),now];}
+ s.heading=()=>({icon:'Gerätesymbol auswählen',removeDevice:'Gerät entfernen',add:'Verbraucher hinzufügen',counter:'Betriebsstundenzähler',rate:'Leistung hinterlegen',learn:'Lernaufnahme · '+(s.dev?.name||''),candidate:'Erkennung prüfen'}[s.mode]);
+ function bounds(){const now=Date.now();return custom?[+s.dates.from,+s.dates.to]:[days?now-days*86400000:(s.data.archiveSince||now-86400000),now];}
  let learnData, watchedRun;
  async function refresh(){
   const id=++sequence,[from,to]=bounds();if(from>=to)return;
-  try{const q=new URLSearchParams({from,to,device:s.selected||0});const response=await fetch(url+'?'+q,{cache:'no-store'}),d=await response.json();if(!response.ok)throw Error(d.error);
+  try{const q=new URLSearchParams({from,to,device:s.selected||0,panel:s.panel,...pages[s.listPage]});const response=await fetch(url+'?'+q,{cache:'no-store'}),d=await response.json();if(!response.ok)throw Error(d.error);
    const recording=d.records.find(x=>['baseline','review','recording'].includes(x.state));
    let recent;
    if(recording&&s.mode==='learn'){
@@ -121,12 +404,14 @@
     if(response.ok)recent=await response.json();
    }
    if(id!==sequence||closed)return;learnData=recent;
-   s.$evalAsync(()=>{s.data=d;s.records=d.records.filter(r=>r.state!=='removed');s.removed=d.records.filter(r=>r.state==='removed');s.selected=d.id;s.dev=d.devices.find(x=>x.id===d.id);s.active=d.records.find(x=>['baseline','review','recording'].includes(x.state));
+   s.$evalAsync(()=>{s.data=d;rank();const buckets=d.houseUsage?.buckets||[];
+    const peak=Math.max(0,...buckets.map(b=>b.kwh||0));s.houseBars=buckets.map(b=>({...b,bar:bar(b.kwh,peak)}));
+    s.activeLights=(d.activeLights||[]).map(light=>{const device=d.devices.find(x=>x.id===light.device);return {...light,name:device?.name,symbol:device?.symbol};});s.training=(d.training||[]).filter(r=>r.state==='learned');s.trainingTrash=(d.training||[]).filter(r=>r.state==='removed');s.liveMatches=(d.runningList?.length?d.runningList:d.running?[d.running]:[]).map(hit=>{const device=d.devices.find(x=>x.id===hit.device);return {...hit,name:device?.name,symbol:device?.symbol};});s.records=d.records.filter(r=>r.state!=='removed');s.removed=d.records.filter(r=>r.state==='removed');s.selected=d.id;s.dev=d.devices.find(x=>x.id===d.id);s.active=d.records.find(x=>['baseline','review','recording'].includes(x.state));
     if(s.mode==='learn' && s.active)watchedRun=s.active.id;
     s.completed=d.records.find(r=>r.id===watchedRun && r.cloud_status==='done');
     const key=s.active?.id+'-'+s.active?.state;if(key!==editId){editId=key;s.edit={start:s.active?new Date(s.active.start):null,end:s.active?.end?new Date(s.active.end):null};}
     requestAnimationFrame(draw);});
-  }catch(e){if(!closed)s.$evalAsync(()=>s.error=e.message);}
+  }catch(e){if(!closed)s.$evalAsync(()=>{s.error=e.message;s.liveMatches=[];s.activeLights=[];});}
  }
  function clearAnswer(){questionVersion++;s.answer=null;s.asking=false;}
  s.askPeriod=async(interval)=>{
@@ -143,24 +428,37 @@
   }catch(e){if(version===questionVersion)s.error=e.message;}finally{if(version===questionVersion)s.$evalAsync(()=>s.asking=false);}
  };
  s.askAboutRun=async r=>{await s.askPeriod([r.start,r.end]);requestAnimationFrame(()=>root()?.querySelector('[aria-label="Antwort für den Zeitraum"]')?.scrollIntoView({block:'center'}));};
- s.period=n=>{clearAnswer();days=n;custom=false;const [a,b]=bounds();s.dates={from:new Date(a),to:new Date(b)};idx=-1;refresh();};
- s.range=()=>{clearAnswer();if(!s.dates.from||!s.dates.to||s.dates.from>=s.dates.to)return s.error='Bitte gültigen Zeitraum wählen.';s.error='';custom=true;idx=-1;refresh();};
+ s.period=n=>{firstPage();clearAnswer();days=n;custom=false;const [a,b]=bounds();s.dates={from:new Date(a),to:new Date(b)};idx=-1;refresh();};
+ s.range=()=>{firstPage();clearAnswer();if(!s.dates.from||!s.dates.to||s.dates.from>=s.dates.to)return s.error='Bitte gültigen Zeitraum wählen.';s.error='';custom=true;idx=-1;refresh();};
  s.choose=id=>{s.selected=id;idx=-1;s.cursor='';refresh();};
- s.open=m=>{watchedRun=m==='learn'?s.active?.id:null;s.completed=null;s.mode=m;s.error='';s.feedback='';s.form={kind:'constant',members:{},channel:'',opening:m==='counter'?s.dev.opening_hours:0,since:new Date(m==='counter'?s.dev.since:Date.now()),watts:m==='rate'?s.dev.rating?.watts:null};root().querySelector('dialog').showModal();if(m==='learn')refresh();};
+ s.open=m=>{watchedRun=m==='learn'?s.active?.id:null;s.completed=null;s.mode=m;s.error='';s.feedback='';s.form={deviceId:s.dev?.id,deviceName:s.dev?.name,icon:m==='icon'?(s.dev.icon||''):'',kind:'constant',members:{},channel:'',opening:m==='counter'?s.dev.opening_hours:0,since:new Date(m==='counter'?s.dev.since:Date.now()),watts:m==='rate'?s.dev.rating?.watts:null};root().querySelector('dialog').showModal();if(m==='learn')refresh();};
+ s.repeatLearning=()=>{watchedRun=null;s.completed=null;s.feedback='';};
  s.close=()=>{root().querySelector('dialog').close();s.mode='';};
  s.candidate=r=>{s.open('candidate');s.proposal=r;s.form.target=s.dev.id;};
  s.assign=()=>s.action('assign',{device:s.form.target,run:s.proposal.id});
  s.saveForm=()=>s.action(s.mode,{...s.form,members:Object.keys(s.form.members).filter(k=>s.form.members[k]).map(Number),since:+s.form.since});
  s.review=a=>s.action(a,{start:+s.edit.start,end:+s.edit.end});
+ s.purge=r=>{if(confirm('Lernlauf vom '+s.when(r.start)+' mit allen zugehörigen Leistungswerten endgültig löschen?'))s.action('purgeRun',{device:s.dev.id,run:r.id});};
  s.discard=()=>{if(confirm('Diesen Lernversuch verwerfen?'))s.action('discard');};
  s.action=async(a,extra={})=>{
   if(s.busy)return;s.busy=true;s.error='';s.feedback='';
   try{const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:a,device:s.selected,run:s.active?.id,...extra})}),d=await response.json();
    if(!response.ok)throw Error(d.error);
-   if(a==='add')s.selected=d.id;
+   if(a==='add'){
+    s.selected=d.id;
+    const {exampleId,template}=s.form;
+    if(exampleId){
+     settings[d.id]={...settings[exampleId],profileName:template?.name};
+     s.removeExample(exampleId);
+    }else if(template){
+     settings[d.id]={profileName:template.name,watts:template.watts,hours:template.hours,standby:template.standby};
+     persist();
+    }
+   }
+   if(a==='removeDevice'){s.selected=0;s.cursor='';clearAnswer();}
    if(a==='prepare'||a==='auto'){watchedRun=d.id;days=1;custom=false;const [start,end]=bounds();s.dates={from:new Date(start),to:new Date(end)};}
    if(a==='preview')s.feedback=d.issue||('Phase L'+d.phase+' · '+s.num(d.watts)+' W im Mittel · '+s.num(d.wh)+' Wh GESCHÄTZT');
-   if(['add','counter','rate','learn','save','assign','discard'].includes(a))s.close();
+   if(['removeDevice','icon','add','counter','rate','learn','save','assign','discard'].includes(a))s.close();
    await refresh();
    if(s.answer)await s.askPeriod([s.answer.from,s.answer.to]);
   }catch(e){s.error=e.message;}finally{s.$evalAsync(()=>s.busy=false);}
