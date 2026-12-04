@@ -64,6 +64,7 @@ const files = [
   "solar-history-export.cjs",
   "solar-trend.cjs",
   "smartmeter.cjs",
+  "smartmeter-hours.cjs",
   "gallery.cjs",
   "gallery-diagnostics.cjs",
   "phone-diagnostics.mjs",

@@ -65,3 +65,22 @@ SolarEdge-Cloud-Werte ergänzen erkannte lokale Erfassungslücken. Herkunft blei
 getrennt ausgewiesen (lokal blau, Cloud violett); Preise behalten ihre bisherigen
 Bewertungsfarben. Einrichtung, Grenzen, Nachladen und das neue Menü „SolarEdge
 Vergleich“: [SOLAREDGE_CLOUD_RECONCILIATION.md](SOLAREDGE_CLOUD_RECONCILIATION.md).
+
+## Smartmeter als zweite Referenz für Netzbezug
+
+Tages-, Monats- und Zeitraumansicht bewerten den Bezug aus dem kumulativen
+Smartmeter-Zähler mit den archivierten Tarifen des jeweiligen Zeitraums.
+Die Referenz nennt bepreiste kWh und Zeitabdeckung. Für die ausgewiesenen
+Netzbezugskosten behalten gültige SolarEdge-Stunden (lokal oder Cloud) Vorrang.
+Fehlt eine solche Stunde, ersetzt die Zählerdifferenz deren gesamten Netzbezug.
+Fehlende Hausverbrauchsstunden werden automatisch aus den Differenzen der
+drei Zähler für PV-Erzeugung, Netzbezug und Einspeisung bilanziert
+(PV + Bezug − Einspeisung). Die Tageskarte zeigt zusätzlich die Tagesbilanz
+bis zur letzten zeitlich zusammenpassenden Ablesung mit Zeitstempel.
+
+Für abgeschlossene Stunden werden die Zählerstände an beiden Stundengrenzen
+ermittelt. Bei versetzter Ablesung wird zwischen benachbarten Messungen
+interpoliert, die die Grenze einschließen und höchstens drei Minuten auseinanderliegen.
+Eine unbelegte Grenze oder ein beobachteter Rücksprung lässt die Stunde offen.
+Teilstunden und Tarifwechsel innerhalb einer Stunde werden wie in der
+Zeitraumauswertung zeitanteilig geschätzt. Das Roharchiv bleibt erhalten.

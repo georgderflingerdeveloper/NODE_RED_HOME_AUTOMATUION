@@ -182,9 +182,53 @@
     .cost-chart-svg g:nth-of-type(even) text[y="323"] { visibility:hidden; }
     .cost-chart-svg text[x="980"] { text-anchor:end; }
   }
+.cost-daily-values {display:flex;flex-wrap:wrap;gap:12px 32px;margin:10px 0;}
+.cost-daily-values small {display:block;}
 </style>
 
 
+<section class="cost-info cost-daily-summary" aria-label="Tagesverbrauch heute">
+ <h2>Tagesverbrauch heute</h2>
+ <div ng-if="!view.history.dailySummary">Warte auf Tageswerte …</div>
+ <div ng-if="view.history.dailySummary">
+  <small>Abgeschlossene Stunden von 00:00 bis {{view.history.dailySummary.untilLocal}}</small>
+  <div class="cost-daily-values">
+   <div ng-repeat="item in dailyIndicators">
+    <b>{{item.label}}</b><br>
+    <strong class="cost-price-tag cost-range-price" ng-class="'price-' + view.history.dailySummary[item.key].level">{{rangeNumber(view.history.dailySummary[item.key].amount,2)}} {{item.unit}}</strong>
+    <span>{{dailyStatus(view.history.dailySummary[item.key],item)}}</span>
+    <small ng-if="view.history.dailySummary[item.key].days >= 3">Ø {{rangeNumber(view.history.dailySummary[item.key].average,2)}} {{item.unit}} · {{view.history.dailySummary[item.key].days}} Vergleichstage</small>
+   </div>
+  </div>
+  <p ng-if="view.history.todayCounterBalance">Zählerbilanz bis {{rangeDate(view.history.todayCounterBalance.observedAt)}} · Hausverbrauch <strong>{{rangeNumber(view.history.todayCounterBalance.houseKwh,2)}} kWh</strong> · Netzbezug {{rangeNumber(view.history.todayCounterBalance.gridKwh,2)}} kWh</p>
+  <small ng-if="view.history.dailySummary.houseFillKwh != null">Im Hausverbrauch sind {{rangeNumber(view.history.dailySummary.houseFillKwh,2)}} kWh aus der Zählerbilanz enthalten.</small>
+  <small ng-if="view.history.dailySummary.meter.costEur != null">Smartmeter-Referenz · {{rangeNumber(view.history.dailySummary.meter.costEur,2)}} € für {{rangeNumber(view.history.dailySummary.meter.pricedKwh,2)}} kWh · {{rangeNumber(view.history.dailySummary.meter.pricedCoveragePercent,1)}} % des Zeitraums bepreist</small>
+  <small ng-if="view.history.dailySummary.meterFillKwh != null">Im angezeigten Netzbezug stammen {{rangeNumber(view.history.dailySummary.meterFillKwh,2)}} kWh aus dem Smartmeter-Lückenabgleich.</small>
+  <small>Verglichen werden gleich viele abgeschlossene Stunden der letzten sieben Tage. Gelb liegt innerhalb von ±20 % des Durchschnitts.</small>
+ </div>
+</section>
+<section class="cost-info cost-daily-summary" aria-label="Monatsverbrauch">
+ <h2>Monatsverbrauch</h2>
+ <div ng-if="!view.history.monthlySummary">Warte auf Monatswerte …</div>
+ <div ng-if="view.history.monthlySummary">
+  <small>Vom Monatsersten bis {{view.history.monthlySummary.untilLocal}} Uhr</small>
+  <div class="cost-daily-values">
+   <div><b>Hausverbrauch</b><br>
+    <strong>{{rangeNumber(view.history.monthlySummary.houseKwh,2)}} kWh</strong>
+    <small ng-if="view.history.monthlySummary.houseFillKwh != null">Davon {{rangeNumber(view.history.monthlySummary.houseFillKwh,2)}} kWh aus der Zählerbilanz</small>
+    <small ng-if="view.history.monthlySummary.houseKwh === null">Keine Messdaten</small>
+    <small ng-if="view.history.monthlySummary.houseKwh !== null && view.history.monthlySummary.houseCoverage < 100">Teilergebnis · {{rangeNumber(view.history.monthlySummary.houseCoverage,1)}} % erfasst</small>
+   </div>
+   <div><b>Energiekosten für Netzbezug</b><br>
+    <strong>{{rangeNumber(view.history.monthlySummary.gridCostEur,2)}} €</strong>
+    <small ng-if="view.history.monthlySummary.gridCostEur === null">Keine bepreisten Messdaten</small>
+    <small ng-if="view.history.monthlySummary.gridCostEur !== null && view.history.monthlySummary.costCoverage < 100">Teilergebnis · {{rangeNumber(view.history.monthlySummary.costCoverage,1)}} % bepreist</small>
+   </div>
+  </div>
+  <small ng-if="view.history.monthlySummary.meter.costEur != null">Smartmeter-Referenz · {{rangeNumber(view.history.monthlySummary.meter.costEur,2)}} € für {{rangeNumber(view.history.monthlySummary.meter.pricedKwh,2)}} kWh · {{rangeNumber(view.history.monthlySummary.meter.pricedCoveragePercent,1)}} % des Zeitraums bepreist</small>
+  <small ng-if="view.history.monthlySummary.meterFillKwh != null">Im angezeigten Netzbezug stammen {{rangeNumber(view.history.monthlySummary.meterFillKwh,2)}} kWh aus dem Smartmeter-Lückenabgleich.</small>
+ </div>
+</section>
 <div class="cost-info cost-range-editor" style="margin-top:12px">
  <button ng-click="rangeOpen = !rangeOpen">Zeitraum auswerten</button>
  <section ng-if="rangeOpen" role="region" aria-label="Zeitraumauswertung">
@@ -215,7 +259,8 @@
     </div>
     {{rangeNumber(rangeResult.metrics[item.key].kwh,6)}} kWh ·
     <strong class="cost-price-tag cost-range-price" ng-class="priceClass(rangeResult.metrics[item.key].priceCtKwh)">{{rangeNumber(rangeResult.metrics[item.key].costEur,2)}} €</strong> gesamt
-    <p ng-if="rangeResult.metrics[item.key].sources"><span class="cost-source-local">Lokal: {{rangeNumber(rangeResult.metrics[item.key].sources.localKwh,3)}} kWh</span> · <span class="cost-source-cloud">Cloud ergänzt: {{rangeNumber(rangeResult.metrics[item.key].sources.cloudKwh,3)}} kWh</span></p>
+    <p ng-if="rangeResult.metrics[item.key].sources"><span class="cost-source-local">Lokal: {{rangeNumber(rangeResult.metrics[item.key].sources.localKwh,3)}} kWh</span> · <span class="cost-source-cloud">Cloud ergänzt: {{rangeNumber(rangeResult.metrics[item.key].sources.cloudKwh,3)}} kWh</span><span ng-if="rangeResult.metrics[item.key].sources.meterKwh != null"> · {{item.key === 'house' ? 'Zählerbilanz' : 'Smartmeter'}} ergänzt: {{rangeNumber(rangeResult.metrics[item.key].sources.meterKwh,3)}} kWh</span></p>
+    <p ng-if="item.key === 'grid' && rangeResult.metrics.meter.costEur != null">Smartmeter-Referenz · {{rangeNumber(rangeResult.metrics.meter.costEur,2)}} € für {{rangeNumber(rangeResult.metrics.meter.pricedKwh,3)}} kWh · {{rangeNumber(rangeResult.metrics.meter.pricedCoveragePercent,1)}} % bepreist</p>
     <br>Bepreiste Energie: {{rangeNumber(rangeResult.metrics[item.key].pricedKwh,6)}} kWh ·
     Intervallabdeckung: {{rangeNumber(rangeResult.metrics[item.key].coveragePercent,2)}} % ·
     mit Tarif: {{rangeNumber(rangeResult.metrics[item.key].pricedCoveragePercent,2)}} %
@@ -286,6 +331,15 @@
 
   // PRICE_BANDS – zentrale Grenzen in ct/kWh, inklusive oberem Grenzwert.
   const PRICE_BANDS = {cheapMax:22, mediumMax:25, highMax:30};
+  scope.dailyIndicators = [
+    {key:"house", label:"Hausverbrauch", unit:"kWh", low:"Niedrig", high:"Hoch"},
+    {key:"cost", label:"Energiekosten für Netzbezug", unit:"€", low:"Günstig", high:"Teuer"}
+  ];
+  scope.dailyStatus = function(value, item) {
+    if (value.amount === null) return "Keine Messdaten";
+    if (value.partial) return "Teilergebnis";
+    return {cheap:item.low, medium:"Im üblichen Bereich", expensive:item.high, unknown:"Vergleich ausstehend"}[value.level];
+  };
   scope.priceBands=PRICE_BANDS;
   scope.priceClass=function(value) {
     if(typeof value!=='number'||!Number.isFinite(value))return 'price-unknown';
@@ -437,7 +491,7 @@
   let rangeSequence = 0;
   scope.rangeNumber = function(value, digits) { return typeof value==='number' && Number.isFinite(value) ? value.toLocaleString('de-AT',{minimumFractionDigits:digits,maximumFractionDigits:digits}) : '—'; };
   scope.rangeDate = function(value) { return new Date(value).toLocaleString('de-AT',{timeZone:'Europe/Vienna'}); };
-  scope.sourceName=v=>({local:'Lokal',cloud:'Cloud',missing:'Lücke'}[v]||'Unbekannt');
+  scope.sourceName=v=>({local:'Lokal',cloud:'Cloud',meter:'Smartmeter',balance:'Zählerbilanz',missing:'Lücke'}[v]||'Unbekannt');
   scope.priceChartOpen=false;
   scope.chart={zoom:1,position:0,lines:[],xTicks:[],yTicks:[],average:null};
   const chartColors={'price-cheap':'#a4f6a0','price-medium':'#ffe27a','price-high':'#ffb46b','price-expensive':'#ff9292'};
@@ -756,7 +810,7 @@ Preis je kWh:
         <tr class="cost-row" ng-repeat-start="row in view.history.rows" ng-click="toggleCostRow(row)">
           <td><span class="cost-expand">{{row.expanded ? '⌄' : '›'}}</span><b>{{row.label}}</b></td>
           <td>{{row.houseConsumptionKWh | number:3}} kWh<br><small class="cost-source-cloud" ng-if="row.cloudHourCount">{{row.cloudHourCount}} Stunden mit Cloud-Ergänzung</small></td>
-          <td>{{row.gridImportKWh | number:3}} kWh</td>
+          <td>{{row.gridImportKWh | number:3}} kWh<br><small ng-if="row.meterHourCount">Smartmeter ergänzt · {{row.meterHourCount}} Std.</small></td>
           <td>{{row.pvEnergyKWh | number:3}} kWh</td>
           <td><b><span class="cost-price-tag" ng-class="priceClass(rowUnitPrice(row,false))">{{row.energyCostEur | currency:'€':2}}</span></b><br><span class="cost-muted"><span class="cost-price-tag" ng-class="priceClass(rowUnitPrice(row,false))">{{row.energyCostEur * 100 | number:2}} ct</span></span></td>
           <td><b><span class="cost-price-tag" ng-class="priceClass(rowUnitPrice(row,true))">{{row.gridImportCostEur | currency:'€':2}}</span></b><br><span class="cost-muted"><span class="cost-price-tag" ng-class="priceClass(rowUnitPrice(row,true))">{{row.gridImportCostEur * 100 | number:2}} ct</span></span></td>

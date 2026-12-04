@@ -53,7 +53,7 @@ function houseUsage(rows,from,to){
  const width=(to-from)/count;
  const buckets=Array.from({length:count},(_,i)=>({from:from+i*width,to:from+(i+1)*width,kwh:null,coveredMs:0}));
  for(const r of rows){
-  if(!['local','cloud'].includes(r.source_by_metric?.house) || !Number.isFinite(r.house_consumption_kwh))continue;
+  if(!['local','cloud','balance'].includes(r.source_by_metric?.house) || !Number.isFinite(r.house_consumption_kwh))continue;
   const a=Date.parse(r.interval_start),end=Date.parse(r.interval_end);
   const capture=Date.parse(r.captured_at);
   const b=r.source_by_metric.house==='local' && capture>a?Math.min(end,capture):end;

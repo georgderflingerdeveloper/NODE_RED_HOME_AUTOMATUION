@@ -171,15 +171,22 @@ module.exports = function registerHistoryStore(RED) {
     const coverageWrite=database.prepare('INSERT OR REPLACE INTO local_energy_coverage(interval_start,covered_ms) VALUES (?,?)');
     const localRowsFor=(from,to)=>database.prepare('SELECT * FROM hourly_snapshots WHERE interval_start<? AND interval_end>? ORDER BY interval_start').all(to,from);
     function coverageFor(from,to){return new Map(coverageRead.all(from,to).map(r=>[r.interval_start,r.covered_ms]));}
+    const {createMeterHours, createHouseBalance} = require('./smartmeter-hours.cjs');
+    const meterHours = createMeterHours(database);
+    const houseBalance = createHouseBalance(database);
     function mergedRows(from,to,local=localRowsFor(from,to)){
-      return effectiveRows(local,cloud.rows(Date.parse(from),Date.parse(to)),coverageFor(from,to));
+      return effectiveRows(local,cloud.rows(Date.parse(from),Date.parse(to)),coverageFor(new Date(Math.floor(Date.parse(from)/HOUR_MS)*HOUR_MS).toISOString(),to),
+        meterHours.read(Date.parse(from),Date.parse(to)),houseBalance);
     }
     loadRuntime.houseUsage=(from,to)=>require('./load-ledger.cjs').houseUsage(
       mergedRows(new Date(Math.floor(from/HOUR_MS)*HOUR_MS).toISOString(),new Date(to).toISOString()),from,to);
-    function rangeResult(range){
+    function measuredRange(range){
       const from=new Date(range.from).toISOString(),to=new Date(range.to).toISOString();
       const tariffs=database.prepare('SELECT * FROM tariff_slots WHERE valid_from<? AND valid_until>? ORDER BY valid_from').all(to,from);
-      return {...calculateRange(mergedRows(from,to),tariffs,range),cloud:cloud.status()};
+      return calculateRange(mergedRows(from,to),tariffs,range);
+    }
+    function rangeResult(range){
+      return {...measuredRange(range),cloud:cloud.status()};
     }
     function compareCosts(comparison,range){
       const from=new Date(range.from).toISOString(),to=new Date(range.to).toISOString();
@@ -364,6 +371,16 @@ module.exports = function registerHistoryStore(RED) {
     `);
     const selectDailyEnergyBalance = database.prepare(`
       SELECT * FROM daily_energy_balance WHERE day = ?
+    `);
+
+    const todayCounterBalance = database.prepare(`
+      SELECT b.meter_house_consumption_kwh AS houseKwh, r.meter_import_kwh AS gridKwh,
+        min(b.latest_observed_at,r.latest_observed_at) AS observedAt
+      FROM daily_energy_balance b JOIN daily_energy_reconciliation r USING(day)
+      WHERE b.day=$day AND b.quality='anchored' AND r.quality='anchored'
+        AND b.baseline_observed_at BETWEEN $earliest AND $midnight
+        AND r.baseline_observed_at BETWEEN $earliest AND $midnight
+        AND abs(unixepoch(b.latest_observed_at)-unixepoch(r.latest_observed_at))<=90
     `);
 
     let energyAccumulator = null;
@@ -628,6 +645,73 @@ module.exports = function registerHistoryStore(RED) {
       return { from: from.toISOString(), to: to.toISOString() };
     }
 
+    let cachedDailySummary;
+    function dailySummary(now) {
+      const cutoff = Math.floor(now / HOUR_MS) * HOUR_MS;
+      if (cachedDailySummary?.cutoff === cutoff && now < cachedDailySummary.refreshAt) {
+        return cachedDailySummary.value;
+      }
+      const midnight = new Date(periodRange("day", now).from);
+      const duration = cutoff - midnight.getTime();
+      const samples = [];
+      for (let offset = 0; duration > 0 && offset <= 7; offset++) {
+        const start = new Date(midnight);
+        start.setDate(start.getDate() - offset);
+        const end = new Date(start);
+        end.setDate(end.getDate() + 1);
+        if (start.getTime() + duration > end.getTime()) continue;
+        samples.push(measuredRange({ from: start.getTime(), to: start.getTime() + duration }).metrics);
+      }
+      function indicator(metric, field, coverage) {
+        const today = samples[0]?.[metric];
+        const amount = today?.[field] ?? null;
+        const previous = samples.slice(1).map(sample => sample[metric])
+          .filter(item => item[coverage] === 100 && Number.isFinite(item[field]));
+        const average = previous.length ? previous.reduce((total, item) => total + item[field], 0) / previous.length : null;
+        let level = "unknown";
+        if (amount !== null && today[coverage] === 100 && previous.length >= 3) {
+          const margin = Math.abs(average) * 0.2;
+          level = amount < average - margin ? "cheap" : amount > average + margin ? "expensive" : "medium";
+        }
+        return { amount, average, days: previous.length, partial: amount !== null && today[coverage] < 100, level };
+      }
+      const value = {
+        untilLocal: new Date(cutoff).toLocaleTimeString("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }),
+        house: indicator("house", "kwh", "coveragePercent"),
+        cost: indicator("grid", "costEur", "pricedCoveragePercent"),
+        meter: samples[0]?.meter,
+        meterFillKwh: samples[0]?.grid.sources.meterKwh,
+        houseFillKwh: samples[0]?.house.sources.meterKwh,
+      };
+      cachedDailySummary = { cutoff, refreshAt: now + 5 * 60000, value };
+      return value;
+    }
+
+    let cachedMonthlySummary;
+    function monthlySummary(now) {
+      const cutoff = Math.floor(now / HOUR_MS) * HOUR_MS;
+      if (cachedMonthlySummary?.cutoff === cutoff && now < cachedMonthlySummary.refreshAt) {
+        return cachedMonthlySummary.value;
+      }
+      const from = Date.parse(periodRange("month", now).from);
+      const metrics = cutoff > from ? measuredRange({ from, to: cutoff }).metrics : null;
+      const value = {
+        untilLocal: new Date(cutoff).toLocaleString("de-AT", {
+          timeZone: "Europe/Vienna", day: "2-digit", month: "2-digit", year: "numeric",
+          hour: "2-digit", minute: "2-digit",
+        }),
+        houseKwh: metrics?.house.kwh ?? null,
+        houseCoverage: metrics?.house.coveragePercent ?? 0,
+        gridCostEur: metrics?.grid.costEur ?? null,
+        meter: metrics?.meter,
+        meterFillKwh: metrics?.grid.sources.meterKwh,
+        houseFillKwh: metrics?.house.sources.meterKwh,
+        costCoverage: metrics?.grid.pricedCoveragePercent ?? 0,
+      };
+      cachedMonthlySummary = { cutoff, refreshAt: now + 5 * 60000, value };
+      return value;
+    }
+
     function buildDashboard(request = {}) {
       persistEnergyAccumulator();
       const period = ["day", "month", "year"].includes(request.period) ? request.period : "month";
@@ -670,6 +754,7 @@ module.exports = function registerHistoryStore(RED) {
           tariffOfflineCount: 0,
           recordedHourCount: 0,
           cloudHourCount: 0,
+          meterHourCount: 0,
           hours: [],
         };
         groups.set(key, group);
@@ -678,13 +763,15 @@ module.exports = function registerHistoryStore(RED) {
       for (const row of snapshots) {
         const sourceValues=Object.values(row.source_by_metric||{}),cloudUsed=sourceValues.includes('cloud');
         let cloudMetrics=null;
-        if(cloudUsed){
+        const meterUsed = row.source_by_metric.grid === "meter";
+        const balanceUsed = row.source_by_metric.house === "balance";
+        if(cloudUsed || meterUsed || balanceUsed){
           const tariffs=database.prepare('SELECT * FROM tariff_slots WHERE valid_from<? AND valid_until>? ORDER BY valid_from').all(row.interval_end,row.interval_start);
           const m=calculateRange([row],tariffs,{from:Date.parse(row.interval_start),to:Date.parse(row.interval_end)}).metrics;
           cloudMetrics=m;row.energy_cost_eur=m.grid.costEur;row.market_price_ct_kwh=m.house.priceCtKwh??m.grid.priceCtKwh??(tariffs.length===1?tariffs[0].price_ct_kwh:null);
           row.energy_status=sourceValues.includes('missing')?'partial':'online';
           row.tariff_status=m.grid.pricedCoveragePercent===100?'online':'offline';
-          row.data_quality='cloud_supplemented';
+          row.data_quality=(meterUsed||balanceUsed)?'meter_supplemented':'cloud_supplemented';
         }
         const group = getGroup(row.interval_start);
         const tariffCtPerKWh = row.market_price_ct_kwh===null||row.market_price_ct_kwh===undefined?null:Number(row.market_price_ct_kwh);
@@ -702,6 +789,7 @@ module.exports = function registerHistoryStore(RED) {
         group.gridImportCostEur += gridImportKWh===null?0:finite(row.energy_cost_eur);
         group.recordedHourCount += 1;
         if(cloudUsed)group.cloudHourCount += 1;
+        if(meterUsed)group.meterHourCount += 1;
         if (Number.isFinite(Number(row.temperature_c))) group.temperatures.push(Number(row.temperature_c));
         if (Number.isFinite(Number(row.sunshine_percent))) group.sunshine.push(Number(row.sunshine_percent));
         if (row.data_quality !== "complete") group.offlineCount += 1;
@@ -807,9 +895,16 @@ module.exports = function registerHistoryStore(RED) {
       const priceCtPerKWh = tariff?.payload?.priceCtPerKWh ?? null;
       const gridImportWatt = finite(energy?.payload?.GridImportWatt);
       const houseConsumptionWatt = finite(energy?.payload?.HouseConsumptionWatt);
+      const now = Date.now();
+      const midnight = periodRange("day", now).from;
+      const counterBalance = todayCounterBalance.get({day: localDay(now), midnight,
+        earliest: new Date(Date.parse(midnight) - 3 * 60000).toISOString()});
       const priceEurPerKWh = priceCtPerKWh === null ? null : priceCtPerKWh / 100;
       return {
         schemaVersion: 1,
+        dailySummary: dailySummary(now),
+        todayCounterBalance: counterBalance ?? null,
+        monthlySummary: monthlySummary(Date.now()),
         cloud: cloudState,
         generatedAt: new Date().toISOString(),
         period,
@@ -933,7 +1028,7 @@ module.exports = function registerHistoryStore(RED) {
               if(isRange)msg.payload={...rangeResult(range),requestId:request.requestId};
               else{
                 const from=new Date(range.from).toISOString(),to=new Date(range.to).toISOString();
-                const comparison=compareSources(localRowsFor(from,to),cloud.rows(range.from,range.to),range,coverageFor(from,to));
+                const comparison=compareSources(localRowsFor(from,to),cloud.rows(range.from,range.to),range,coverageFor(from,to),meterHours.read(range.from,range.to),houseBalance);
                 msg.payload={...comparison,costComparison:compareCosts(comparison,range),effective:rangeResult(range),cloud:cloud.status(),requestId:request.requestId};
               }
             }catch(error){msg.payload={requestId:request.requestId,error:error.message};}
@@ -1009,6 +1104,8 @@ module.exports = function registerHistoryStore(RED) {
           }
           const day = localDay(observedAt);
           insertSolarEdgeReading.run(observedAt, day, importTotal, exportTotal, scaleFactor, JSON.stringify(payload));
+          meterHours.invalidate(observedAt);
+          houseBalance.invalidateMeter(observedAt);
           storeSource("solaredgeMeter", payload, observedAt, true);
           const reconciliation = calculateDailyReconciliation(day);
           const previousDay = localDay(new Date(observedAt).getTime() - DAY_MS);
@@ -1031,6 +1128,7 @@ module.exports = function registerHistoryStore(RED) {
           }
           const day = localDay(observedAt);
           insertSolarEdgeInverterReading.run(observedAt, day, productionTotal, scaleFactor, JSON.stringify(payload));
+          houseBalance.invalidateInverter(observedAt);
           storeSource("solaredgeInverterEnergy", payload, observedAt, true);
           const reconciliation = calculateDailyReconciliation(day);
           const priorDay = localDay(new Date(observedAt).getTime() - DAY_MS);
