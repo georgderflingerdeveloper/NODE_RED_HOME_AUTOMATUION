@@ -91,11 +91,31 @@ class KitchenRoomOutputs extends HTMLElement {
                 const label = document.createElement('span');
                 label.className = 'label';
                 label.textContent = 'LED ' + (index + 1);
-                row.append(icon, label);
+                const controls = document.createElement('span');
+                controls.className = 'gh-light-switches';
+                controls.setAttribute('role','group');
+                controls.setAttribute('aria-label',label.textContent);
+                for (const on of [true,false]) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.dataset.ledNumber = String(index+1);
+                    button.dataset.on = String(on);
+                    button.textContent = on ? 'Ein' : 'Aus';
+                    button.setAttribute('aria-label',label.textContent+' '+button.textContent);
+                    controls.append(button);
+                }
+                row.append(icon, label, controls);
                 return row;
             }));
         }
-        values.forEach((duty, index) => showChannel(this.children[index], duty, false));
+        values.forEach((duty,index) => {
+            const row = this.children[index];
+            showChannel(row,duty,false);
+            for (const button of row.querySelectorAll('button')) {
+                button.disabled = !Number.isFinite(duty);
+                button.setAttribute('aria-pressed',String(!button.disabled && (button.dataset.on==='true')===(duty>0)));
+            }
+        });
     }
 }
 if (!customElements.get('kitchen-room-outputs')) customElements.define('kitchen-room-outputs', KitchenRoomOutputs);

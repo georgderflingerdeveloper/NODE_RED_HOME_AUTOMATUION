@@ -55,13 +55,44 @@ function meterConnection(latest, energy, now = Date.now()) {
   const lastSeen = [latest?.observed_at, energy?.observed_at].filter(Boolean).sort().at(-1);
   if (!lastSeen) return {state: 'unknown', lastSeen: null};
   const age = now - Date.parse(lastSeen);
-  return {state: age >= 0 && age < 90000 ? 'online' : 'offline', lastSeen};
+  return {state: age >= 0 && age < freshnessMs ? 'online' : 'offline', lastSeen};
+}
+
+const freshnessMs = 90000;
+function fresh(time,now) {
+  const age = now-Date.parse(time);
+  return age >= 0 && age < freshnessMs;
+}
+
+function liveReadings(latest,energy,previous,now) {
+  const phases = fresh(latest?.observed_at,now) ? latest : null;
+  let watts = phases?.grid_power;
+  let source = 'meter';
+  if (!Number.isFinite(watts) && phases && metrics.power.every(key=>Number.isFinite(phases[key]))) {
+    watts = metrics.power.reduce((sum,key)=>sum+phases[key],0);
+    source = 'phases';
+  }
+  if (Number.isFinite(watts)) {
+    return {phases,power:{source,at:phases.observed_at,importW:Math.max(0,-watts),exportW:Math.max(0,watts)}};
+  }
+  if (previous && fresh(energy?.observed_at,now)) {
+    const duration = Date.parse(energy.observed_at)-Date.parse(previous.observed_at);
+    // Two distinct polling cycles with valid, monotonic counters give an interval average.
+    const valid = metrics.energy.every(key => Number.isFinite(energy[key]) && Number.isFinite(previous[key])
+      && previous[key]>=0 && energy[key]>=previous[key]);
+    if (valid && duration>=15000 && duration<=freshnessMs) {
+      const rate = key => (energy[key]-previous[key])*3600000000/duration;
+      return {phases,power:{source:'counters',from:previous.observed_at,at:energy.observed_at,
+        importW:rate('grid_import_total_kwh'),exportW:rate('grid_export_total_kwh')}};
+    }
+  }
+  return {phases,power:null};
 }
 
 function readDashboard(db, spec) {
   const latest = db.prepare('SELECT * FROM smartmeter_samples ORDER BY observed_at DESC LIMIT 1').get();
-  const energy = db.prepare(`SELECT observed_at, grid_import_total_kwh, grid_export_total_kwh
-    FROM solaredge_meter_readings ORDER BY observed_at DESC LIMIT 1`).get();
+  const [energy,previous] = db.prepare(`SELECT observed_at, grid_import_total_kwh, grid_export_total_kwh
+    FROM solaredge_meter_readings ORDER BY observed_at DESC LIMIT 2`).all();
   const table = spec.metric === 'energy' ? 'solaredge_meter_readings' : 'smartmeter_samples';
   const columns = metrics[spec.metric];
   const expression = key => {
@@ -71,7 +102,9 @@ function readDashboard(db, spec) {
   };
   const aggregates = columns.map(key => `AVG(${expression(key)}) AS ${key}`).join(',');
   const points = readPoints(db, spec, table, aggregates);
-  return {latest: latest ?? null, energy: energy ?? null, connection: meterConnection(latest, energy), ...spec, columns, points};
+  const now = Date.now();
+  return {latest: latest ?? null, energy: energy ?? null, connection: meterConnection(latest, energy,now),
+    live:liveReadings(latest,energy,previous,now),serverTime:now,freshnessMs,...spec,columns,points};
 }
 function readPoints(db, spec, table, aggregates) {
   // Separate runs across outages even when a long chart interval puts both ends into one bucket.
@@ -83,4 +116,4 @@ function readPoints(db, spec, table, aggregates) {
     ) SELECT AVG(t) * 1000 AS time, segment, ${aggregates} FROM runs
     GROUP BY segment, CAST(t / ? AS INTEGER) ORDER BY time`).all(spec.start, spec.end, spec.step);
 }
-module.exports = {readPoints, createSampleWriter, parseSample, readDashboard, trendQuery, meterConnection};
+module.exports = {readPoints, createSampleWriter, parseSample, readDashboard, trendQuery, meterConnection, liveReadings};

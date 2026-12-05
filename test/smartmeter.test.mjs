@@ -57,3 +57,19 @@ test('Zählerstatus berücksichtigt den letzten erfolgreichen Zählerkontakt und
   assert.deepEqual(smartmeter.meterConnection(latest,energy,time+89999),{state:'online',lastSeen:energy.observed_at});
   assert.deepEqual(smartmeter.meterConnection(latest,energy,time+90000),{state:'offline',lastSeen:energy.observed_at});
 });
+
+test('Netzleistung nutzt frische Messungen, Phasensumme oder den zeitlich begrenzten Zählermittelwert',()=>{
+ const now=Date.parse('2026-12-05T13:00:00Z'),time=ms=>new Date(now+ms).toISOString();
+ const phase={observed_at:time(-1000),grid_power:0,power_l1:-900,power_l2:100,power_l3:200};
+ const energy={observed_at:time(0),grid_import_total_kwh:1.02,grid_export_total_kwh:.01};
+ const previous={observed_at:time(-30000),grid_import_total_kwh:1,grid_export_total_kwh:.01};
+ const live=(p,e=energy,prev=previous)=>smartmeter.liveReadings(p,e,prev,now);
+ assert.equal(live(phase).power.importW,0);
+ assert.equal(live({...phase,grid_power:null}).power.importW,600);
+ const derived=live({...phase,observed_at:time(-90000)});
+ assert.equal(derived.phases,null); assert.equal(derived.power.source,'counters');
+ assert.ok(Math.abs(derived.power.importW-2400)<1e-8);assert.equal(derived.power.exportW,0);
+ for(const invalid of [{...previous,observed_at:time(-99000)}, {...previous,grid_import_total_kwh:5}, {...previous,grid_export_total_kwh:null}])
+   assert.equal(live(null,energy,invalid).power,null);
+ assert.equal(live(null,{...energy,observed_at:time(-90000)}).power,null);
+});

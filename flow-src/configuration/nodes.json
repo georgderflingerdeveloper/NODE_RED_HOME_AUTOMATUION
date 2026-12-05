@@ -2395,7 +2395,7 @@
     "commandDelay": 1,
     "clientTimeout": 1000,
     "reconnectOnTimeout": true,
-    "reconnectTimeout": 120000,
+    "reconnectTimeout": 30000,
     "parallelUnitIdsAllowed": true,
     "showErrors": false,
     "showWarnings": true,
@@ -2512,7 +2512,7 @@
     "type": "ui_tab",
     "name": "Darstellung",
     "icon": "palette",
-    "order": 21,
+    "order": 34,
     "disabled": false,
     "hidden": false
   },
@@ -2585,7 +2585,7 @@
     "type": "ui_tab",
     "name": "HOSTRECHNER",
     "icon": "computer",
-    "order": 20,
+    "order": 33,
     "disabled": false,
     "hidden": false
   },
@@ -3017,6 +3017,32 @@
     "order": 1,
     "disp": false,
     "width": "14",
+    "collapse": false
+  },
+  {
+    "id": "troubleshoot_flow",
+    "type": "tab",
+    "label": "TroubleShoot",
+    "disabled": false,
+    "info": "Störungshistorie, Prüftipps und optionale Problemmeldungen."
+  },
+  {
+    "id": "troubleshoot_tab",
+    "type": "ui_tab",
+    "name": "TroubleShoot",
+    "icon": "fa-wrench",
+    "order": 30,
+    "disabled": false,
+    "hidden": false
+  },
+  {
+    "id": "troubleshoot_group",
+    "type": "ui_group",
+    "name": "TroubleShoot",
+    "tab": "troubleshoot_tab",
+    "order": 1,
+    "disp": false,
+    "width": "12",
     "collapse": false
   }
 ]

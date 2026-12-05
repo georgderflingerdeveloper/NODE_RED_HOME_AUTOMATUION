@@ -1213,3 +1213,21 @@ test('129 - konfigurierte Grundszenarien bleiben beim Erweitern der LEDs erhalte
     assert.deepEqual(restored.ScenarioList[7].ScenarioProperties, { 2: 25, 6: 60 });
 });
 
+
+test('Einzelne LED schalten erhält Nachbarkanäle, Dimmung und gespeicherte Szenen',()=>{
+ const controller=new LightController();
+ controller.process({Command:'SaveScenario',ScenarioName:'Testlicht',ScenarioProperties:{1:20,2:60}});
+ controller.process({Command:'SetDutyCycle',DutyCycle:50});
+ const before=controller.getOutput();
+ const set=(n,on)=>controller.process({Command:'SetLedPower',LedNumber:n,On:on});
+ assert.deepEqual(set(2,false).LedOutput,[.1,0,0,0,0,0]);
+ assert.deepEqual(set(3,true).LedOutput,[.1,0,.5,0,0,0]);
+ assert.equal(set(3,true).PersistentStateChanged,false);
+ assert.equal(set(7,true).Event,'led_power_invalid');
+ const restored=new LightController(controller.getConfiguration());
+ assert.deepEqual(restored.getLedOutput(),controller.getLedOutput());
+ assert.deepEqual(set(2,true).LedOutput,[.1,.3,.5,0,0,0]);
+ assert.deepEqual(controller.process({Command:'ScenarioApply',ScenarioName:'Testlicht'}).LedOutput,before.LedOutput);
+ set(3,true);assert.ok(controller.process({Command:'AllLightsOff',KeepScenario:true}).LedOutput.every(v=>v===0));
+ assert.deepEqual(controller.getScenarioList(),before.ScenarioList);
+});

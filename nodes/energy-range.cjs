@@ -34,8 +34,20 @@ function consumptionBuckets(from, to) {
  }
  return {buckets, step};
 }
+function addGridShare(split,unit,amount,fraction) {
+ if (!Number.isFinite(amount)) return;
+ if (fraction === null) {
+  const key = 'open'+unit;
+  split[key] = (split[key] ?? 0) + amount;
+  return;
+ }
+ const charged = amount*fraction;
+ const wallbox = 'wallbox'+unit, rest = 'rest'+unit;
+ split[wallbox] = (split[wallbox] ?? 0) + charged;
+ split[rest] = (split[rest] ?? 0) + (amount-charged);
+}
 // Split at the displayed bar boundaries as well as the energy and tariff boundaries.
-function addToTrend(trend, start, end, kwh, intervalMs, price) {
+function addToTrend(trend, start, end, kwh, intervalMs, price, wallboxFraction) {
  const origin = trend.buckets[0].from;
  for (let time=start; time<end;) {
   const bucket = trend.buckets[Math.floor((time-origin)/trend.step)];
@@ -53,14 +65,20 @@ function addToTrend(trend, start, end, kwh, intervalMs, price) {
    bucket.pricedKwh += energy;
    bucket.pricedMs += duration;
   }
+  if (wallboxFraction !== undefined) {
+   bucket.split ??= {};
+   if (price === undefined) addGridShare(bucket.split,'Kwh',energy,wallboxFraction);
+   else addGridShare(bucket.split,'Eur',energy*price/100,wallboxFraction);
+  }
   time = stop;
  }
 }
-function calculateRange(rows,tariffs,{from,to},includeTrend=false){
+function calculateRange(rows,tariffs,{from,to},includeTrend=false,readWallboxFraction){
  const warnings=new Set(),metrics={},segments=priceSeries(tariffs,from,to);
  const sortedRows = [...rows].sort((a,b)=>Date.parse(a.interval_start)-Date.parse(b.interval_start));
  for(const [name,key] of [['house','house_consumption_kwh'],['grid','grid_import_kwh'],['meter','meter_import_kwh']]){
   const trend = includeTrend && name !== 'meter' ? consumptionBuckets(from,to) : null;
+  const split = name === 'grid' && readWallboxFraction ? {} : null;
   const energy=sum(),pricedEnergy=sum(),cost=sum(),localEnergy=sum(),cloudEnergy=sum();const meterEnergy=sum();let meterMs=0,cloudMs=0,localMs=0;let coverage=0,pricedMs=0,estimated=false,previousEnd=-Infinity;
   for(const row of sortedRows){
    const start=Date.parse(row.interval_start),end=Date.parse(row.interval_end),a=Math.max(from,start),b=Math.min(to,end);
@@ -71,7 +89,9 @@ function calculateRange(rows,tariffs,{from,to},includeTrend=false){
    const source=name==='meter'?'meter':row.source_by_metric&&row.source_by_metric[name];
    if(typeof kwh!=='number'||!Number.isFinite(kwh)||kwh<0||(source?source==='missing':row.energy_status!=='online'||!(row.sample_count>1))){warnings.add('Fehlende oder als offline markierte Energiedaten wurden ausgelassen.');continue;}
    coverage+=b-a;energy.add(kwh*(b-a)/(end-start));
-   if (trend) addToTrend(trend,a,b,kwh,end-start);
+   const fraction = split ? readWallboxFraction(row) : undefined;
+   if (split) addGridShare(split,'Kwh',kwh*(b-a)/(end-start),fraction);
+   if (trend) addToTrend(trend,a,b,kwh,end-start,undefined,fraction);
    if (source==='meter-power' || source==='balance-power') {
     estimated = true;
     warnings.add('Stunden ohne vollständige Zählergrenzen wurden aus dem gemessenen Smartmeter-Leistungsverlauf geschätzt.');
@@ -84,12 +104,14 @@ function calculateRange(rows,tariffs,{from,to},includeTrend=false){
    for(let i=lo;i<segments.length&&segments[i].from<b;i++){
     const slot=segments[i],l=Math.max(a,slot.from),r=Math.min(b,slot.to);if(r<=l)continue;
     if(l>a||r<b){estimated=true;warnings.add('Tarifwechsel innerhalb eines Energieintervalls: Verbrauch zeitanteilig geschätzt.');}
-    if (trend) addToTrend(trend,l,r,kwh,end-start,slot.priceCtKwh);
+    if (trend) addToTrend(trend,l,r,kwh,end-start,slot.priceCtKwh,fraction);
     const e=kwh*(r-l)/(end-start);pricedEnergy.add(e);cost.add(e*slot.priceCtKwh/100);pricedMs+=r-l;covered+=r-l;
+    if (split) addGridShare(split,'Eur',e*slot.priceCtKwh/100,fraction);
    }
    if(covered<b-a)warnings.add('Fehlende oder überlappende Tarife: Kosten nur für eindeutig bepreiste Abschnitte.');
   }
   metrics[name]={sources:{meterKwh:meterMs?meterEnergy.value:null,localKwh:localMs?localEnergy.value:null,cloudKwh:cloudMs?cloudEnergy.value:null,localCoveragePercent:localMs/(to-from)*100,cloudCoveragePercent:cloudMs/(to-from)*100},kwh:coverage?energy.value:null,pricedKwh:pricedMs?pricedEnergy.value:null,costEur:pricedMs?cost.value:null,priceCtKwh:pricedEnergy.value>0?cost.value*100/pricedEnergy.value:null,coveragePercent:coverage/(to-from)*100,pricedCoveragePercent:pricedMs/(to-from)*100,estimated,complete:coverage===to-from&&pricedMs===to-from};
+  if (split) metrics[name].split = split;
   if (trend) {
    for (const bucket of trend.buckets) {
     if (bucket.priceCtKwh === null && bucket.pricedKwh > 0) bucket.priceCtKwh = bucket.costEur * 100 / bucket.pricedKwh;
@@ -104,4 +126,4 @@ function calculateRange(rows,tariffs,{from,to},includeTrend=false){
  if(!metrics.grid.complete||!metrics.house.complete)warnings.add('Teilergebnis: keine vollständige Aussage über den gesamten Zeitraum.');
  return {from:new Date(from).toISOString(),to:new Date(to).toISOString(),timeZone:'Europe/Vienna',priceSeries:segments,metrics,warnings:[...warnings],basis:'Stundenwerte; reine Energiepreise ohne Netzgebühren, Steuern und Zuschläge.'};
 }
-module.exports={priceSeries,localInstant,parseRange,calculateRange};
+module.exports={addGridShare,priceSeries,localInstant,parseRange,calculateRange};

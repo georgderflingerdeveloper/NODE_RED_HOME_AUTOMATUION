@@ -1,0 +1,74 @@
+<style>
+/* This tab uses the document's scrolling surface on desktop. */
+html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-id="troubleshoot_group"].visible) {
+  box-sizing:border-box; width:100% !important; max-width:62rem; margin:auto; padding:8px 16px 24px; min-height:0 !important; height:auto !important;
+}
+#nr-dashboard ui-card-panel[node-id="troubleshoot_group"].visible,
+#nr-dashboard ui-card-panel[node-id="troubleshoot_group"] .nr-dashboard-cardpanel,
+#nr-dashboard ui-card-panel[node-id="troubleshoot_group"] .nr-dashboard-cardcontainer,
+#nr-dashboard md-card[node-id="trouble_page"],
+#nr-dashboard md-card[node-id="system_node_red_restart_button"] {
+  position:relative !important; inset:auto !important; transform:none !important; box-sizing:border-box;
+  width:100% !important; max-width:100% !important; height:auto !important; margin:0 !important;
+}
+#nr-dashboard md-card[node-id="trouble_page"] {display:block; overflow:visible; padding:0}
+gh-troubleshoot {display:block; box-sizing:border-box; padding:clamp(12px,2vw,26px); min-height:68vh; color:var(--gh-text); font:400 16px/1.5 system-ui,sans-serif}
+.gh-server-tone {display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:clamp(12px,2vw,26px); padding-bottom:0; color:var(--gh-text)}
+.gh-server-tone small {font:400 15px/1.4 system-ui,sans-serif}
+gh-troubleshoot header,.gh-trouble-tools,.gh-trouble-actions {display:flex; align-items:center; flex-wrap:wrap; gap:10px}
+gh-troubleshoot header {justify-content:space-between; margin-bottom:14px}
+gh-troubleshoot h2,.gh-trouble-dialog h2,.gh-trouble-notice h2 {margin:0; font-size:clamp(22px,2vw,30px); line-height:1.2; overflow-wrap:anywhere}
+gh-troubleshoot label {display:inline-flex; align-items:center; gap:.5em; min-height:44px; cursor:pointer}
+gh-troubleshoot fieldset {display:grid; min-width:0; margin:0 0 16px; padding:6px 12px 12px; border:1px solid var(--gh-border,#888); border-radius:8px}
+gh-troubleshoot legend {padding:0 5px; font-weight:600}
+gh-troubleshoot fieldset small {color:var(--gh-muted); line-height:1.4}
+.gh-sound-picker {display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; margin:10px 0}
+gh-troubleshoot .gh-sound-picker label {display:grid; gap:3px; min-width:0; flex:1 1 9rem}
+.gh-sound-picker audio[controls] {display:block; flex:1 0 100%; width:100%; min-width:0; height:54px}
+gh-troubleshoot .gh-sound-picker label.gh-sound-repeat {display:flex; flex:0 1 auto; gap:.5em}
+.gh-sound-picker select {width:100%; min-width:0}
+.gh-sound-picker [role=status] {flex-basis:100%}
+.gh-sound-picker [role=status]:empty {display:none}
+gh-troubleshoot input[type=checkbox] {width:22px; height:22px; flex:none; accent-color:var(--gh-area-accent,#97c7ed)}
+gh-troubleshoot input[type=search], gh-troubleshoot select, gh-troubleshoot button, .gh-server-tone button, .gh-trouble-notice button, .gh-trouble-dialog button {
+  font:inherit; color:var(--gh-text,#fff); background:var(--gh-control,#444); border:1px solid var(--gh-border,#888); border-radius:7px;
+  min-height:44px; box-sizing:border-box; padding:8px 12px;
+}
+gh-troubleshoot input[type=search] {flex:1 1 12rem; min-width:0; background:var(--gh-inset)}
+gh-troubleshoot input::placeholder {color:var(--gh-muted,#ccc); opacity:1}
+gh-troubleshoot button,.gh-trouble-notice button,.gh-trouble-dialog button {cursor:pointer}
+gh-troubleshoot [role=status] {color:var(--gh-muted); margin:10px 0}
+gh-troubleshoot h3 {margin:20px 0 8px; font-size:1.15em; line-height:1.35}
+gh-troubleshoot details {margin:6px 0; border:1px solid var(--gh-border); border-radius:8px; background:var(--gh-inset)}
+gh-troubleshoot summary {min-height:44px; box-sizing:border-box; padding:11px 14px; cursor:pointer; font-weight:600; line-height:1.4; overflow-wrap:anywhere}
+gh-troubleshoot summary::marker {color:var(--gh-area-accent,#97c7ed)}
+gh-troubleshoot details[open] summary {border-bottom:1px solid var(--gh-border)}
+gh-troubleshoot dl {margin:0; padding:4px 14px 14px}
+gh-troubleshoot dt,.gh-trouble-dialog dt {margin-top:12px; font-weight:700}
+gh-troubleshoot dd,.gh-trouble-dialog dd {max-width:74ch; margin:3px 0; line-height:1.55; overflow-wrap:anywhere}
+.gh-trouble-tip {border-inline-start:3px solid var(--gh-area-accent,#97c7ed); padding-inline-start:10px}
+:is(.gh-trouble-notice,.gh-trouble-dialog) {
+  position:fixed; inset:0; margin:auto; box-sizing:border-box;
+  width:min(32rem,calc(100% - 28px)); max-width:calc(100vw - 24px);
+  max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  overflow:auto; overscroll-behavior:contain; padding:clamp(16px,3vw,28px); border:1px solid var(--gh-border,#888); border-radius:12px;
+  color:var(--gh-text,#fff); background:var(--gh-card,#303030); font:400 16px/1.5 system-ui,sans-serif; box-shadow:0 16px 56px #0006;
+}
+:is(.gh-trouble-notice,.gh-trouble-dialog)::backdrop {background:rgba(0,0,0,.55)}
+.gh-trouble-notice {border-top:4px solid #e5b265}
+.gh-trouble-notice p,.gh-trouble-dialog p {margin:12px 0; overflow-wrap:anywhere}
+.gh-trouble-actions {margin-top:18px}
+.gh-trouble-actions button:first-child {background:#b9daf3; border-color:#b9daf3; color:#152733; font-weight:650}
+.gh-trouble-dialog {width:min(44rem,calc(100% - 28px))}
+.gh-trouble-dialog[open] {display:flex; flex-direction:column}
+.gh-trouble-dialog .gh-trouble-article {min-height:0; overflow:auto; overscroll-behavior:contain}
+.gh-trouble-dialog > button {align-self:flex-end; flex-shrink:0; margin-top:12px}
+.gh-trouble-dialog h3 {margin:8px 0}
+@media(max-width:520px) {
+  .gh-trouble-tools {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px}
+  .gh-trouble-tools input {width:100%}
+  .gh-trouble-actions {display:grid; grid-template-columns:1fr 1fr}
+  .gh-trouble-actions button:first-child:nth-last-child(3) {grid-column:1/-1}
+}
+</style>
+<script type="module" src="/home-automation/troubleshoot.mjs"></script>

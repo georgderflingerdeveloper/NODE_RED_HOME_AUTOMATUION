@@ -95,19 +95,23 @@ function register(RED,kitchenOutput) {
         }
         return result;
     }
-    RED.httpNode.get('/home-automation/room-live/:room',async(req,res)=>{
-        const id=req.params.room;
-        const room=Object.hasOwn(shared,id)?shared[id]:id;
-        if (!Object.hasOwn(hosts,room) && room!=='kitchen' && room!=='sissi') return res.sendStatus(404);
+    function readCached(room) {
         let job=jobs.get(room);
         if (!job || job.next<=Date.now()) {
             job={next:Infinity};
             job.result=read(room).finally(()=>{job.next=Date.now()+3000;});
             jobs.set(room,job);
         }
+        return job.result;
+    }
+    require('./troubleshoot.cjs').register(RED,readCached);
+    RED.httpNode.get('/home-automation/room-live/:room',async(req,res)=>{
+        const id=req.params.room;
+        const room=Object.hasOwn(shared,id)?shared[id]:id;
+        if (!Object.hasOwn(hosts,room) && room!=='kitchen' && room!=='sissi') return res.sendStatus(404);
         res.set('Cache-Control','no-store');
         try {
-            const result=await job.result;
+            const result=await readCached(room);
             const now=Date.now();
             const checks=Object.fromEntries(Object.entries(result).map(([key,item])=>[key,
                 {state:item.state,detail:item.detail,remainingMs:Math.max(0,item.until-now)}]));

@@ -35,5 +35,5 @@ test('Nur der manuelle Steuerpfad erreicht den Flex-Connector, der TCP-Client ü
     assert.deepEqual(flows.filter(n=>n.wires?.flat().includes('se_auto_reconnect')).map(n=>n.id),['se_control_buttons']);
     const client=flows.find(n=>n.id===flows.find(n=>n.id==='se_auto_reconnect').server);
     assert.equal(client.reconnectOnTimeout,true);
-    assert.equal(Number(client.reconnectTimeout),120000);
+    assert.equal(Number(client.reconnectTimeout),30000);
 });

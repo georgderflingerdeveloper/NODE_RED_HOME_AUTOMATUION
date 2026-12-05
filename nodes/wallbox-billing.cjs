@@ -62,6 +62,50 @@ function createBilling(db) {
   return {backfill,recordChange,reprice};
 }
 
+// The charger meter measures all charging energy, including energy supplied by PV.
+function createWallboxShareReader(db) {
+  const hourMs = 3600000;
+  const maxGap = 90000;
+  const samples = db.prepare('SELECT observed_at,error_code FROM wallbox_samples WHERE observed_at BETWEEN ? AND ? ORDER BY observed_at');
+  // Billing already splits each corrected meter increment at hour and tariff boundaries.
+  const energy = db.prepare('SELECT SUM(kwh) AS kwh FROM wallbox_price_parts WHERE local_day=? AND from_at>=? AND from_at<?');
+  const cache = new Map();
+
+  function measuredKwh(start,end) {
+    let previous;
+    for (const sample of samples.iterate(iso(start-maxGap),iso(end+maxGap))) {
+      const time = Date.parse(sample.observed_at);
+      if (time > start && (previous === undefined || time-previous > maxGap)) return null;
+      if (sample.error_code !== 0) {
+        if (time >= start) return null;
+        previous = undefined;
+        continue;
+      }
+      if (time >= end) return energy.get(localDay(start),iso(start),iso(end)).kwh ?? 0;
+      previous = time;
+    }
+    return null;
+  }
+
+  return function wallboxFraction(row) {
+    const start = Date.parse(row.interval_start), end = start+hourMs;
+    const now = Date.now();
+    if (Date.parse(row.interval_end) !== end || end > now) return null;
+    let kwh = cache.get(start);
+    if (kwh === undefined) {
+      kwh = measuredKwh(start,end);
+      if (end+maxGap <= now) {
+        if (cache.size >= 24*367) cache.delete(cache.keys().next().value);
+        cache.set(start,kwh);
+      }
+    }
+    if (kwh === null || kwh === 0) return kwh;
+    const house = row.house_consumption_kwh;
+    if (row.source_by_metric?.house === 'missing' || !Number.isFinite(house) || kwh > house) return null;
+    return kwh / house;
+  };
+}
+
 function saveDetails(db,id,body) {
   if (!Number.isSafeInteger(id) || id<1 || !body || !vehicles.includes(body.vehicle) ||
       !Number.isSafeInteger(body.revision) || body.revision<0 ||
@@ -165,4 +209,4 @@ function calendarSessions(db,day,type){
   return sessionCosts(db,db.prepare(`SELECT * FROM wallbox_sessions WHERE started_at<?
     AND COALESCE(ended_at,last_seen)>=? ORDER BY started_at DESC`).all(to,from));
 }
-module.exports={deviceChartRows,rangeSummary,periodType,calendarSessions,createBilling,saveDetails,sessionCosts,summary,summaryDay};
+module.exports={createWallboxShareReader,deviceChartRows,rangeSummary,periodType,calendarSessions,createBilling,saveDetails,sessionCosts,summary,summaryDay};

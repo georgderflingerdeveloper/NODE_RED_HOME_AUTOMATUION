@@ -372,7 +372,7 @@
     "type": "ui_template",
     "z": "b86cb602995b0261",
     "group": "24a6bcc7d3d966ac",
-    "name": "SolarEdge und Node-RED Steuerung",
+    "name": "SolarEdge neu verbinden",
     "order": 7,
     "width": 0,
     "height": 1,
@@ -513,7 +513,7 @@
     "id": "se_node_red_restart_in",
     "type": "link in",
     "z": "b86cb602995b0261",
-    "name": "Node-RED-Neustart aus SYSTEM",
+    "name": "Node-RED-Neustart aus TroubleShoot",
     "links": [
       "system_node_red_restart_out"
     ],

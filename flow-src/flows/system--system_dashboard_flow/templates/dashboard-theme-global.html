@@ -5,6 +5,22 @@
 :root[data-gh-theme="blues"]{--gh-page:#17212c;--gh-card:#253647;--gh-inset:#1d2c3b;--gh-control:#3c536c;--gh-border:#8196ae;--gh-text:#f0f5fb;--gh-muted:#c4d3e3;}
 :root[data-gh-theme="greens"]{--gh-page:#1b2420;--gh-card:#2c3b33;--gh-inset:#223029;--gh-control:#445b4c;--gh-border:#8b9e8f;--gh-text:#f1f6f1;--gh-muted:#cad8cc;}
 
+:root[data-gh-theme="silver"] {
+  --gh-page:#252b31; --gh-card:#384149; --gh-inset:#30373e; --gh-control:#4b5661;
+  --gh-border:#83909b; --gh-text:#f5f7f9; --gh-muted:#cbd2d8;
+}
+html.gh-mobile[data-gh-theme="silver"] #nr-dashboard {--gh-area-accent:#bac8d1}
+:root[data-gh-theme="silver"] #nr-dashboard-toolbar,
+:root[data-gh-theme="silver"] md-sidenav md-content {
+  background-image:linear-gradient(112deg,#343c44 0%,#46515b 35%,#374049 61%,#30373e 100%);
+}
+:root[data-gh-theme="silver"] .nr-dashboard-cardpanel {
+  background-image:linear-gradient(112deg,rgba(233,241,247,.07),transparent 58%);
+  box-shadow:inset 0 1px rgba(238,244,249,.18),0 2px 6px rgba(14,18,22,.15);
+}
+.gh-theme-swatch.silver {background:linear-gradient(110deg,#37414a,#8e9ba6 42%,#c0cad1 57%,#56636d)}
+.gh-theme-swatch.silver span {visibility:hidden}
+
 :root[data-gh-theme="kaminfeuer"] {
   --gh-page:#211b19; --gh-card:#342a26; --gh-inset:#2b211e; --gh-control:#513c32;
   --gh-border:#896b59; --gh-text:#f7ede1; --gh-muted:#cab7a6;
@@ -121,7 +137,7 @@ html:not(.gh-mobile) #home-automation-project-info-panel .ha-mobile-deploy { dis
  // Globales Head-Template: kein Angular-scope. Vorhandene Instanz sauber ablösen.
  if(window.GeorgDashboardTheme && window.GeorgDashboardTheme.dispose)window.GeorgDashboardTheme.dispose();
  const KEY='georgshome.dashboard.theme.v1';
- const allowed=['grays','dark','blues','greens','kaminfeuer'];
+ const allowed=['grays','dark','blues','greens','kaminfeuer','silver'];
  const normalize=value=>allowed.indexOf(value)>=0?value:'grays';
  const service={current:'grays',warning:'',apply:function(value,persist){
   this.current=normalize(value);this.warning='';
@@ -147,12 +163,12 @@ html:not(.gh-mobile) #home-automation-project-info-panel .ha-mobile-deploy { dis
    box-shadow:0 22px 70px #0008;font:inherit;text-align:left;
  }
  dialog.gh-restart::backdrop {background:rgba(10,12,16,.68)}
- .gh-restart .gh-restart-icon {display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#ffdfad;color:#503009;font-size:28px}
+ .gh-restart .gh-restart-icon {display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#fbe2e2;color:#8f1818;font-size:28px}
  .gh-restart h2 {margin:16px 0 8px;font-size:22px;line-height:1.25}
  .gh-restart p {margin:0;color:var(--gh-muted,#ddd);font-size:15px;line-height:1.5}
  .gh-restart footer {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:24px}
  .gh-restart button {min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--gh-border,#777);background:transparent;color:inherit;font:inherit;cursor:pointer}
- .gh-restart button[value=yes] {background:#ffcf89;color:#352305;border-color:#ffcf89;font-weight:650}
+ .gh-restart button[value=yes] {background:#b71c1c;color:white;border-color:#d65353;font-weight:650}
 </style>
 <script>
 window.georgConfirmNodeRedRestart = function(onConfirm) {
@@ -179,6 +195,19 @@ window.georgConfirmNodeRedRestart = function(onConfirm) {
 </script>
 
 <style>
+/* Shared light tiles for room controls and the kitchen's calculated outputs. */
+.gh-room-light-grid, kitchen-room-outputs {display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr))}
+.gh-room-light-card, .kr-channel {box-sizing:border-box; display:flex; align-items:center; gap:10px; min-height:70px; padding:8px 10px; border-radius:12px; background:var(--gh-inset,rgba(110,124,124,.15))}
+.gh-light-switches {display:inline-flex;gap:3px;margin-left:auto}
+.gh-light-switches button {font:inherit;color:inherit;border:1px solid var(--gh-muted,#82918f);background:transparent;border-radius:8px;min-height:44px;min-width:42px;padding:4px 8px;cursor:pointer}
+.gh-light-switches button[aria-pressed="true"] {background:#a4d8c7;color:#16332b;border-color:#a4d8c7}
+.gh-light-switches button:disabled {opacity:.55;cursor:default}
+.kr-channel {flex-wrap:wrap;row-gap:5px}
+.kr-channel .label {font-weight:600}
+.kr-channel .gz-reading {display:grid; margin-left:auto; text-align:right; line-height:1.25; font-variant-numeric:tabular-nums}
+.kr-channel small {color:var(--gh-muted,#c6c6c6)}
+.kr-channel .fa-lightbulb-o {flex:none; text-align:center; font-size:48px; color:var(--gz-lamp-color); background:radial-gradient(ellipse 20% 23% at 50% 35%,var(--gz-lamp-fill) 65%,transparent 100%); text-shadow:0 0 var(--gz-lamp-glow) var(--gz-lamp-color)}
+.kr-channel[data-state="unknown"] i {opacity:.45}
 .gh-lamp-control { width:100%; padding:6px; box-sizing:border-box; color:var(--gh-text); }
 .gh-lamp-keys { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .gh-lamp-keys button {

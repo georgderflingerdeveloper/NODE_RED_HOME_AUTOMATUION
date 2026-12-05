@@ -5,7 +5,7 @@ const { readTrend, trendRequest } = require("./solar-trend.cjs");
 const { streamExport, historyStatus } = require("./solar-history-export.cjs");
 const { createCloudStore, effectiveRows, compareSources, METRICS } = require("./solaredge-cloud.cjs");
 const { monthRange, saveBill, readBill } = require("./monthly-bills.cjs");
-const { parseRange, calculateRange } = require("./energy-range.cjs");
+const { parseRange, calculateRange, addGridShare } = require("./energy-range.cjs");
 const { DatabaseSync } = require("node:sqlite");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -140,6 +140,9 @@ module.exports = function registerHistoryStore(RED) {
     }
     const billing = chargeBilling.createBilling(database);
     const writeWallbox = wallbox.createSampleWriter(database,billing);
+    const readWallboxFraction = chargeBilling.createWallboxShareReader(database);
+    const lastWallbox = database.prepare('SELECT observed_at,state,error_code FROM wallbox_samples ORDER BY observed_at DESC LIMIT 1');
+    node.latestWallboxStatus = () => lastWallbox.get();
     const writeSmartmeter = smartmeter.createSampleWriter(database);
     loads.initialize(database);
     const monitor=loads.lightMonitor(database,message=>node.warn(message),{
@@ -181,13 +184,13 @@ module.exports = function registerHistoryStore(RED) {
     }
     loadRuntime.houseUsage=(from,to)=>require('./load-ledger.cjs').houseUsage(
       mergedRows(new Date(Math.floor(from/HOUR_MS)*HOUR_MS).toISOString(),new Date(to).toISOString()),from,to);
-    function measuredRange(range, includeTrend=false){
+    function measuredRange(range, includeTrend=false, includeSplit=false){
       const from=new Date(range.from).toISOString(),to=new Date(range.to).toISOString();
       const tariffs=database.prepare('SELECT * FROM tariff_slots WHERE valid_from<? AND valid_until>? ORDER BY valid_from').all(to,from);
-      return calculateRange(mergedRows(from,to),tariffs,range,includeTrend);
+      return calculateRange(mergedRows(from,to),tariffs,range,includeTrend,includeSplit ? readWallboxFraction : undefined);
     }
     function rangeResult(range){
-      return {...measuredRange(range,true),cloud:cloud.status()};
+      return {...measuredRange(range,true,true),cloud:cloud.status()};
     }
     function compareCosts(comparison,range){
       const from=new Date(range.from).toISOString(),to=new Date(range.to).toISOString();
@@ -661,7 +664,7 @@ module.exports = function registerHistoryStore(RED) {
         const end = new Date(start);
         end.setDate(end.getDate() + 1);
         if (start.getTime() + duration > end.getTime()) continue;
-        samples.push(measuredRange({ from: start.getTime(), to: start.getTime() + duration }).metrics);
+        samples.push(measuredRange({ from: start.getTime(), to: start.getTime() + duration },false,offset === 0).metrics);
       }
       function indicator(metric, field, coverage) {
         const today = samples[0]?.[metric];
@@ -680,6 +683,7 @@ module.exports = function registerHistoryStore(RED) {
         untilLocal: new Date(cutoff).toLocaleTimeString("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }),
         house: indicator("house", "kwh", "coveragePercent"),
         cost: indicator("grid", "costEur", "pricedCoveragePercent"),
+        split: samples[0]?.grid.split,
         meter: samples[0]?.meter,
         meterFillKwh: samples[0]?.grid.sources.meterKwh,
         houseFillKwh: samples[0]?.house.sources.meterKwh,
@@ -695,13 +699,14 @@ module.exports = function registerHistoryStore(RED) {
         return cachedMonthlySummary.value;
       }
       const from = Date.parse(periodRange("month", now).from);
-      const metrics = cutoff > from ? measuredRange({ from, to: cutoff }).metrics : null;
+      const metrics = cutoff > from ? measuredRange({ from, to: cutoff },false,true).metrics : null;
       const value = {
         untilLocal: new Date(cutoff).toLocaleString("de-AT", {
           timeZone: "Europe/Vienna", day: "2-digit", month: "2-digit", year: "numeric",
           hour: "2-digit", minute: "2-digit",
         }),
         elapsedHours: (cutoff-from)/HOUR_MS,
+        split: metrics?.grid.split,
         gridPriceCtKwh: metrics?.grid.priceCtKwh ?? null,
         houseKwh: metrics?.house.kwh ?? null,
         houseCoverage: metrics?.house.coveragePercent ?? 0,
@@ -728,6 +733,7 @@ module.exports = function registerHistoryStore(RED) {
           ? new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", month: "long" })
           : new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", weekday: "short", day: "2-digit", month: "2-digit" });
       const groups = new Map();
+      const periodSplit = {};
       const groupKey = (intervalStart) => period === "day"
         ? intervalStart
         : period === "year"
@@ -758,6 +764,7 @@ module.exports = function registerHistoryStore(RED) {
           recordedHourCount: 0,
           gridCostHourCount: 0,
           gridPricedKWh: 0,
+          split: {},
           cloudHourCount: 0,
           meterHourCount: 0,
           balanceHourCount: 0,
@@ -795,6 +802,13 @@ module.exports = function registerHistoryStore(RED) {
         if (gridImportKWh !== null && Number.isFinite(row.energy_cost_eur)) {
           group.gridCostHourCount += 1;
           group.gridPricedKWh += pricedMetrics ? pricedMetrics.grid.pricedKwh : gridImportKWh;
+        }
+        if (gridImportKWh !== null) {
+          const fraction = readWallboxFraction(row);
+          for (const split of [group.split, periodSplit]) {
+            addGridShare(split,'Kwh',gridImportKWh,fraction);
+            addGridShare(split,'Eur',row.energy_cost_eur,fraction);
+          }
         }
         group.recordedHourCount += 1;
         if(cloudUsed)group.cloudHourCount += 1;
@@ -924,6 +938,7 @@ module.exports = function registerHistoryStore(RED) {
         period,
         range,
         totals: {
+          split: periodSplit,
           pvEnergyKWh: rows.reduce((sum, row) => sum + row.pvEnergyKWh, 0),
           houseConsumptionKWh: rows.reduce((sum, row) => sum + row.houseConsumptionKWh, 0),
           gridImportKWh: rows.reduce((sum, row) => sum + row.gridImportKWh, 0),

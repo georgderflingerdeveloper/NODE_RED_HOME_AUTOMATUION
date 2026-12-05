@@ -40,8 +40,8 @@
     "markup": "75f74e54352d111d945f60208ab3bab837c137f5fad796893ba9db00f597b635"
   },
   "flow-src/flows/solar-dashboard--b86cb602995b0261/templates/solaredge-und-node-red-steuerung.html": {
-    "scripts": "98b426c40ec9acd6f323f606e9f2e85c5127d6b7fa02cf56ce2ea4cec95a79e2",
-    "markup": "1772ce8ba65b2665b61165b4e2223c83829d1dcc0386a4aefc31dc18f53dcd7e"
+    "scripts": "d350a4f52ead5ed1b98a5c6341ebd7daae4ec0901bef1e4fe7ca304481efa9c3",
+    "markup": "3bf6e2d5d9cb0be6ce6aa8b226fcb3ec9e4b9cd25f9f5c2a230af36972153f9b"
   },
   "flow-src/flows/solar-dashboard--b86cb602995b0261/templates/netzeinspeisung.html": {
     "scripts": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -52,12 +52,12 @@
     "markup": "717be7bcc235470b983fd53e06d46e20ffb0a77bb91f6eb9bdbc76b5491541b9"
   },
   "flow-src/flows/kosten--kosten_flow/templates/cost-dashboard.html": {
-    "scripts": "e01e53ac67c82c002abc16e1ac4b169a58b9e1fe4ed6e1f8565d8b2eecf2fb98",
-    "markup": "83a68c6b792a0c5deb6e33b9ac43f9c0b9af28b93f1d947009089b04a0b18c7e"
+    "scripts": "5287a018e5703441e909733972e15d33c832af124d051be0be16ee066f2afeb3",
+    "markup": "8a8bfe68fd826e9cd91d79e3eabf989d4fedb21dba8502ab783c1f239fc4511b"
   },
   "flow-src/flows/light-controller--light_controller_flow/templates/kitchen-light-controller-dashboard.html": {
-    "scripts": "142233f56090b691b9bf2cd4d4632de1e7248d4de499eee0e2a128e241ff4a58",
-    "markup": "f260a4c5dbd36d14d2b0a910bcfefa3e99dc7846a9efbcc18491e11d076eeac0"
+    "scripts": "916b50c8f0d73687d050e028fe6480c1116f9898d104152d5febbbaa951ee795",
+    "markup": "999863fda5ebec51c012d3526c063fb18f642e617dba07fc1a7ac54694b0404d"
   },
   "flow-src/flows/home--7fa0f8f.5a71708/templates/clock-toolbar.html": {
     "scripts": "00f5570213f5c1092302cc8ce6ee2e1a48c822e58dc5d122f52f1a26772840ee",

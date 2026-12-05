@@ -51,3 +51,15 @@ test('Energie AG behält im Balken bei wechselndem Bezug denselben festen Arbeit
  assert.deepEqual(trend.map(b=>b.priceCtKwh),[14.9,14.9,14.9]);
  assert.ok(Math.abs(costEur - (1.42+7.83)*.149)<1e-12);
 });
+
+test('Wallbox und Haushalt teilen ausschließlich Netzbezug zu den Intervallpreisen', () => {
+ const rows=[row(0,4),row(1,2),row(2,1)];
+ const result=calculateRange(rows,[tariff(0,1,-10),tariff(1,2,20)],{from:from+H/2,to:from+3*H},true,
+   entry => entry===rows[0] ? .25 : entry===rows[1] ? null : 0);
+ const grid=result.metrics.grid;
+ assert.deepEqual(grid.split,{wallboxKwh:.5,restKwh:2.5,wallboxEur:-.05,restEur:-.15000000000000002,openKwh:2,openEur:.4});
+ assert.equal(result.metrics.house.split,undefined);
+ for (const key of Object.keys(grid.split)) {
+   assert.ok(Math.abs(grid.trend.reduce((total,b)=>total+(b.split?.[key]??0),0)-grid.split[key])<1e-12);
+ }
+});

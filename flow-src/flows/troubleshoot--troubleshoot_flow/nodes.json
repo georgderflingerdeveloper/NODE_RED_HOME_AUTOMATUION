@@ -1,0 +1,195 @@
+[
+  {
+    "id": "trouble_get",
+    "type": "http in",
+    "z": "troubleshoot_flow",
+    "name": "Störungshistorie abrufen",
+    "x": 140,
+    "y": 80,
+    "wires": [
+      [
+        "trouble_read"
+      ]
+    ],
+    "url": "/home-automation/troubleshoot/history",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "trouble_read",
+    "type": "file in",
+    "z": "troubleshoot_flow",
+    "name": "Störungshistory.md lesen",
+    "x": 400,
+    "y": 80,
+    "wires": [
+      [
+        "trouble_send"
+      ]
+    ],
+    "filename": "/home/georgshomepc/Störungshistory.md",
+    "filenameType": "str",
+    "format": "utf8",
+    "chunk": false,
+    "sendError": false,
+    "encoding": "none",
+    "allProps": false
+  },
+  {
+    "id": "trouble_send",
+    "type": "http response",
+    "z": "troubleshoot_flow",
+    "name": "Markdown ausgeben",
+    "x": 670,
+    "y": 80,
+    "wires": [],
+    "statusCode": "",
+    "headers": {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    }
+  },
+  {
+    "id": "trouble_catch",
+    "type": "catch",
+    "z": "troubleshoot_flow",
+    "name": "Lesefehler",
+    "x": 130,
+    "y": 150,
+    "wires": [
+      [
+        "trouble_error"
+      ]
+    ],
+    "scope": [
+      "trouble_read"
+    ],
+    "uncaught": false
+  },
+  {
+    "id": "trouble_error",
+    "type": "change",
+    "z": "troubleshoot_flow",
+    "name": "Fehlertext",
+    "x": 400,
+    "y": 150,
+    "wires": [
+      [
+        "trouble_unavailable"
+      ]
+    ],
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "Störungshistorie nicht lesbar.",
+        "tot": "str"
+      }
+    ]
+  },
+  {
+    "id": "trouble_unavailable",
+    "type": "http response",
+    "z": "troubleshoot_flow",
+    "name": "Datei nicht verfügbar",
+    "x": 670,
+    "y": 150,
+    "wires": [],
+    "statusCode": "503",
+    "headers": {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store"
+    }
+  },
+  {
+    "id": "trouble_page",
+    "type": "ui_template",
+    "z": "troubleshoot_flow",
+    "name": "Störungshistorie und Suche",
+    "x": 270,
+    "y": 240,
+    "wires": [
+      [
+        "trouble_test_toast"
+      ]
+    ],
+    "group": "troubleshoot_group",
+    "order": 1,
+    "width": "12",
+    "height": "0",
+    "format": {
+      "$flowSource": "flows/troubleshoot--troubleshoot_flow/templates/trouble-panel.html"
+    },
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": false,
+    "templateScope": "local"
+  },
+  {
+    "id": "trouble_popups",
+    "type": "ui_template",
+    "z": "troubleshoot_flow",
+    "name": "Dashboardweite Störungsmeldungen",
+    "x": 270,
+    "y": 300,
+    "wires": [
+      []
+    ],
+    "group": "",
+    "order": 1,
+    "width": "12",
+    "height": "0",
+    "format": {
+      "$flowSource": "flows/troubleshoot--troubleshoot_flow/templates/trouble-global.html"
+    },
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": false,
+    "templateScope": "global"
+  },
+  {
+    "id": "trouble_test_inject",
+    "type": "inject",
+    "z": "troubleshoot_flow",
+    "name": "Testton an offene Dashboards",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "payload": "Testmeldung vom Node-RED-Editor empfangen.",
+    "payloadType": "str",
+    "x": 225,
+    "y": 375,
+    "wires": [
+      [
+        "trouble_test_toast"
+      ]
+    ]
+  },
+  {
+    "id": "trouble_test_toast",
+    "type": "ui_toast",
+    "z": "troubleshoot_flow",
+    "position": "top right",
+    "displayTime": "5",
+    "highlight": "",
+    "sendall": false,
+    "outputs": 0,
+    "ok": "OK",
+    "cancel": "",
+    "raw": false,
+    "topic": "TroubleShoot",
+    "name": "Testmeldung mit Pop-up-Ton",
+    "x": 570,
+    "y": 300,
+    "wires": []
+  }
+]

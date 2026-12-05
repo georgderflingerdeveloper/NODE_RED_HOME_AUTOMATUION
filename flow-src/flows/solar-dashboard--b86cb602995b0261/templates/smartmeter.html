@@ -2,15 +2,18 @@
 <section class="gh-meter" id="smartmeter-{{$id}}">
  <div class="meter-status" role="status" ng-class="connection.state">{{statusLabels[connection.state]}}</div>
  <p ng-if="connection.lastSeen">Letzter Zählerkontakt {{when(connection.lastSeen)}}</p>
- <p>{{sample.observed_at ? 'Leistungs- und Phasenwerte vom '+when(sample.observed_at) : 'Warte auf die erste Phasenmessung.'}}</p>
+ <p>{{data && phases ? 'Phasenwerte vom '+when(phases.observed_at) : 'Keine aktuellen Phasenwerte.'}}</p>
  <div class="meter-grid">
-  <div class="meter-value">Netzbezug<strong>{{fmt(importW,'W')}}</strong></div>
-  <div class="meter-value">Einspeisung<strong>{{fmt(exportW,'W')}}</strong></div>
-  <div class="meter-value">Frequenz<strong>{{fmt(sample.frequency,'Hz')}}</strong></div>
+  <div class="meter-value">Netzbezug<strong>{{fmt(data && power ? power.importW : null,'W')}}</strong></div>
+  <div class="meter-value">Einspeisung<strong>{{fmt(data && power ? power.exportW : null,'W')}}</strong></div>
+  <div class="meter-value">Frequenz<strong>{{fmt(data && phases ? phases.frequency : null,'Hz')}}</strong></div>
  </div>
+ <p ng-if="data && power.source === 'counters'">Mittlere Leistung aus Zählerständen von {{when(power.from)}} bis {{when(power.at)}}.</p>
+ <p ng-if="data && power.source === 'phases'">Netzleistung aus der Summe der drei gemessenen Phasen.</p>
+ <p ng-if="data && !power">Aktuell keine belastbare Netzleistung.</p>
  <h3>Phasen am Netzanschluss</h3>
  <table><thead><tr><th>Phase</th><th>Spannung</th><th>Strom</th><th>Wirkleistung</th></tr></thead>
- <tbody><tr ng-repeat="n in [1,2,3]"><th scope="row">L{{n}}</th><td>{{fmt(sample['voltage_l'+n],'V')}}</td><td>{{fmt(sample['current_l'+n],'A')}}</td><td>{{fmt(sample['power_l'+n],'W')}}</td></tr></tbody></table>
+ <tbody><tr ng-repeat="n in [1,2,3]"><th scope="row">L{{n}}</th><td>{{fmt(data ? phases['voltage_l'+n] : null,'V')}}</td><td>{{fmt(data ? phases['current_l'+n] : null,'A')}}</td><td>{{fmt(data ? phases['power_l'+n] : null,'W')}}</td></tr></tbody></table>
  <p>Wirkleistung je Phase: − Bezug, + Einspeisung.</p>
  <h3>Zählerstände</h3>
  <div>Bezug <b>{{fmt(energy.grid_import_total_kwh,'kWh')}}</b> · Einspeisung <b>{{fmt(energy.grid_export_total_kwh,'kWh')}}</b></div>
@@ -43,11 +46,26 @@
  scope.statusLabels={loading:'Verbindung wird geprüft …',online:'Zähler online',offline:'Zähler offline',unknown:'Zählerstatus unbekannt'};
 
  import('/home-automation/meter-trend.mjs').then(({initMeterTrend})=>{
+  let expiry;
+  scope.$on('$destroy',()=>clearTimeout(expiry));
   initMeterTrend(scope,'smartmeter','grid',30000,data=>{
+   clearTimeout(expiry);
    scope.energy=data.energy;
-   const power=data.latest?.grid_power;
-   scope.importW=Number.isFinite(power)?Math.max(0,-power):null;
-   scope.exportW=Number.isFinite(power)?Math.max(0,power):null;
+   const received=performance.now();
+   function updateFreshness() {
+    const now=data.serverTime+performance.now()-received;
+    const remaining=at=>Date.parse(at)+data.freshnessMs-now;
+    const phaseTime=remaining(data.live.phases?.observed_at), powerTime=remaining(data.live.power?.at);
+    scope.phases=phaseTime>0 ? data.live.phases : null;
+    scope.power=powerTime>0 ? data.live.power : null;
+    const contactTime=remaining(data.connection.lastSeen);
+    if (contactTime<=0) scope.connection={state:'offline',lastSeen:data.connection.lastSeen};
+    const next=Math.min(...[phaseTime,powerTime,contactTime].filter(ms=>ms>0));
+    if (Number.isFinite(next)) expiry=setTimeout(()=>scope.$evalAsync(()=>{
+      if (!scope.$$destroyed && scope.data===data) updateFreshness();
+    }),Math.ceil(next));
+   }
+   updateFreshness();
   });
  }).catch(()=>{if(!scope.$$destroyed)scope.$evalAsync(()=>scope.meterError='Trendanzeige konnte nicht geladen werden.');});
 })(scope);

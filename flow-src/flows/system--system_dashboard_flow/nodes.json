@@ -321,7 +321,7 @@
     "id": "system_node_red_restart_button",
     "type": "ui_template",
     "z": "system_dashboard_flow",
-    "group": "system_dashboard_group",
+    "group": "troubleshoot_group",
     "name": "Node-RED neu starten",
     "order": 0,
     "width": 0,

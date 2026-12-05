@@ -11,7 +11,8 @@
 <label><input type="checkbox" ng-model="form.enabled" ng-change="edited()"> Rampenbetrieb</label>
 <div class="pr-row" ng-if="form.enabled"><label>Ein (Sekunden)<input type="number" min="0" max="3600" step="any" ng-model="form.onSeconds" ng-change="edited()"></label><label>Aus (Sekunden)<input type="number" min="0" max="3600" step="any" ng-model="form.offSeconds" ng-change="edited()"></label></div>
 <button ng-disabled="!info.ready || !form.name || form.onSeconds==null || form.offSeconds==null" ng-click="save()">Profil speichern</button>
-<room-light-output local label="Küche · berechnete Helligkeit und PWM"></room-light-output>
+<p>Berechnete Helligkeit und PWM</p>
+<kitchen-room-outputs ng-click="switchKitchenLed($event)" ng-attr-values="{{output | json}}" role="list" aria-label="LED-Sollwerte im Rampenbetrieb"></kitchen-room-outputs>
 <div class="pr-row"><button ng-disabled="!form.name || dirty" ng-click="testPower('on')">Ein testen</button><button ng-disabled="!form.name || dirty" ng-click="testPower('off')">Aus testen</button></div>
 <details><summary>Szene bearbeiten oder anlegen</summary>
  <label>Name<input ng-model="scene.name" maxlength="100"></label>
@@ -20,18 +21,23 @@
  </details><small role="status">{{info.error || notice}}</small></dialog></div>
 <script>
 (function(s){
- let dialog, output=[];
+  s.switchKitchenLed = function(event) {
+    const button = event.target.closest('button[data-led-number]');
+    if (button && !button.disabled) s.send({topic:'light-controller/dashboard',
+      payload:{Command:'SetLedPower',LedNumber:Number(button.dataset.ledNumber),On:button.dataset.on==='true'}});
+  };
+ let dialog; s.output=[];
  import('/home-automation/light-output.mjs').catch(()=>s.$evalAsync(()=>s.notice='PWM-Anzeige konnte nicht geladen werden.'));
- s.openRamp=function(ev){dialog=ev.currentTarget.parentNode.querySelector('dialog');dialog.querySelector('room-light-output').readValues=()=>output;dialog.showModal();};
+ s.openRamp=function(ev){dialog=ev.currentTarget.parentNode.querySelector('dialog');dialog.showModal();};
  s.closeRamp=function(){dialog?.close();};s.$on('$destroy',()=>{if(dialog?.open)dialog.close();});
  s.form={};s.info={};s.scene={levels:[]};
  s.saveScene=function(){s.send({topic:'profile/scene',payload:{name:s.scene.name,levels:s.scene.levels.map(Number)}});s.notice='Szene gesendet.';};
  s.edited=function(){s.dirty=true;s.notice='Zum Testen zuerst speichern.';};
  s.loadProfile=function(){const p=s.info.profiles[s.form.name]||{enabled:false,onSeconds:2,offSeconds:2};Object.assign(s.form,{enabled:p.enabled,onSeconds:p.onSeconds,offSeconds:p.offSeconds});s.dirty=false;s.notice='';s.scene={name:s.form.name,levels:(s.info.sceneLevels[s.form.name]||[]).slice()};};
  s.$watch('msg',function(m){
- if(m?.topic==='profile/output'){output=m.payload;return;}
+ if(m?.topic==='profile/output'){s.output=m.payload;return;}
  if(m?.topic!=='profile/view')return;
- output=m.payload.duty || [];
+ s.output=m.payload.duty || [];
  const prev=s.info.profiles?.[s.form.name];s.info=m.payload;
  if(s.form.name && !s.dirty && !s.pending && JSON.stringify(prev)!==JSON.stringify(s.info.profiles?.[s.form.name]))s.loadProfile();
  if(!s.form.name && s.info.scenes.length){s.form.name=s.info.selected||s.info.active||s.info.scenes[0];s.loadProfile();}

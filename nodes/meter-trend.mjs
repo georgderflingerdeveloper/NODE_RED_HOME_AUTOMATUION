@@ -56,8 +56,7 @@ export function initMeterTrend(scope,device,initialMetric,interval,applyData,ext
    const data=await response.json();
    if(disposed || controller!==active)return;
    scope.$evalAsync(()=>{
-    scope.data=data;scope.meterError='';scope.sample=data.latest;applyData(data);
-    scope.connection=data.connection;
+    scope.data=data;scope.meterError='';scope.sample=data.latest;scope.connection=data.connection;applyData(data);
     scope.hasValues=data.points.some(p=>data.columns.some(key=>Number.isFinite(p[key])));
     requestAnimationFrame(draw);
    });
@@ -74,6 +73,9 @@ export function initMeterTrend(scope,device,initialMetric,interval,applyData,ext
   const panel=root();if(!panel)return;
   observer=new ResizeObserver(draw);observer.observe(panel);scope.reload();
  },0);
- const timer=setInterval(()=>{if(root()?.getClientRects().length && !document.hidden)scope.reload();},interval);
- scope.$on('$destroy',()=>{disposed=true;clearTimeout(init);clearInterval(timer);controller?.abort();observer?.disconnect();});
+ function refreshVisible(){if(root()?.getClientRects().length && !document.hidden)scope.reload();}
+ document.addEventListener('visibilitychange',refreshVisible);
+ window.addEventListener('online',refreshVisible);
+ const timer=setInterval(refreshVisible,interval);
+ scope.$on('$destroy',()=>{disposed=true;document.removeEventListener('visibilitychange',refreshVisible);window.removeEventListener('online',refreshVisible);clearTimeout(init);clearInterval(timer);controller?.abort();observer?.disconnect();});
 }

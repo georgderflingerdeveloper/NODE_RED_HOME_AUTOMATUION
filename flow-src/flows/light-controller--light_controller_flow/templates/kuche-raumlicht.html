@@ -17,6 +17,10 @@
   position: relative !important; inset: auto !important; height: auto !important;
 }
 #nr-dashboard #Tab_KÜCHE .nr-dashboard-cardcontainer > md-card.nr-dashboard-switch { min-height: 48px; }
+#nr-dashboard #Tab_KÜCHE > ui-card-panel:has(.kr-room),
+#nr-dashboard #Tab_KÜCHE ui-card-panel:has(.kr-room) :is(.nr-dashboard-cardpanel,.nr-dashboard-cardcontainer,md-card) {
+  width:100% !important; max-width:100% !important; box-sizing:border-box;
+}
 .kr-room { --kr-accent: #90d4c1; box-sizing: border-box; width: 100%; padding: 8px 10px; color: inherit; }
 .kr-power { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(100,114,118,.18); }
 .kr-power button, .kr-details { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
@@ -32,15 +36,7 @@
 .kr-scene select { width: 100%; min-width: 0; min-height: 44px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; padding: 0 10px; font: inherit; }
 .kr-scene option { background: var(--gh-inset,#242424); color: var(--gh-text,#f1f1f1); }
 .kr-output-title { margin: 18px 0 6px; }
-kitchen-room-outputs { display: block; }
-.kr-channel { display: flex; align-items: center; gap: 12px; padding: 6px 4px; border-top: 1px solid var(--gh-border,#626262); }
-.kr-channel .gz-reading { display: grid; margin-left: auto; text-align: right; line-height: 1.25; font-variant-numeric: tabular-nums; }
-.kr-channel small, .kr-output-title small, .kr-details { color: var(--gh-muted,#c6c6c6); }
-.kr-channel .fa-lightbulb-o {
-  flex: none; text-align: center; font-size: 48px; color: var(--gz-lamp-color);
-  background: radial-gradient(ellipse 20% 23% at 50% 35%,var(--gz-lamp-fill) 65%,transparent 100%);
-  text-shadow: 0 0 var(--gz-lamp-glow) var(--gz-lamp-color);
-}
+.kr-output-title small, .kr-details {color:var(--gh-muted,#c6c6c6)}
 .kr-details { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 4px; margin-top: 6px; font-size: 13px; }
 .kr-details[aria-expanded="true"] i { transform: rotate(90deg); }
 .kr-create { display: flex; align-items: center; gap: 8px; margin: 4px 0 0 auto; padding: 0 8px; min-height: 40px;
@@ -91,7 +87,7 @@ kitchen-room-outputs { display: block; }
     <div class="kr-saved" role="status" ng-if="deleteNotice">{{deleteNotice}}</div>
     <div role="status" class="kr-saved" ng-if="createdScene">„{{createdScene}}“ wurde gespeichert.</div>
     <div class="kr-output-title">LED-Sollwerte <small>{{room.active}} von {{room.values.length}} aktiv</small></div>
-    <kitchen-room-outputs ng-attr-values="{{room.values | json}}" aria-label="Berechnete LED-Ausgänge der Küche" role="list">{{outputNotice}}</kitchen-room-outputs>
+    <kitchen-room-outputs ng-click="switchKitchenLed($event)" ng-attr-values="{{room.values | json}}" aria-label="Berechnete LED-Ausgänge der Küche" role="list">{{outputNotice}}</kitchen-room-outputs>
   </div>
   <dialog data-search-section="Szene erstellen" class="kr-wizard" aria-labelledby="kr-wizard-title">
     <form ng-if="draft" ng-submit="advanceScene()" novalidate>
@@ -136,6 +132,11 @@ kitchen-room-outputs { display: block; }
 </div>
 <script>
 (function(scope) {
+  scope.switchKitchenLed = function(event) {
+    const button = event.target.closest('button[data-led-number]');
+    if (button && !button.disabled) scope.send({topic:'light-controller/dashboard',
+      payload:{Command:'SetLedPower',LedNumber:Number(button.dataset.ledNumber),On:button.dataset.on==='true'}});
+  };
   scope.room = {};
   scope.command = function(payload) { scope.send({topic:'light-controller/dashboard', payload}); };
   scope.planScene = () => {

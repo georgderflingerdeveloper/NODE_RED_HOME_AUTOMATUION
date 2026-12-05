@@ -8,8 +8,6 @@
 .wz-room{box-sizing:border-box;width:100%;padding:8px 12px 16px;color:var(--gh-text,inherit)}
 .wz-room h3,.wz-room summary{font-size:17px;font-weight:600;margin:12px 0 8px}
 .wz-room summary,.wz-room button{cursor:pointer}
-.wz-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr))}
-.wz-light,.wz-contact{box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:70px;padding:8px 10px;border-radius:12px;background:var(--gh-inset,rgba(110,124,124,.15))}
 .wz-name{flex:1;min-width:0}.wz-name strong,.wz-name small{display:block}.wz-name small{font-size:13px;margin-top:3px}
 .wz-light i.fa-lightbulb-o{font-size:48px;color:var(--gh-muted,#82918f);flex:none}
 .wz-light[data-state="on"] i,.wz-light[data-state="mixed"] i{color:rgb(255,219,112);background:radial-gradient(ellipse 20% 23% at 50% 35%,currentColor 65%,transparent 100%);text-shadow:0 0 12px currentColor}
@@ -37,8 +35,8 @@
   </div>
  </dialog>
  <h3>Fenster- und Türkontakte</h3>
- <div class="wz-grid">
-  <div class="wz-contact" ng-repeat="c in contacts track by c.id" ng-attr-data-state="{{c.state}}">
+ <div class="wz-grid gh-room-light-grid">
+  <div class="wz-contact gh-room-light-card" ng-repeat="c in contacts track by c.id" ng-attr-data-state="{{c.state}}">
    <i class="fa fa-fw fa-columns" aria-hidden="true"></i>
    <div class="wz-name"><strong>{{c.name}} · {{c.state}}</strong><small>{{c.source}}<span ng-if="c.at"> · {{c.at | date:'dd.MM. HH:mm'}}</span><span ng-if="c.state==='Unbekannt' && c.last"> · Zuletzt {{c.last | lowercase}}</span></small>
     <small ng-repeat="r in c.candidates track by r.serial">Karte {{r.serial}} · {{r.level}}</small></div>
@@ -54,8 +52,8 @@
  <div ng-repeat="section in ['Raumlicht','Galerie einzeln']">
   <h3 ng-if="$first">Raumlicht</h3>
   <button ng-if="!$first" ng-click="view.gallery=!view.gallery" ng-attr-aria-expanded="{{!!view.gallery}}">Galerie einzeln {{view.gallery ? 'ausblenden' : 'anzeigen'}}</button>
-  <div class="wz-grid" ng-if="$first || view.gallery">
-   <div class="wz-light" ng-repeat="l in lights | filter:{section:section}:true track by l.id" ng-attr-data-state="{{l.state}}">
+  <div class="wz-grid gh-room-light-grid" ng-if="$first || view.gallery">
+   <div class="wz-light gh-room-light-card" ng-repeat="l in lights | filter:{section:section}:true track by l.id" ng-attr-data-state="{{l.state}}">
     <i class="fa fa-fw fa-3x fa-lightbulb-o" aria-hidden="true"></i>
     <div class="wz-name"><strong>{{l.name}}</strong><small>{{labels[l.state]}}</small><small role="status" ng-if="notes[l.id]">{{notes[l.id]}}</small></div>
     <div class="wz-toggle" role="group" ng-attr-aria-label="{{l.name}}">

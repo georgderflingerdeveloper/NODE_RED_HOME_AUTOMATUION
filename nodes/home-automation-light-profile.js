@@ -8,7 +8,7 @@ module.exports = RED => {
         const node = this, kitchen = config.adapter === 'controller';
         let lastBrightness=100;
         let profiles = {}, selected = '', scenes = [], active = '', lastStatus, revision, routines={};
-        let position = [], timer, lastLevels, lastScene='', sceneLevels={}, catalogPending='';
+        let position = [], timer, ramp, lastLevels, lastScene='', sceneLevels={}, catalogPending='';
         let management, kidRemoval;
         let kitchenJob, lastAttempt = '', attemptedAt = 0;
         function syncCatalog(send){
@@ -42,7 +42,7 @@ module.exports = RED => {
         function view(error) {
             return {topic:'profile/view',payload:{profiles, selected, active, scenes, sceneLevels, routines, brightness:lastBrightness, duty:position, ready:Number.isInteger(revision), error}};
         }
-        function stop(){clearInterval(timer);timer=null;}
+        function stop(){clearInterval(timer);timer=null;ramp=null;}
         node.on('close', stop);
         function frame(values) {
             position = values;
@@ -53,6 +53,7 @@ module.exports = RED => {
             stop();
             if (!position.length || !seconds) { frame(next);return; }
             const from=next.map((_,i)=>position[i] || 0), start=Date.now();
+            ramp={from,to:next};
             timer=setInterval(()=>{
                 const fraction=Math.min(1,(Date.now()-start)/(seconds*1000));
                 frame(next.map((end,i)=>interpolateDuty(from[i],end,fraction)));
@@ -118,7 +119,17 @@ module.exports = RED => {
                         const entry=profiles[active || lastScene];
                         const curved=meta ? meta.enabled : !!entry?.enabled;
                         const next=p.LedOutput.map(v=>curved?toDuty(v):v);
-                        if(meta || !lastLevels || lastLevels.length!==next.length || p.LedOutput.some((v,i)=>v!==lastLevels[i])){
+                        if (Number.isInteger(p.LedNumber) && ['led_power_changed','led_power_unchanged'].includes(p.Event)) {
+                            const index = p.LedNumber-1;
+                            if (ramp) {
+                                // Keep the remaining channels moving along their original ramps.
+                                ramp.from[index] = next[index];
+                                ramp.to[index] = next[index];
+                            }
+                            const current = position.length===next.length ? position.slice() : next;
+                            current[index] = next[index];
+                            frame(current);
+                        } else if(meta || !lastLevels || lastLevels.length!==next.length || p.LedOutput.some((v,i)=>v!==lastLevels[i])){
                             const powerChanged=lastLevels && lastLevels.some(Boolean)!==next.some(Boolean);
                             const implicit=powerChanged && entry?.enabled ? (next.some(Boolean)?entry.onSeconds:entry.offSeconds) : 0;
                             transition(next,meta?.seconds ?? implicit);

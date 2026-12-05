@@ -1,4 +1,23 @@
-<md-button class="md-raised" ng-click="showRestartDialog()">Node-RED neu starten</md-button>
+<style>
+  .gh-server-restart-action {
+    display:flex; justify-content:center; padding:12px; box-sizing:border-box; width:100%;
+  }
+  .gh-server-restart-button {
+    display:inline-flex; align-items:center; justify-content:center; gap:9px;
+    max-width:100%; min-height:46px; padding:9px 18px; border:1px solid #d65353;
+    border-radius:8px; background:#b71c1c; color:white; font:600 16px/1.3 system-ui,sans-serif;
+    cursor:pointer;
+  }
+  @media (hover:hover) {
+    .gh-server-restart-button:hover {background:#9e1818}
+  }
+  .gh-server-restart-button:focus-visible {outline:3px solid var(--gh-text,#fff); outline-offset:3px}
+</style>
+<div class="gh-server-restart-action">
+  <button class="gh-server-restart-button" type="button" aria-haspopup="dialog" ng-click="showRestartDialog()">
+    <span aria-hidden="true">⏻</span> Node-RED Server neu starten
+  </button>
+</div>
 <script>
 (function(scope) {
   scope.showRestartDialog = function() {

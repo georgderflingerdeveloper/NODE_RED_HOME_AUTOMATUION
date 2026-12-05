@@ -97,3 +97,21 @@ test('Weiterladen nach Wartezeit zählt nur den Zuwachs, auch im bestehenden Arc
     assert(totals.find(v=>v.vehicle==='MG').kwh>0);
   } finally {db.close();}
 });
+
+test('Stundenanteil erfordert durchgängige gültige Wallboxmessungen und plausiblen Hausverbrauch',()=>{
+ const db=fixture();
+ try {
+  const write=wallbox.createSampleWriter(db,billing.createBilling(db));
+  const read=billing.createWallboxShareReader(db);
+  for(let t=0;t<=7300;t+=30) write(sample(t>=60 && t<3600,t>=60 && t<3600?(t-60)/10:0,t>=60 && t<3600?(t-60)/3600:0),iso(t));
+  const hour=(at,house)=>({interval_start:iso(at),interval_end:iso(at+3600),house_consumption_kwh:house});
+  const fraction=read(hour(60,4));
+  assert.ok(fraction>.2 && fraction<.26);
+  assert.equal(read(hour(60,.2)),null);
+  assert.equal(read(hour(60,null)),null);
+  assert.equal(read(hour(3660,null)),0);
+  assert.equal(read(hour(-3540,4)),null);
+  db.prepare('DELETE FROM wallbox_samples WHERE observed_at BETWEEN ? AND ?').run(iso(5500),iso(5800));
+  assert.equal(billing.createWallboxShareReader(db)(hour(3660,4)),null);
+ } finally {db.close();}
+});
