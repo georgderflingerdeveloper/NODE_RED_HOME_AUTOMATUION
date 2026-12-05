@@ -140,6 +140,15 @@
 .cost-range-editor button { min-height:42px; padding:9px 15px; margin:4px 8px 4px 0; border:1px solid var(--gh-muted,#c6c6c6); border-radius:6px; background:var(--gh-control,#444444); color:white; font-size:14px; font-weight:600; cursor:pointer; }
 .cost-range-editor button:disabled { opacity:.55; cursor:wait; }
 .cost-range-editor input:focus,.cost-range-editor button:focus-visible { outline:3px solid #b6f29c; outline-offset:2px; }
+.range-day-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; max-width:24rem; margin-top:8px; }
+.cost-range-editor .range-day-nav button { margin:0; min-height:48px; }
+@media (max-width:600px) {
+  .cost-range-editor .range-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; }
+  .cost-range-editor .range-fields label { min-width:0; margin:0; }
+  .cost-range-editor .range-fields input { min-width:0; width:100%; }
+  .cost-range-editor .range-fields button { grid-column:1/-1; margin:0; }
+  .range-day-nav { max-width:none; }
+}
 .range-fields,.range-presets { display:flex; flex-wrap:wrap; align-items:end; gap:8px; }
 
 /* PREISFARBEN: Farbwerte hier, Preisgrenzen bei PRICE_BANDS im Script ändern.
@@ -182,6 +191,24 @@
     .cost-chart-svg g:nth-of-type(even) text[y="323"] { visibility:hidden; }
     .cost-chart-svg text[x="980"] { text-anchor:end; }
   }
+.cost-consumption-trend, .cost-day-bars { display:flex; gap:2px; align-items:stretch; overflow-x:auto; }
+.cost-consumption-trend { height:80px; background:var(--gh-inset,#242424); }
+.cost-day-bars { height:88px; }
+.cost-consumption-trend button, .cost-day-bars button { display:flex; flex:1 0 0; min-width:0; align-items:flex-end; padding:0; margin:0; background:transparent; color:inherit; border:0; border-radius:0; cursor:pointer; }
+.cost-consumption-trend button[aria-pressed="true"], .cost-day-bars button[aria-pressed="true"] { box-shadow:inset 0 0 0 2px currentColor; }
+.cost-consumption-trend button:focus-visible, .cost-day-bars button:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+.cost-day-select select { min-height:44px; margin:6px; font-size:16px; }
+.cost-consumption-trend span, .cost-day-bars i { width:100%; pointer-events:none; }
+.cost-day-bars .credit { align-items:flex-start; }
+@media (max-width:600px), (pointer:coarse) {
+ .cost-consumption-trend button, .cost-day-bars button { flex-basis:44px; }
+}
+.cost-bar-detail { margin:8px 0; padding:10px 12px; background:var(--gh-inset,#242424); border-radius:6px; }
+.cost-bar-detail strong { display:block; font-size:15px; }
+.cost-bar-detail dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap:6px 12px; margin:6px 0 0; }
+.cost-bar-detail dt { font-size:12px; }
+.cost-bar-detail dd { margin:0; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
+.cost-range-editor input.consumption-slider { display:block; width:100%; min-height:44px; margin:0; padding:0; accent-color:#a4f6a0; }
 .cost-daily-values {display:flex;flex-wrap:wrap;gap:12px 32px;margin:10px 0;}
 .cost-daily-values small {display:block;}
 </style>
@@ -214,13 +241,13 @@
   <small>Vom Monatsersten bis {{view.history.monthlySummary.untilLocal}} Uhr</small>
   <div class="cost-daily-values">
    <div><b>Hausverbrauch</b><br>
-    <strong>{{rangeNumber(view.history.monthlySummary.houseKwh,2)}} kWh</strong>
+    <strong ng-style="{color:usageColor(view.history.monthlySummary.houseKwh,view.history.monthlySummary.elapsedHours,view.history.monthlySummary.houseCoverage < 100)}">{{rangeNumber(view.history.monthlySummary.houseKwh,2)}} kWh</strong>
     <small ng-if="view.history.monthlySummary.houseFillKwh != null">Davon {{rangeNumber(view.history.monthlySummary.houseFillKwh,2)}} kWh aus der Zählerbilanz</small>
     <small ng-if="view.history.monthlySummary.houseKwh === null">Keine Messdaten</small>
     <small ng-if="view.history.monthlySummary.houseKwh !== null && view.history.monthlySummary.houseCoverage < 100">Teilergebnis · {{rangeNumber(view.history.monthlySummary.houseCoverage,1)}} % erfasst</small>
    </div>
    <div><b>Energiekosten für Netzbezug</b><br>
-    <strong>{{rangeNumber(view.history.monthlySummary.gridCostEur,2)}} €</strong>
+    <strong class="cost-price-tag" ng-class="priceClass(view.history.monthlySummary.costCoverage === 100 ? view.history.monthlySummary.gridPriceCtKwh : null)">{{rangeNumber(view.history.monthlySummary.gridCostEur,2)}} €</strong>
     <small ng-if="view.history.monthlySummary.gridCostEur === null">Keine bepreisten Messdaten</small>
     <small ng-if="view.history.monthlySummary.gridCostEur !== null && view.history.monthlySummary.costCoverage < 100">Teilergebnis · {{rangeNumber(view.history.monthlySummary.costCoverage,1)}} % bepreist</small>
    </div>
@@ -247,6 +274,10 @@
    <label>Uhrzeit bis <input type="time" step="60" ng-model="rangeForm.toTime" placeholder="HH:MM" aria-label="Uhrzeit bis"></label>
    <button ng-click="showRange()" ng-disabled="rangePending">Zeige</button>
   </div>
+  <div class="range-day-nav" role="group" aria-label="Zeitraum um einen Tag verschieben">
+   <button type="button" ng-click="shiftRangeDay(-1)">← 1 Tag zurück</button>
+   <button type="button" ng-click="shiftRangeDay(1)">1 Tag vor →</button>
+  </div>
   <p role="status">{{rangePending ? 'Wird berechnet …' : rangeError}}</p>
   <div ng-if="rangeResult">
    <p>{{rangeDate(rangeResult.from)}} – {{rangeDate(rangeResult.to)}} (Ende exklusiv)</p>
@@ -257,14 +288,33 @@
      <strong class="cost-price-tag cost-range-price" ng-class="priceClass(rangeResult.metrics[item.key].priceCtKwh)">{{rangeNumber(rangeResult.metrics[item.key].priceCtKwh,2)}} ct/kWh</strong>
      <span>verbrauchsgewichtet</span>
     </div>
-    {{rangeNumber(rangeResult.metrics[item.key].kwh,6)}} kWh ·
+    <b ng-style="{color:usageColor(rangeResult.metrics[item.key].kwh, rangeResult.durationHours, rangeResult.metrics[item.key].coveragePercent < 100)}">{{rangeNumber(rangeResult.metrics[item.key].kwh,6)}} kWh</b> ·
     <strong class="cost-price-tag cost-range-price" ng-class="priceClass(rangeResult.metrics[item.key].priceCtKwh)">{{rangeNumber(rangeResult.metrics[item.key].costEur,2)}} €</strong> gesamt
+    <div ng-if="rangeResult.metrics[item.key].trend.length">
+     <b>Verbrauchsverlauf · kWh</b>
+     <div class="cost-consumption-trend" role="group" aria-label="Messabschnitt für {{item.label}} auswählen">
+      <button type="button" ng-repeat="bucket in rangeResult.metrics[item.key].trend track by bucket.from" ng-click="selectConsumptionBar($index)" aria-label="{{bucket.periodLabel}}" aria-pressed="{{trendSelection.index === $index}}">
+       <span ng-style="bucket.style"></span>
+      </button>
+     </div>
+     <input class="consumption-slider" type="range" min="0" ng-attr-max="{{rangeResult.metrics[item.key].trend.length - 1}}" step="1" ng-model="trendSelection.index" ng-change="selectConsumptionBar(trendSelection.index)" aria-label="Messabschnitt im Verbrauchsverlauf auswählen">
+     <div class="cost-bar-detail" aria-live="polite" aria-atomic="true" ng-repeat="bucket in [rangeResult.metrics[item.key].trend[trendSelection.index]]">
+      <strong>{{bucket.periodLabel}}</strong>
+      <dl>
+       <div><dt>Verbrauch</dt><dd>{{rangeNumber(bucket.kwh,3)}} kWh</dd></div>
+       <div><dt>Ø Arbeitspreis</dt><dd class="cost-price-tag" ng-class="priceClass(bucket.priceCtKwh)">{{rangeNumber(bucket.priceCtKwh,2)}} ct/kWh</dd></div>
+       <div><dt>{{item.key === 'grid' ? 'Energiekosten' : 'Verbrauchswert'}}</dt><dd>{{rangeNumber(bucket.costEur,3)}} €</dd></div>
+      </dl>
+      <small ng-if="bucket.note">{{bucket.note}}</small>
+     </div>
+    </div>
     <p ng-if="rangeResult.metrics[item.key].sources"><span class="cost-source-local">Lokal: {{rangeNumber(rangeResult.metrics[item.key].sources.localKwh,3)}} kWh</span> · <span class="cost-source-cloud">Cloud ergänzt: {{rangeNumber(rangeResult.metrics[item.key].sources.cloudKwh,3)}} kWh</span><span ng-if="rangeResult.metrics[item.key].sources.meterKwh != null"> · {{item.key === 'house' ? 'Zählerbilanz' : 'Smartmeter'}} ergänzt: {{rangeNumber(rangeResult.metrics[item.key].sources.meterKwh,3)}} kWh</span></p>
     <p ng-if="item.key === 'grid' && rangeResult.metrics.meter.costEur != null">Smartmeter-Referenz · {{rangeNumber(rangeResult.metrics.meter.costEur,2)}} € für {{rangeNumber(rangeResult.metrics.meter.pricedKwh,3)}} kWh · {{rangeNumber(rangeResult.metrics.meter.pricedCoveragePercent,1)}} % bepreist</p>
     <br>Bepreiste Energie: {{rangeNumber(rangeResult.metrics[item.key].pricedKwh,6)}} kWh ·
     Intervallabdeckung: {{rangeNumber(rangeResult.metrics[item.key].coveragePercent,2)}} % ·
     mit Tarif: {{rangeNumber(rangeResult.metrics[item.key].pricedCoveragePercent,2)}} %
    </div>
+   <p class="cost-chart-note">Verbrauch je Stunde: Grün bei wenig, über Gelb bis Rot ab 10 kWh pro Stunde. Grau zeigt Messlücken.</p>
    <button ng-click="togglePriceChart()" aria-expanded="{{!!priceChartOpen}}">Graphische Anzeige für den Zeitraum {{priceChartOpen ? '▴' : '▾'}}</button>
    <section class="cost-chart-panel" ng-if="priceChartOpen" aria-label="Preisverlauf im ausgewerteten Zeitraum">
     <h3>Preisverlauf · ct/kWh</h3>
@@ -345,6 +395,56 @@
     if(typeof value!=='number'||!Number.isFinite(value))return 'price-unknown';
     return value<=PRICE_BANDS.cheapMax?'price-cheap':value<=PRICE_BANDS.mediumMax?'price-medium':value<=PRICE_BANDS.highMax?'price-high':'price-expensive';
   };
+  // Dieselbe Leistungsskala wie „Hausleistung jetzt“, auf die Dauer der Messung bezogen.
+  scope.usageColor = function(kwh, hours, partial) {
+    if (partial || !Number.isFinite(kwh) || kwh < 0 || !(hours > 0)) return 'var(--gh-muted,#c6c6c6)';
+    const hue = Math.round(120 * (1 - Math.min(1, kwh / hours / 10)));
+    return 'hsl(' + hue + ',85%,76%)';
+  };
+  scope.trendSelection = {index:0};
+  const barDate = new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',dateStyle:'medium'});
+  const barTime = new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
+  function barPeriod(from,to) {
+    const startDate = barDate.format(from), endDate = barDate.format(to);
+    return startDate + ' · ' + barTime.format(from) + ' – ' +
+      (startDate === endDate ? '' : endDate + ' · ') + barTime.format(to);
+  }
+  scope.selectConsumptionBar = function(index) {
+    scope.trendSelection.index = index;
+    // Keep both aligned charts in view when the slider or the other chart changes.
+    for (const chart of document.querySelectorAll('.cost-consumption-trend')) {
+      const button = chart.children[index];
+      if (!button || chart.scrollWidth <= chart.clientWidth) continue;
+      const chartBox = chart.getBoundingClientRect(), barBox = button.getBoundingClientRect();
+      if (barBox.left < chartBox.left) chart.scrollLeft += barBox.left - chartBox.left;
+      else if (barBox.right > chartBox.right) chart.scrollLeft += barBox.right - chartBox.right;
+    }
+  };
+  function prepareConsumptionTrends(result) {
+    result.durationHours = (Date.parse(result.to) - Date.parse(result.from)) / 3600000;
+    scope.trendSelection.index = 0;
+    for (const metric of Object.values(result.metrics || {})) {
+      if (!metric.trend) continue;
+      const peak = Math.max(0, ...metric.trend.map(bucket => bucket.kwh || 0));
+      for (const bucket of metric.trend) {
+        const duration = bucket.to - bucket.from;
+        const partial = bucket.measuredMs < duration;
+        bucket.periodLabel = barPeriod(bucket.from,bucket.to);
+        const notes = [];
+        if (bucket.kwh === null) notes.push('Keine Messdaten');
+        else {
+          if (partial) notes.push('Verbrauch teilweise erfasst');
+          if (bucket.pricedMs === 0) notes.push('Kein eindeutiger Tarif');
+          else if (bucket.pricedMs < bucket.measuredMs) notes.push('Kosten teilweise bepreist');
+        }
+        bucket.note = notes.join(' · ');
+        bucket.style = {
+          height: bucket.kwh === null ? '0' : Math.max(3, peak ? bucket.kwh / peak * 100 : 0) + '%',
+          backgroundColor:scope.usageColor(bucket.kwh, duration / 3600000, partial)
+        };
+      }
+    }
+  }
   // Summen anhand des verbrauchsgewichteten Preises bewerten, niemals anhand der Eurohöhe.
   scope.rowUnitPrice=function(row,grid) {
     if(!row||!row.recordedHourCount||row.offlineCount>0)return null;
@@ -357,8 +457,30 @@
   scope.expandedCostRows = scope.expandedCostRows || {};
   var layoutTimers = [];
 
+  scope.costDayChoice = {};
+  scope.selectCostDay = function(day) { scope.costDayChoice.day = day; };
+  function prepareDailyCosts(history) {
+    if (history.period !== 'month') return;
+    const days = history.rows.filter(row => row.recordedHourCount || row.offlineCount);
+    const peak = Math.max(0, ...days.map(row => Math.abs(row.gridImportCostEur || 0)));
+    const updated = new Date(history.generatedAt);
+    for (const row of days) {
+      const date = barDate.format(new Date(row.key+'T12:00:00Z'));
+      const until = Number.isFinite(updated.getTime()) && date === barDate.format(updated) ? barTime.format(updated) : '24:00';
+      row.periodLabel = date + ' · 00:00 – ' + until;
+      row.unitPrice = row.gridPricedKWh > 0 ? row.gridImportCostEur * 100 / row.gridPricedKWh : null;
+      row.consumptionKWh = row.hours.some(hour => Number.isFinite(hour.gridImportKWh)) ? row.gridImportKWh : null;
+      row.costBarHeight = row.gridCostHourCount ? Math.max(3, peak ? Math.abs(row.gridImportCostEur) / peak * 100 : 0) : 0;
+      row.costPriceClass = scope.priceClass(scope.rowUnitPrice(row,true));
+    }
+    history.costDays = days;
+    const prior = scope.costDayChoice.day;
+    scope.costDayChoice.day = days.find(row => row.key === prior?.key) || days[days.length-1];
+  }
+
   function restoreExpandedCostRows(history) {
     if (!history || !Array.isArray(history.rows)) return history;
+    prepareDailyCosts(history);
     history.rows.forEach(function(row) {
       row.expanded = Boolean(scope.expandedCostRows[String(row.key)]);
     });
@@ -491,7 +613,7 @@
   let rangeSequence = 0;
   scope.rangeNumber = function(value, digits) { return typeof value==='number' && Number.isFinite(value) ? value.toLocaleString('de-AT',{minimumFractionDigits:digits,maximumFractionDigits:digits}) : '—'; };
   scope.rangeDate = function(value) { return new Date(value).toLocaleString('de-AT',{timeZone:'Europe/Vienna'}); };
-  scope.sourceName=v=>({local:'Lokal',cloud:'Cloud',meter:'Smartmeter',balance:'Zählerbilanz',missing:'Lücke'}[v]||'Unbekannt');
+  scope.sourceName=v=>({local:'Lokal',cloud:'Cloud',meter:'Smartmeter',balance:'Zählerbilanz','meter-power':'Smartmeter-Leistung (geschätzt)','balance-power':'Zählerbilanz mit Smartmeter-Leistung (geschätzt)',missing:'Lücke'}[v]||'Unbekannt');
   scope.priceChartOpen=false;
   scope.chart={zoom:1,position:0,lines:[],xTicks:[],yTicks:[],average:null};
   const chartColors={'price-cheap':'#a4f6a0','price-medium':'#ffe27a','price-high':'#ffb46b','price-expensive':'#ff9292'};
@@ -535,13 +657,32 @@
     const p=(scope.rangeResult.priceSeries||[]).find(p=>p.from<=time&&p.to>time);
     c.cursor={x:x,price:p?p.priceCtKwh:null,y:p?282-(p.priceCtKwh-c.low)/(c.high-c.low)*258:null,label:chartTime(time,{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'shortOffset'})+(p?'':' · Tariflücke')};
   };
-  scope.showRange = function() {
+  function shiftedDate(value, days) {
+    const date = calendarText(value, 'date');
+    if (!date) return null;
+    const [year, month, day] = date.split('-').map(Number);
+    return new Date(year, month - 1, day + days);
+  }
+  scope.shiftRangeDay = function(days) {
+    const form = scope.rangeForm;
+    const from = shiftedDate(form.fromDate, days);
+    const to = shiftedDate(form.toDate, days);
+    if (from && to) {
+      form.fromDate = from;
+      form.toDate = to;
+    }
+    const now = viennaClock();
+    scope.showRange(calendarText(now, 'date') + 'T' + calendarText(now, 'time'));
+  };
+  scope.showRange = function(until) {
     const f=scope.rangeForm;
     const from=calendarText(f.fromDate,'date')+'T'+calendarText(f.fromTime,'time');
-    const to=calendarText(f.toDate,'date')+'T'+calendarText(f.toTime,'time');
+    let to=calendarText(f.toDate,'date')+'T'+calendarText(f.toTime,'time');
     if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(to)||from>=to){
       scope.rangeError='Bitte Datum und Uhrzeit vollständig wählen; Bis muss nach Von liegen.';return;
     }
+    // Beim Blättern nach heute bleibt der ausgewählte Kalendertag für den Rückweg erhalten.
+    if (until && from < until && until < to) to = until;
     scope.rangeResult=null;scope.priceChartOpen=false;scope.rangeError='';scope.rangePending=true;
     scope.send({topic:'history/dashboard',payload:{action:'range',requestId:++rangeSequence,from:from,to:to}});
   };
@@ -572,6 +713,7 @@
       if(msg.payload.requestId!==rangeSequence)return;
       scope.rangePending=false;scope.rangeError=msg.payload.error||'';
       scope.rangeResult=msg.payload.error?null:msg.payload;
+      if (scope.rangeResult) prepareConsumptionTrends(scope.rangeResult);
       scope.resetPriceChart();
       scheduleCostLayoutRefresh();return;
     }
@@ -651,7 +793,7 @@
   <div class="cost-head">
     <div class="cost-kpi">
       <div class="cost-kpi-label">Aktueller Preis · {{view.tariff.provider || view.history.live.provider}}</div>
-      <div class="cost-kpi-value">{{(view.tariff ? view.tariff.priceCtPerKWh : view.history.live.priceCtPerKWh) | number:2}} ct/kWh</div>
+      <div class="cost-kpi-value cost-price-tag" ng-class="priceClass((view.tariff ? view.tariff.priceCtPerKWh : view.history.live.priceCtPerKWh))">{{(view.tariff ? view.tariff.priceCtPerKWh : view.history.live.priceCtPerKWh) | number:2}} ct/kWh</div>
       <div class="cost-kpi-note">{{view.tariff.tariffType || view.history.live.tariffType}}</div>
     </div>
     <div class="cost-kpi cost-house-power" ng-style="housePowerStyle(view.history.live.houseConsumptionWatt)">
@@ -661,12 +803,12 @@
     </div>
     <div class="cost-kpi secondary">
       <div class="cost-kpi-label">Verbrauchswert bei aktueller Hausleistung</div>
-      <div class="cost-kpi-value">{{view.history.live.energyValuePerHourEur | currency:'€':2}} / h</div>
+      <div class="cost-kpi-value cost-price-tag" ng-class="priceClass((view.tariff ? view.tariff.priceCtPerKWh : view.history.live.priceCtPerKWh))">{{view.history.live.energyValuePerHourEur | currency:'€':2}} / h</div>
       <div class="cost-kpi-note">Netzkosten aktuell {{view.history.live.gridImportCostPerHourEur | currency:'€':2}} / h</div>
     </div>
     <div class="cost-kpi">
       <div class="cost-kpi-label">Verbrauchswert im Zeitraum</div>
-      <div class="cost-kpi-value">{{view.history.totals.energyCostEur | currency:'€':2}}</div>
+      <div class="cost-kpi-value cost-price-tag" ng-class="priceClass(view.history.totals.energyCostEur * 100 / view.history.totals.houseConsumptionKWh)">{{view.history.totals.energyCostEur | currency:'€':2}}</div>
       <div class="cost-kpi-note">
         {{view.history.totals.energyCostEur * 100 | number:2}} ct ·
         {{view.history.totals.houseConsumptionKWh | number:3}} kWh Hausenergie
@@ -797,10 +939,28 @@ Preis je kWh:
 <span class="cost-price-tag price-medium">≤ {{priceBands.mediumMax}} ct mittel</span>
 <span class="cost-price-tag price-high">≤ {{priceBands.highMax}} ct teuer</span>
 <span class="cost-price-tag price-expensive">&gt; {{priceBands.highMax}} ct sehr teuer</span>
-<span class="cost-price-tag price-unknown">unbekannt / unvollständig</span>
+<span class="cost-price-tag price-unknown">unbekannt / unvollständig</span><br>Verbrauch je Stunde: Grün bei wenig, Gelb bei 5 und Rot ab 10 kWh. Lücken bleiben grau.
 </div>
   <p ng-if="view.history.cloud"><span class="cost-source-local">■ Lokale Aufzeichnung</span> · <span class="cost-source-cloud">■ SolarEdge-Cloud / nachgeladen</span><br><small>{{view.history.cloud.configured ? 'Cloud-Lückenfüllung eingerichtet. Vergleich im Menü SolarEdge Vergleich.' : 'Cloud-Lückenfüllung noch nicht eingerichtet. Zugang im History-Knoten hinterlegen.'}}</small></p>
   <h3 class="cost-section-title">Energie, Kosten und Wetter · {{view.period === 'day' ? 'Tag' : (view.period === 'year' ? 'Jahr' : 'Monat')}}</h3>
+  <section class="cost-info" ng-if="view.history.costDays.length">
+   <h3>Täglicher Kostenverlauf · Netzbezug</h3>
+   <div class="cost-day-bars" role="group" aria-label="Tag im Kostenverlauf auswählen">
+    <button type="button" ng-repeat="day in view.history.costDays track by day.key" ng-click="selectCostDay(day)" aria-label="{{day.periodLabel}}" aria-pressed="{{costDayChoice.day.key === day.key}}" ng-class="{credit:day.gridImportCostEur < 0}">
+     <i class="cost-price-tag" ng-class="day.costPriceClass" ng-style="{height:day.costBarHeight+'%',padding:0,background:'currentColor'}"></i>
+    </button>
+   </div>
+   <label class="cost-day-select">Tag <select ng-model="costDayChoice.day" ng-options="day as day.label for day in view.history.costDays track by day.key"></select></label>
+   <div class="cost-bar-detail" aria-live="polite" aria-atomic="true" ng-if="costDayChoice.day">
+    <strong>{{costDayChoice.day.periodLabel}}</strong>
+    <dl>
+     <div><dt>Netzbezug</dt><dd ng-style="{color:usageColor(costDayChoice.day.consumptionKWh,costDayChoice.day.recordedHourCount,costDayChoice.day.offlineCount)}">{{rangeNumber(costDayChoice.day.consumptionKWh,3)}} kWh</dd></div>
+     <div><dt>Ø Arbeitspreis</dt><dd class="cost-price-tag" ng-class="costDayChoice.day.costPriceClass">{{rangeNumber(costDayChoice.day.unitPrice,2)}} ct/kWh</dd></div>
+     <div><dt>Energiekosten</dt><dd>{{rangeNumber(costDayChoice.day.gridCostHourCount ? costDayChoice.day.gridImportCostEur : null,2)}} €</dd></div>
+    </dl>
+    <small ng-if="costDayChoice.day.offlineCount">Teilergebnis · Datenlücken</small>
+   </div>
+  </section>
   <div class="cost-table-wrap" ng-if="view.history.rows.length">
     <table class="cost-table">
       <thead>
@@ -809,8 +969,8 @@ Preis je kWh:
       <tbody>
         <tr class="cost-row" ng-repeat-start="row in view.history.rows" ng-click="toggleCostRow(row)">
           <td><span class="cost-expand">{{row.expanded ? '⌄' : '›'}}</span><b>{{row.label}}</b></td>
-          <td>{{row.houseConsumptionKWh | number:3}} kWh<br><small class="cost-source-cloud" ng-if="row.cloudHourCount">{{row.cloudHourCount}} Stunden mit Cloud-Ergänzung</small></td>
-          <td>{{row.gridImportKWh | number:3}} kWh<br><small ng-if="row.meterHourCount">Smartmeter ergänzt · {{row.meterHourCount}} Std.</small></td>
+          <td><b ng-style="{color:usageColor(row.houseConsumptionKWh,row.recordedHourCount,row.offlineCount)}">{{row.houseConsumptionKWh | number:3}} kWh</b><br><small ng-if="row.balanceHourCount">Zählerbilanz ergänzt · {{row.balanceHourCount}} Std.</small><small class="cost-source-cloud" ng-if="row.cloudHourCount">{{row.cloudHourCount}} Stunden mit Cloud-Ergänzung</small></td>
+          <td><b ng-style="{color:usageColor(row.gridImportKWh,row.recordedHourCount,row.offlineCount)}">{{row.gridImportKWh | number:3}} kWh</b><br><small ng-if="row.meterHourCount">Smartmeter ergänzt · {{row.meterHourCount}} Std.</small></td>
           <td>{{row.pvEnergyKWh | number:3}} kWh</td>
           <td><b><span class="cost-price-tag" ng-class="priceClass(rowUnitPrice(row,false))">{{row.energyCostEur | currency:'€':2}}</span></b><br><span class="cost-muted"><span class="cost-price-tag" ng-class="priceClass(rowUnitPrice(row,false))">{{row.energyCostEur * 100 | number:2}} ct</span></span></td>
           <td><b><span class="cost-price-tag" ng-class="priceClass(rowUnitPrice(row,true))">{{row.gridImportCostEur | currency:'€':2}}</span></b><br><span class="cost-muted"><span class="cost-price-tag" ng-class="priceClass(rowUnitPrice(row,true))">{{row.gridImportCostEur * 100 | number:2}} ct</span></span></td>
@@ -821,7 +981,7 @@ Preis je kWh:
             </span>
           </td>
           <td ng-class="{'cost-offline':row.offlineCount>0}">
-            {{row.offlineCount ? row.offlineCount + ' unvollständig' : (!row.recordedHourCount ? 'noch keine Messdaten' : 'vollständig')}}
+            {{row.offlineCount ? row.offlineCount + ' Std. mit Kostenlücken' : (!row.recordedHourCount ? 'noch keine Messdaten' : 'Kosten vollständig')}}
           </td>
         </tr>
         <tr class="cost-hours" ng-repeat-end ng-if="row.expanded">
@@ -831,16 +991,17 @@ Preis je kWh:
                 <span class="cost-current-label" ng-if="isCurrentCostHour(hour)">aktuelle Stunde</span>
                 <b>{{hour.time}} Uhr</b><br>
                 <span ng-if="hour.cloudSupplemented" class="cost-source-cloud">SolarEdge-Cloud ergänzt</span>
-                <span ng-if="hour.recorded && !hour.cloudSupplemented" class="cost-source-local">Lokale Aufzeichnung</span><br>
+                <span ng-if="hour.recorded && !hour.cloudSupplemented && !hour.meterSupplemented" class="cost-source-local">Lokale Aufzeichnung</span><br>
+                <span ng-if="hour.meterSupplemented">Mit Zählerdaten ergänzt</span>
                 <small ng-if="hour.sourceByMetric">Haus: {{sourceName(hour.sourceByMetric.house)}} · Netz: {{sourceName(hour.sourceByMetric.grid)}}</small><br>
                 <span ng-if="hour.recorded">
-                  Haus {{hour.houseConsumptionKWh | number:3}} kWh × <span class="cost-price-tag" ng-class="priceClass(hour.tariffCtPerKWh)">{{hour.tariffCtPerKWh | number:2}} ct/kWh</span>
+                  Haus <b ng-style="{color:usageColor(hour.houseConsumptionKWh,1)}">{{rangeNumber(hour.houseConsumptionKWh,3)}} kWh</b> × <span class="cost-price-tag" ng-class="priceClass(hour.tariffCtPerKWh)">{{hour.tariffCtPerKWh | number:2}} ct/kWh</span>
                   <div class="cost-hour-price">
                     <span class="cost-price-tag" ng-class="priceClass(hour.tariffCtPerKWh)">{{hour.energyCostEur | currency:'€':2}}</span>
                     <span class="cost-hour-cents">· <span class="cost-price-tag" ng-class="priceClass(hour.tariffCtPerKWh)">{{hour.energyCostEur * 100 | number:2}} ct</span></span>
                   </div>
                   <span class="cost-muted">
-                    Netz {{hour.gridImportKWh | number:3}} kWh ·
+                    Netz <b ng-style="{color:usageColor(hour.gridImportKWh,1)}">{{rangeNumber(hour.gridImportKWh,3)}} kWh</b> ·
                     <span class="cost-price-tag" ng-class="priceClass(hour.tariffCtPerKWh)">{{hour.gridImportCostEur | currency:'€':2}}</span> · <span class="cost-price-tag" ng-class="priceClass(hour.tariffCtPerKWh)">{{hour.gridImportCostEur * 100 | number:2}} ct</span>
                   </span><br>
                 </span>

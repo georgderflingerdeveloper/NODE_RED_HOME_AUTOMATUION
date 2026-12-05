@@ -1,7 +1,7 @@
 {
     "name": "node-red-project",
     "description": "GEORGSHOME Home Automation",
-    "version": "0.111.1",
+    "version": "0.113.0",
     "private": true,
     "homeAutomation": {
         "branchPurposes": {

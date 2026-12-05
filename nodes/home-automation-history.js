@@ -171,22 +171,23 @@ module.exports = function registerHistoryStore(RED) {
     const coverageWrite=database.prepare('INSERT OR REPLACE INTO local_energy_coverage(interval_start,covered_ms) VALUES (?,?)');
     const localRowsFor=(from,to)=>database.prepare('SELECT * FROM hourly_snapshots WHERE interval_start<? AND interval_end>? ORDER BY interval_start').all(to,from);
     function coverageFor(from,to){return new Map(coverageRead.all(from,to).map(r=>[r.interval_start,r.covered_ms]));}
-    const {createMeterHours, createHouseBalance} = require('./smartmeter-hours.cjs');
+    const {createMeterHours, createHouseBalance, createPowerFallback} = require('./smartmeter-hours.cjs');
     const meterHours = createMeterHours(database);
+    const powerFallback = createPowerFallback(database);
     const houseBalance = createHouseBalance(database);
     function mergedRows(from,to,local=localRowsFor(from,to)){
       return effectiveRows(local,cloud.rows(Date.parse(from),Date.parse(to)),coverageFor(new Date(Math.floor(Date.parse(from)/HOUR_MS)*HOUR_MS).toISOString(),to),
-        meterHours.read(Date.parse(from),Date.parse(to)),houseBalance);
+        meterHours.read(Date.parse(from),Date.parse(to)),houseBalance,powerFallback,{from:Date.parse(from),to:Date.parse(to)});
     }
     loadRuntime.houseUsage=(from,to)=>require('./load-ledger.cjs').houseUsage(
       mergedRows(new Date(Math.floor(from/HOUR_MS)*HOUR_MS).toISOString(),new Date(to).toISOString()),from,to);
-    function measuredRange(range){
+    function measuredRange(range, includeTrend=false){
       const from=new Date(range.from).toISOString(),to=new Date(range.to).toISOString();
       const tariffs=database.prepare('SELECT * FROM tariff_slots WHERE valid_from<? AND valid_until>? ORDER BY valid_from').all(to,from);
-      return calculateRange(mergedRows(from,to),tariffs,range);
+      return calculateRange(mergedRows(from,to),tariffs,range,includeTrend);
     }
     function rangeResult(range){
-      return {...measuredRange(range),cloud:cloud.status()};
+      return {...measuredRange(range,true),cloud:cloud.status()};
     }
     function compareCosts(comparison,range){
       const from=new Date(range.from).toISOString(),to=new Date(range.to).toISOString();
@@ -700,6 +701,8 @@ module.exports = function registerHistoryStore(RED) {
           timeZone: "Europe/Vienna", day: "2-digit", month: "2-digit", year: "numeric",
           hour: "2-digit", minute: "2-digit",
         }),
+        elapsedHours: (cutoff-from)/HOUR_MS,
+        gridPriceCtKwh: metrics?.grid.priceCtKwh ?? null,
         houseKwh: metrics?.house.kwh ?? null,
         houseCoverage: metrics?.house.coveragePercent ?? 0,
         gridCostEur: metrics?.grid.costEur ?? null,
@@ -753,8 +756,11 @@ module.exports = function registerHistoryStore(RED) {
           energyOfflineCount: 0,
           tariffOfflineCount: 0,
           recordedHourCount: 0,
+          gridCostHourCount: 0,
+          gridPricedKWh: 0,
           cloudHourCount: 0,
           meterHourCount: 0,
+          balanceHourCount: 0,
           hours: [],
         };
         groups.set(key, group);
@@ -762,23 +768,22 @@ module.exports = function registerHistoryStore(RED) {
       };
       for (const row of snapshots) {
         const sourceValues=Object.values(row.source_by_metric||{}),cloudUsed=sourceValues.includes('cloud');
-        let cloudMetrics=null;
-        const meterUsed = row.source_by_metric.grid === "meter";
-        const balanceUsed = row.source_by_metric.house === "balance";
-        if(cloudUsed || meterUsed || balanceUsed){
+        let pricedMetrics=null;
+        const meterUsed = ["meter","meter-power"].includes(row.source_by_metric.grid);
+        const balanceUsed = ["balance","balance-power"].includes(row.source_by_metric.house);
+        if(cloudUsed || meterUsed || balanceUsed || row.tariff_status !== 'online'){
           const tariffs=database.prepare('SELECT * FROM tariff_slots WHERE valid_from<? AND valid_until>? ORDER BY valid_from').all(row.interval_end,row.interval_start);
           const m=calculateRange([row],tariffs,{from:Date.parse(row.interval_start),to:Date.parse(row.interval_end)}).metrics;
-          cloudMetrics=m;row.energy_cost_eur=m.grid.costEur;row.market_price_ct_kwh=m.house.priceCtKwh??m.grid.priceCtKwh??(tariffs.length===1?tariffs[0].price_ct_kwh:null);
+          pricedMetrics=m;row.energy_cost_eur=m.grid.costEur;row.market_price_ct_kwh=m.house.priceCtKwh??m.grid.priceCtKwh??(tariffs.length===1?tariffs[0].price_ct_kwh:null);
           row.energy_status=sourceValues.includes('missing')?'partial':'online';
-          row.tariff_status=m.grid.pricedCoveragePercent===100?'online':'offline';
-          row.data_quality=(meterUsed||balanceUsed)?'meter_supplemented':'cloud_supplemented';
+          row.tariff_status=m.grid.pricedCoveragePercent===100 || m.house.pricedCoveragePercent===100 ? 'online':'offline';
         }
         const group = getGroup(row.interval_start);
         const tariffCtPerKWh = row.market_price_ct_kwh===null||row.market_price_ct_kwh===undefined?null:Number(row.market_price_ct_kwh);
         const effectiveValue=(metric,key)=>row.source_by_metric?.[metric]==='missing'?null:(typeof row[key]==='number'?row[key]:null);
         const houseConsumptionKWh=effectiveValue('house','house_consumption_kwh');
         const gridImportKWh=effectiveValue('grid','grid_import_kwh');
-        const consumptionCostEur = cloudMetrics?cloudMetrics.house.costEur:houseConsumptionKWh!==null&&Number.isFinite(tariffCtPerKWh)
+        const consumptionCostEur = pricedMetrics?pricedMetrics.house.costEur:houseConsumptionKWh!==null&&Number.isFinite(tariffCtPerKWh)
           ? houseConsumptionKWh * (tariffCtPerKWh / 100)
           : null;
         group.pvEnergyKWh += finite(effectiveValue('pv','pv_energy_kwh'));
@@ -787,12 +792,20 @@ module.exports = function registerHistoryStore(RED) {
         group.gridExportKWh += finite(effectiveValue('export','grid_export_kwh'));
         group.energyCostEur += finite(consumptionCostEur);
         group.gridImportCostEur += gridImportKWh===null?0:finite(row.energy_cost_eur);
+        if (gridImportKWh !== null && Number.isFinite(row.energy_cost_eur)) {
+          group.gridCostHourCount += 1;
+          group.gridPricedKWh += pricedMetrics ? pricedMetrics.grid.pricedKwh : gridImportKWh;
+        }
         group.recordedHourCount += 1;
         if(cloudUsed)group.cloudHourCount += 1;
         if(meterUsed)group.meterHourCount += 1;
-        if (Number.isFinite(Number(row.temperature_c))) group.temperatures.push(Number(row.temperature_c));
-        if (Number.isFinite(Number(row.sunshine_percent))) group.sunshine.push(Number(row.sunshine_percent));
-        if (row.data_quality !== "complete") group.offlineCount += 1;
+        if(balanceUsed)group.balanceHourCount += 1;
+        if (Number.isFinite(row.temperature_c)) group.temperatures.push(Number(row.temperature_c));
+        if (Number.isFinite(row.sunshine_percent)) group.sunshine.push(Number(row.sunshine_percent));
+        const costsComplete = pricedMetrics
+          ? pricedMetrics.house.complete && pricedMetrics.grid.complete
+          : consumptionCostEur !== null && gridImportKWh !== null && Number.isFinite(row.energy_cost_eur);
+        if (!costsComplete) group.offlineCount += 1;
         if (row.weather_status !== "online") group.weatherOfflineCount += 1;
         if (row.energy_status !== "online") group.energyOfflineCount += 1;
         if (row.tariff_status !== "online") group.tariffOfflineCount += 1;
@@ -807,7 +820,8 @@ module.exports = function registerHistoryStore(RED) {
           gridImportCostEur: gridImportKWh===null?null:row.energy_cost_eur,
           tariffCtPerKWh,
           temperatureC: row.temperature_c,
-          status: row.data_quality,
+          status: costsComplete ? "vollständig" : "unvollständig",
+          meterSupplemented: meterUsed || balanceUsed,
           weatherStatus: row.weather_status,
           energyStatus: row.energy_status,
           tariffStatus: row.tariff_status,
@@ -971,7 +985,9 @@ module.exports = function registerHistoryStore(RED) {
           return;
         }
         if (msg.topic === "history/source/smartmeter") {
-          writeSmartmeter(msg.payload, new Date().toISOString());
+          const observedAt = new Date().toISOString();
+          writeSmartmeter(msg.payload, observedAt);
+          powerFallback.invalidate(observedAt);
           if(Date.now()-lastRecognition>=60000){
             lastRecognition=Date.now();recognition.live(lastRecognition);
             insights.analyzeLight(database,lastRecognition);
@@ -1028,7 +1044,7 @@ module.exports = function registerHistoryStore(RED) {
               if(isRange)msg.payload={...rangeResult(range),requestId:request.requestId};
               else{
                 const from=new Date(range.from).toISOString(),to=new Date(range.to).toISOString();
-                const comparison=compareSources(localRowsFor(from,to),cloud.rows(range.from,range.to),range,coverageFor(from,to),meterHours.read(range.from,range.to),houseBalance);
+                const comparison=compareSources(localRowsFor(from,to),cloud.rows(range.from,range.to),range,coverageFor(from,to),meterHours.read(range.from,range.to),houseBalance,powerFallback);
                 msg.payload={...comparison,costComparison:compareCosts(comparison,range),effective:rangeResult(range),cloud:cloud.status(),requestId:request.requestId};
               }
             }catch(error){msg.payload={requestId:request.requestId,error:error.message};}

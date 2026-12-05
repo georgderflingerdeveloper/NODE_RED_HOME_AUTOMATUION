@@ -26,3 +26,28 @@ test('Diagrammtarife: fehlende Intervalle werden nicht überbrückt; Ende exklus
  const r=calculateRange([],[tariff(0,1,20),tariff(2,3,25),tariff(3,4,30)],{from,to:from+3*H});
  assert.equal(r.priceSeries.length,2);assert.equal(r.priceSeries[0].to,from+H);assert.equal(r.priceSeries[1].from,from+2*H);assert.equal(r.priceSeries[1].to,from+3*H);
 });
+
+test('Balkendetails ordnen auch versetzte Tarif- und Balkengrenzen richtig zu', () => {
+ const range = {from:from+H/2,to:from+2.5*H};
+ const {trend} = calculateRange([row(0,2),row(1,4),row(2,0)],
+   [tariff(0,1,-10),tariff(1,1.25,0),tariff(1.25,2,30)],range,true).metrics.grid;
+ const [first,second] = trend;
+ assert.deepEqual(trend.map(b=>b.kwh),[3,2]);
+ assert.ok(Math.abs(first.costEur-.2)<1e-12);
+ assert.ok(Math.abs(first.priceCtKwh-20/3)<1e-12);
+ assert.equal(second.pricedMs,H/2);
+ assert.equal(second.costEur,.6);
+ assert.equal(second.priceCtKwh,30);
+});
+test('Balkendetails unterscheiden Nullverbrauch, fehlende Tarife und fehlende Messung', () => {
+ const {trend} = calculateRange([row(0,0),row(1,1)], [tariff(0,1,-2)],{from,to:from+3*H},true).metrics.grid;
+ assert.deepEqual(trend.map(b=>[b.kwh,b.costEur,b.priceCtKwh]),[[0,0,-2],[1,null,null],[null,null,null]]);
+});
+
+test('Energie AG behält im Balken bei wechselndem Bezug denselben festen Arbeitspreis', () => {
+ const rows=[row(0,0),row(1,1.42),row(2,7.83)];
+ const tariffs=[tariff(0,1,14.9),tariff(1,2,14.9),tariff(2,3,14.9)];
+ const {trend,costEur} = calculateRange(rows,tariffs,{from,to:from+3*H},true).metrics.grid;
+ assert.deepEqual(trend.map(b=>b.priceCtKwh),[14.9,14.9,14.9]);
+ assert.ok(Math.abs(costEur - (1.42+7.83)*.149)<1e-12);
+});

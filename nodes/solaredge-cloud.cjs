@@ -35,7 +35,7 @@ function localValid(row,key,coverage){
  const current=Date.parse(row.interval_start)<=Date.now()&&Date.parse(row.interval_end)>Date.now();
  return duration>0&&(current||coverage===undefined||coverage>=duration*.98);
 }
-function effectiveRows(local,cloud,coverage=new Map(),meterHours=new Map(),houseBalance){
+function effectiveRows(local,cloud,coverage=new Map(),meterHours=new Map(),houseBalance,powerFallback,range){
  const rows=new Map(local.map(r=>[r.interval_start,{...r,source_by_metric:{}}]));
  for(const c of cloud){const key=METRICS[c.metric];if(!key||!isEnergy(c.kwh))continue;
   const start=iso(c.start),original=rows.get(start);
@@ -54,23 +54,42 @@ function effectiveRows(local,cloud,coverage=new Map(),meterHours=new Map(),house
    row.grid_import_kwh=kwh;
    row.source_by_metric.grid='meter';
   }
-  if(houseBalance && !row.source_by_metric.house && !localValid(row,METRICS.house,coverage.get(start))){
-   const house=houseBalance.read(Date.parse(start),kwh);
-   if(isEnergy(house)){
-    row.house_consumption_kwh=house;
-    row.source_by_metric.house='balance';
-   }
-  }
   rows.set(start,row);
+ }
+ if (powerFallback) {
+  powerFallback.fill(range.from,range.to,start => {
+   const row = rows.get(start);
+   return !row || (!row.source_by_metric.grid && !localValid(row,METRICS.grid,coverage.get(start)));
+  }, (start,kwh) => {
+   const end = iso(Date.parse(start)+HOUR);
+   const row = rows.get(start) || {interval_start:start,interval_end:end,energy_status:'offline',weather_status:'offline',tariff_status:'offline',source_by_metric:{}};
+   if (row.interval_end !== end) return;
+   row.grid_import_kwh = kwh;
+   row.source_by_metric.grid = 'meter-power';
+   rows.set(start,row);
+  });
  }
  return [...rows.values()].sort((a,b)=>a.interval_start.localeCompare(b.interval_start)).map(row=>{
   for(const [metric,key] of Object.entries(METRICS))if(!row.source_by_metric[metric])row.source_by_metric[metric]=localValid(row,key,coverage.get(row.interval_start))?'local':'missing';
+  if (houseBalance && row.source_by_metric.house === 'missing' && row.source_by_metric.grid !== 'missing') {
+   const start = Date.parse(row.interval_start);
+   if (Date.parse(row.interval_end) === start + HOUR && start + HOUR <= Date.now()) {
+    const pv = row.source_by_metric.pv === 'missing' ? null : row.pv_energy_kwh;
+    const exported = row.source_by_metric.export === 'missing' ? null : row.grid_export_kwh;
+    const house = houseBalance.read(start, row.meter_import_kwh ?? row.grid_import_kwh, pv, exported);
+    if (isEnergy(house)) {
+     row.house_consumption_kwh = house;
+     row.source_by_metric.house = row.source_by_metric.grid === 'meter-power' ? 'balance-power' : 'balance';
+    }
+   }
+  }
   return row;
  });
 }
-function compareSources(local,cloud,{from,to},coverage=new Map(),meterHours=new Map(),houseBalance){
+function compareSources(local,cloud,{from,to},coverage=new Map(),meterHours=new Map(),houseBalance,powerFallback){
  const byLocal=new Map(local.map(r=>[Date.parse(r.interval_start),r])),byCloud=new Map();
  for(const c of cloud){let r=byCloud.get(c.start);if(!r)byCloud.set(c.start,r={});r[c.metric]=c.kwh;}
+ const effective = new Map(effectiveRows(local,cloud,coverage,meterHours,houseBalance,powerFallback,{from,to}).map(row => [row.interval_start, row.source_by_metric]));
  const intervals=[],summary={};
  for(const metric of Object.keys(METRICS))summary[metric]={localKwh:null,cloudKwh:null,pairedLocalKwh:null,pairedCloudKwh:null,pairedHours:0,localHours:0,cloudHours:0,filledHours:0};
  const start=Math.ceil(from/HOUR)*HOUR;
@@ -83,8 +102,7 @@ function compareSources(local,cloud,{from,to},coverage=new Map(),meterHours=new 
    if(cv!==null){s.cloudKwh=(s.cloudKwh??0)+cv;s.cloudHours++;if(!valid)s.filledHours++;}
    if(pair){s.pairedLocalKwh=(s.pairedLocalKwh??0)+lv;s.pairedCloudKwh=(s.pairedCloudKwh??0)+cv;s.pairedHours++;}
    const meterKwh=metric==='grid' ? meterHours.get(item.from) ?? null : null;
-   const balanced=metric==='house' && !valid && cv===null && houseBalance?.read(t,meterHours.get(item.from))!=null;
-   item.metrics[metric]={meterKwh,localKwh:lv,localValid:valid,cloudKwh:cv,source:valid?'local':cv!==null?'cloud':meterKwh!==null?'meter':balanced?'balance':'missing',differenceKwh:pair?lv-cv:null,coverageKnown:l?coverage.has(l.interval_start):false};
+   item.metrics[metric]={meterKwh,localKwh:lv,localValid:valid,cloudKwh:cv,source:effective.get(item.from)?.[metric] ?? 'missing',differenceKwh:pair?lv-cv:null,coverageKnown:l?coverage.has(l.interval_start):false};
   }intervals.push(item);
  }
  for(const s of Object.values(summary)){

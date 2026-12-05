@@ -75,3 +75,33 @@ test('Slider verschiebt direkt aus der Gesamtansicht und normalisiert den Eingab
  assert.match(html,/ng-change="slidePriceChart\(chart.position\)"/);
  assert.doesNotMatch(html.match(/<input class="cost-chart-slider"[^>]*>/)[0],/ng-disabled/);
 });
+
+test('Tagesnavigation fragt sofort ab, auch über die Zeitumstellung und bei schnellen Klicks', () => {
+  const {scope,sent,receive} = ui('2026-03-30T10:15:00Z');
+  const initial = sent.length;
+  scope.shiftRangeDay(-1);
+  assert.equal(sent.at(-1).payload.from,'2026-03-28T00:00');
+  assert.equal(sent.at(-1).payload.to,'2026-03-29T00:00');
+  scope.shiftRangeDay(1);
+  assert.equal(sent.at(-1).payload.to,'2026-03-30T00:00');
+  scope.shiftRangeDay(1);
+  assert.equal(sent.at(-1).payload.to,'2026-03-30T12:15');
+  scope.shiftRangeDay(-1);
+  assert.equal(sent.at(-1).payload.from,'2026-03-29T00:00');
+  assert.equal(sent.at(-1).payload.to,'2026-03-30T00:00');
+  assert.equal(sent.length,initial+4);
+  receive({topic:'history/range/result',payload:{requestId:3,error:'veraltet'}});
+  assert.equal(scope.rangePending,true);
+  scope.rangeForm={fromDate:'2025-12-30',fromTime:'11:15',toDate:'2026-01-03',toTime:'12:45'};
+  scope.shiftRangeDay(1);
+  assert.equal(sent.at(-1).payload.from,'2025-12-31T11:15');
+  assert.equal(sent.at(-1).payload.to,'2026-01-04T12:45');
+});
+
+test('Verbrauchsfarben vergleichen die Menge je Stunde und markieren Lücken neutral', () => {
+  const {scope} = ui();
+  assert.equal(scope.usageColor(24,24),scope.usageColor(1,1));
+  assert.equal(scope.usageColor(0,1),'hsl(120,85%,76%)');
+  assert.equal(scope.usageColor(10,1),'hsl(0,85%,76%)');
+  assert.equal(scope.usageColor(null,1),scope.usageColor(0,1,true));
+});

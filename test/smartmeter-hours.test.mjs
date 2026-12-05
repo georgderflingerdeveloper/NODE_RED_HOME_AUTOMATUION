@@ -66,3 +66,30 @@ test('Hausverbrauch füllt nur Lücken mit vollständiger Bilanz und erkennt nac
   assert.equal(rows()[2].house_consumption_kwh,5);
   db.close();
 });
+
+test('Smartmeter-Leistung füllt ausschließlich belegte Stunden, berücksichtigt Flussrichtung und Nachlieferungen', async () => {
+  const {createPowerFallback} = await import('../nodes/smartmeter-hours.cjs');
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE smartmeter_samples(observed_at TEXT PRIMARY KEY, grid_power REAL)');
+  const insert = db.prepare('INSERT INTO smartmeter_samples VALUES (?,?)');
+  for (let minute=0; minute<=120; minute++) {
+    if (minute !== 90) insert.run(iso(minute*60000),minute < 30 ? -1000 : 1000);
+  }
+  const fallback = createPowerFallback(db);
+  const range = {from:start,to:start+2*hour};
+  const rows = () => effectiveRows([],[],new Map(),new Map(),null,fallback,range);
+  assert.equal(rows().length,1);
+  assert.equal(rows()[0].source_by_metric.grid,'meter-power');
+  assert.ok(Math.abs(rows()[0].grid_import_kwh - 29.25/60) < 1e-9);
+  insert.run(iso(90*60000),1000);
+  fallback.invalidate(iso(90*60000));
+  assert.equal(rows()[1].grid_import_kwh,0);
+  const meter = new Map([[iso(0),3]]);
+  assert.equal(effectiveRows([],[],new Map(),meter,null,fallback,range)[0].grid_import_kwh,3);
+  const result = calculateRange(rows(),[],range,true);
+  assert.equal(result.metrics.grid.trend.length,2);
+  assert.equal(result.metrics.grid.trend[1].kwh,0);
+  assert.equal(result.metrics.grid.estimated,true);
+  assert.equal(result.metrics.meter.kwh,null);
+  db.close();
+});

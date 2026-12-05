@@ -206,3 +206,44 @@ test("Kosten-Dashboard markiert jede fehlende oder offline Stunde des Tages als 
   node.emit("close");
   rmSync(userDir, { recursive: true, force: true });
 });
+
+test('Tagesverlauf erkennt mit Zählern und Tarif geschlossene Kostenlücken unabhängig vom Wetter', () => {
+  const userDir = mkdtempSync(join(tmpdir(),'kosten-meter-'));
+  let Store;
+  registerHistoryStore({settings:{userDir},nodes:{
+    createNode(node) {
+      const events = new EventEmitter();
+      node.on = events.on.bind(events);
+      node.emit = events.emit.bind(events);
+      node.status = () => {};
+    },
+    registerType(_,ctor) { Store = ctor; }
+  }});
+  const node = new Store({databasePath:'test.sqlite',cloudAuto:false});
+  const db = new DatabaseSync(join(userDir,'test.sqlite'));
+  const day = '2026-10-25';
+  const times = ['00','01','02'].map(hour => day+'T'+hour+':00:00.000Z');
+  try {
+    for (const [index,time] of times.entries()) {
+      db.prepare('INSERT INTO solaredge_meter_readings VALUES (?,?,?,?,0,?)').run(time,day,10+index,5,'{}');
+      db.prepare('INSERT INTO solaredge_inverter_readings VALUES (?,?,?,0,?)').run(time,day,20+index,'{}');
+    }
+    db.prepare("INSERT INTO tariff_slots VALUES (?,?,'test',200,20,?,'{}')").run(times[0],times[1],times[0]);
+    let result;
+    node.emit('input',{topic:'history/dashboard',payload:{period:'day',anchor:day+'T12:00Z'}},
+      msg=>{result=msg.payload;},error=>{if(error)throw error;});
+    const filled=result.rows.find(row=>row.key===times[0]);
+    assert.equal(filled.offlineCount,0);
+    assert.equal(filled.weatherOfflineCount,1);
+    assert.equal(filled.gridImportCostEur,0.2);
+    assert.equal(filled.energyCostEur,0.4);
+    assert.equal(filled.balanceHourCount,1);
+    const unpriced=result.rows.find(row=>row.key===times[1]);
+    assert.equal(unpriced.offlineCount,1);
+    assert.equal(unpriced.gridCostHourCount,0);
+  } finally {
+    db.close();
+    node.emit('close');
+    rmSync(userDir,{recursive:true,force:true});
+  }
+});
