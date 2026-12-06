@@ -26,7 +26,8 @@
     "y": 100,
     "wires": [
       [
-        "wallbox_archive_out"
+        "wallbox_archive_out",
+        "wallbox_control"
       ],
       []
     ]
@@ -66,5 +67,54 @@
     "wires": [
       []
     ]
+  },
+  {
+    "id": "wallbox_grid_in",
+    "type": "link in",
+    "z": "wallbox_flow",
+    "name": "Smartmeter · direkte Netzleistung",
+    "links": [
+      "wallbox_grid_out"
+    ],
+    "x": 110,
+    "y": 310,
+    "wires": [
+      [
+        "wallbox_control"
+      ]
+    ]
+  },
+  {
+    "id": "wallbox_control",
+    "type": "home-automation-wallbox-control",
+    "z": "wallbox_flow",
+    "name": "PCE · Netzbezug begrenzen",
+    "server": "wallbox_client",
+    "databasePath": "projects/NODE_RED_HOME_AUTOMATION_SOLAR/data/home-automation.sqlite",
+    "x": 340,
+    "y": 310,
+    "wires": [
+      [
+        "wallbox_toast"
+      ]
+    ]
+  },
+  {
+    "id": "wallbox_toast",
+    "type": "ui_toast",
+    "z": "wallbox_flow",
+    "name": "PCE · Lastregelung",
+    "x": 610,
+    "y": 310,
+    "wires": [],
+    "position": "top right",
+    "displayTime": "10",
+    "highlight": "",
+    "sendall": true,
+    "outputs": 0,
+    "ok": "OK",
+    "cancel": "",
+    "raw": false,
+    "topic": "Wallbox"
   }
 ]

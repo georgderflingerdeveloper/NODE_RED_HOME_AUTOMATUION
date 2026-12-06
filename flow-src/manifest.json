@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "flowFile": "flows.json",
-  "flowSha256": "c073aa4880a03b1523d76fda35fedc06f3f609364906a55c6bfa532967d04429",
+  "flowSha256": "94eda0c6f26980a7523211dde0dc827cf70313ac7839cf1a51aa6b1da1c2cf4c",
   "formatting": {
     "indent": 4,
     "trailingNewline": false
@@ -815,7 +815,11 @@
     "trouble_page",
     "trouble_popups",
     "trouble_test_inject",
-    "trouble_test_toast"
+    "trouble_test_toast",
+    "wallbox_grid_out",
+    "wallbox_grid_in",
+    "wallbox_control",
+    "wallbox_toast"
   ],
   "nodeFiles": {
     "7fa0f8f.5a71708": "configuration/nodes.json",
@@ -1391,6 +1395,7 @@
     "se_energy_totals_database_out": "flows/se-grid-power--tab_read_feedin/nodes.json",
     "smartmeter_read": "flows/se-grid-power--tab_read_feedin/nodes.json",
     "smartmeter_database_out": "flows/se-grid-power--tab_read_feedin/nodes.json",
+    "wallbox_grid_out": "flows/se-grid-power--tab_read_feedin/nodes.json",
     "c_hint": "flows/se-house-consumption-auto-sf--tab-fixsf/nodes.json",
     "read_win": "flows/se-house-consumption-auto-sf--tab-fixsf/nodes.json",
     "fn_autosf": "flows/se-house-consumption-auto-sf--tab-fixsf/nodes.json",
@@ -1609,6 +1614,9 @@
     "wallbox_read": "flows/wallbox--wallbox_flow/nodes.json",
     "wallbox_archive_out": "flows/wallbox--wallbox_flow/nodes.json",
     "wallbox_dashboard": "flows/wallbox--wallbox_flow/nodes.json",
+    "wallbox_grid_in": "flows/wallbox--wallbox_flow/nodes.json",
+    "wallbox_control": "flows/wallbox--wallbox_flow/nodes.json",
+    "wallbox_toast": "flows/wallbox--wallbox_flow/nodes.json",
     "weather_comment": "flows/wetter--weather_flow/nodes.json",
     "weather_hourly_reindlmuehl": "flows/wetter--weather_flow/nodes.json",
     "weather_build_request": "flows/wetter--weather_flow/nodes.json",
@@ -1883,7 +1891,7 @@
     "flows/se-grid-power--tab_read_feedin/functions/netzleistung-aufteilen-import-einspeisung.js": "e0e40830c27ae870adf8bd8c2c2b724d9ef1e405660772515e853652b23fd521",
     "flows/se-grid-power--tab_read_feedin/functions/parse-solaredge-meter-energy-totals.js": "67cd7e0fce08aa4b84f10d61ff8457ca5edec53d604995417a72a7451fe1128f",
     "flows/se-grid-power--tab_read_feedin/functions/solaredge-meter-offline-sichere-nullwerte.js": "4389b20908d64a47af787541c3b2b0f38510d1cf773058b257cab7a6554ae762",
-    "flows/se-grid-power--tab_read_feedin/nodes.json": "7dd1620b746d89bede122c48b4646814d02df3bf2402dc4c768ea219705d882b",
+    "flows/se-grid-power--tab_read_feedin/nodes.json": "eedfda4c54682b72ab6ea8c8a210e063948e893a2ff7a0a279b0015cc361fec7",
     "flows/se-house-consumption-auto-sf--tab-fixsf/functions/auto-sf-skalieren-houseconsumptionwatt.js": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "flows/se-house-consumption-auto-sf--tab-fixsf/nodes.json": "774d2850e64453c6164ab072f6867d2896934ddb3e8faeb9d48f1569c75b2b61",
     "flows/section-kitchen-worker-phidget-hub5000-io--f1a0phidgetworker/functions/16-di-inputs.js": "dcf43a98ff40a86018dbf83f3daeefd585c11d957e80443fffd3e457298d3802",
@@ -1958,8 +1966,8 @@
     "flows/troubleshoot--troubleshoot_flow/templates/trouble-global.html": "8eddd5a55d4107a91647f456eb6bf6c66400591476755f3a901e3058164b54d1",
     "flows/troubleshoot--troubleshoot_flow/templates/trouble-panel.html": "3bd2d2bc5b58d659f3749d584f9c33ebe45d1dbb200631d836439196b5ecb608",
     "flows/unit-tests--3a481bd8.00eb44/nodes.json": "26c3fe1742fccb8ae51635b777cfe47bab2e537adb09eabc7b28a2ade54d6d71",
-    "flows/wallbox--wallbox_flow/nodes.json": "815564566ebc0502f219700a3567773d94c05d5d73745b117ef1351381a8c3a2",
-    "flows/wallbox--wallbox_flow/templates/wallbox.html": "30f6bc26f5d43aca9608a66359c1f1ec1d2b1cbacffbe9d6492748e0ced2708a",
+    "flows/wallbox--wallbox_flow/nodes.json": "5e126ff356473aca3dd19fa16b621b89cba70cfe8a0b4d2e447aaba8cc8d943e",
+    "flows/wallbox--wallbox_flow/templates/wallbox.html": "2da1c07e64c462482c4d137615964e8088a065e1b37aa208f8165cdfff39c35a",
     "flows/wetter--weather_flow/functions/sicherer-ausfall-wetterwerte-auf-0.js": "fcd6bbc160397ddff846e45fda885f967dc1f8d08ee2d91f986c10d3c84cd9d2",
     "flows/wetter--weather_flow/functions/wetter-konfiguration-reindlmuhl.js": "7c2f8a3ca2e28b2d5b6d89d28660c9b2f7467776b33b85ae8617f93ec61bff26",
     "flows/wetter--weather_flow/functions/wetterdaten-fur-automatisierung-bereitstellen.js": "11349f9adf4b841d68609382322c429b9535509232c02733726b43b15147a7b1",

@@ -5,6 +5,8 @@
 .wb-plug[data-plug="connected"] .wb-socket { transform:translateX(-5px); }
 .wb-plug[data-plug="connected"] .wb-connector { transform:translateX(5px); }
 .wb-plug small { display:block; font-weight:normal; }
+.wb-confirm {max-width:min(26rem,85vw);background:var(--gh-surface,#25333c);color:var(--gh-text,#fff);border:1px solid currentColor;border-radius:8px;padding:1rem;}
+.wb-confirm::backdrop {background:#0009;}
 </style>
 <section class="gh-meter gh-wallbox" id="wallbox-{{$id}}">
  <div class="wb-statusline"><div class="meter-status" role="status" ng-class="connection.state">{{statusLabels[connection.state]}}</div>
@@ -17,6 +19,26 @@
   <i class="fa fa-question-circle fa-2x" aria-hidden="true" ng-if="plug()==='unknown'"></i>
   <div><strong>{{plugLabels[plug()]}}</strong><small ng-if="connection.state==='online' && sample">{{states[sample.state]}}</small></div>
  </div>
+ <h3>Ladesteuerung · 10 kW Netzbezug</h3>
+ <p>Regelziel 9 kW. Ab 9,5 kW fordert die PCE-Steuerung eine Ladepause an.</p>
+ <p role="status" ng-if="ctrl"><strong>{{ctrl.reason}}</strong> · Netzbezug {{fmt(ctrl.watts===null?null:ctrl.watts/1000,'kW')}}<br>
+ Soll {{ctrl.target}} A · PCE-Quittung {{ctrl.confirmed===null?'ausstehend':ctrl.confirmed+' A'}}</p>
+ <p role="alert" ng-if="ctrl.error || ctrl.feedbackAlarm">{{ctrl.error || 'Abweichung zwischen Stromangebot und Vorgabe'}}</p>
+ <div class="meter-controls">
+  <button type="button" ng-click="askControl('stop')" ng-disabled="!ctrl || ctrl.stopped || sending">Laden stoppen</button>
+  <button type="button" ng-click="askControl('start')" ng-disabled="!ctrl.stopped || sending">Laden starten</button>
+  <button type="button" ng-click="askControl('overrule')" ng-disabled="!ctrl || ctrl.stopped || ctrl.cap===null || sending">Overrule</button>
+ </div>
+ <dialog aria-label="Ladesteuerung bestätigen" class="wb-confirm">
+  <p>{{confirmText}}</p><div class="meter-controls">
+   <button type="button" ng-click="cancelControl()" autofocus>Abbrechen</button>
+   <button type="button" ng-click="applyControl()">Bestätigen</button>
+  </div>
+ </dialog>
+ <p role="status" ng-if="controlNotice">{{controlNotice}}</p>
+ <details ng-if="ctrl"><summary>Regelprotokoll · letzte 25 Einträge</summary>
+  <ul><li ng-repeat="e in ctrl.events track by e.id">{{when(e.at)}} · {{e.message}} · {{fmt(e.grid_w===null?null:e.grid_w/1000,'kW')}}</li></ul>
+ </details>
  <div class="meter-grid wb-grid">
   <div class="meter-value">Ladeleistung · 1-min-Mittel<strong>{{fmt(sample.power_kw,'kW')}}</strong></div>
   <div class="meter-value">Energie am Wallboxzähler<strong>{{fmt(sample.energy_kwh,'kWh')}}</strong></div>
@@ -96,6 +118,33 @@
 </section>
 <script>
 (function(scope){
+ const controlUrl='/home-automation/wallbox/control';
+ const dialog=()=>document.getElementById('wallbox-'+scope.$id).querySelector('.wb-confirm');
+ let pending,controlSeq=0;
+ scope.askControl=action=>{
+  pending={action,revision:scope.ctrl.revision,confirmed:true};
+  scope.confirmText={stop:'Laden bis zum manuellen Start stoppen?',start:'Laden bei ausreichender Netzreserve starten? Ohne angestecktes Fahrzeug wird der nächste Anschluss freigegeben.',
+   overrule:'Schutzbegrenzung aufheben? Die Steuerung prüft die Netzreserve und berechnet den erlaubten Strom neu.'}[action];
+  dialog().showModal();
+ };
+ scope.cancelControl=()=>{pending=null;dialog().close();};
+ async function refreshControl(body){
+  const seq=++controlSeq;
+  try{
+   const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'};
+   const res=await fetch(controlUrl,options),data=await res.json();
+   if(!res.ok)throw Error(data.error || 'Ladesteuerung nicht erreichbar.');
+   if(seq===controlSeq && !scope.$$destroyed)scope.$evalAsync(()=>{scope.ctrl=data;if(body)scope.controlNotice=data.reason;});
+  }catch(e){if(!scope.$$destroyed && seq===controlSeq)scope.$evalAsync(()=>{
+   if(!body)scope.ctrl=null;
+   scope.controlNotice=e.message;
+  });}
+ }
+ scope.applyControl=async()=>{
+  if(!pending || scope.sending)return;
+  const body=pending;scope.cancelControl();scope.sending=true;
+  try{await refreshControl(body);}finally{if(!scope.$$destroyed)scope.$evalAsync(()=>scope.sending=false);}
+ };
  scope.groups={
   power:{label:'Mittlere Ladeleistung',unit:'kW',lines:['Ladeleistung · 1-min-Mittel']},
   energy:{label:'Energie am Wallboxzähler',unit:'kWh',lines:['Ladeenergie am Gerätezähler']},
@@ -146,6 +195,7 @@
  };
  import('/home-automation/meter-trend.mjs').then(({initMeterTrend})=>{
   initMeterTrend(scope,'wallbox','power',15000,data=>{
+   if(!scope.sending)refreshControl();
    scope.billPeriod=data.periods.find(p=>p.type===data.period);
   },()=>{
    const query={period:scope.period};
