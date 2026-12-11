@@ -7,6 +7,12 @@ const projectRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRedUserDirectory = process.env.NODE_RED_USER_DIR || join(homedir(), ".node-red");
 const targetDirectory = join(nodeRedUserDirectory, "nodes");
 const files = [
+  "home-automation-tv.js",
+  "home-automation-tv.html",
+  "fire-tv.cjs",
+  "fire-tv-discovery.cjs",
+  "fire-tv-remote-lock.cjs",
+  "fire-tv-remote-lock-arm",
   "home-automation-light-profile.js",
   "home-automation-light-profile.html",
   "light-profile-curve.cjs",

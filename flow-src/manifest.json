@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "flowFile": "flows.json",
-  "flowSha256": "d24dafc5fe607a9b3d3584fe1cb2acd69f4af0089d8b334fac0b435b2cc6598b",
+  "flowSha256": "4ee6512cd4b5ce358cd63e1477508a782f9edd16912f86d4eb3c649143524507",
   "formatting": {
     "indent": 4,
     "trailingNewline": false
@@ -816,6 +816,11 @@
     "trouble_popups",
     "trouble_test_inject",
     "trouble_test_toast",
+    "tv_control_flow",
+    "tv_control_tab",
+    "tv_control_group",
+    "tv_cube",
+    "tv_control_panel",
     "wallbox_grid_out",
     "wallbox_grid_in",
     "wallbox_control",
@@ -997,6 +1002,9 @@
     "troubleshoot_flow": "configuration/nodes.json",
     "troubleshoot_tab": "configuration/nodes.json",
     "troubleshoot_group": "configuration/nodes.json",
+    "tv_control_flow": "configuration/nodes.json",
+    "tv_control_tab": "configuration/nodes.json",
+    "tv_control_group": "configuration/nodes.json",
     "956c65fc.759a28": "flows/anteroom-gallery-up--732a823b.6349dc/nodes.json",
     "f4f718ca.73ad78": "flows/anteroom-gallery-up--732a823b.6349dc/nodes.json",
     "5e8c7091.07116": "flows/boiler--15e47868.0e5ea8/nodes.json",
@@ -1613,6 +1621,8 @@
     "trouble_popups": "flows/troubleshoot--troubleshoot_flow/nodes.json",
     "trouble_test_inject": "flows/troubleshoot--troubleshoot_flow/nodes.json",
     "trouble_test_toast": "flows/troubleshoot--troubleshoot_flow/nodes.json",
+    "tv_cube": "flows/tv-control--tv_control_flow/nodes.json",
+    "tv_control_panel": "flows/tv-control--tv_control_flow/nodes.json",
     "78be8f10.9c6a": "flows/unit-tests--3a481bd8.00eb44/nodes.json",
     "2183351f.2e2b0a": "flows/unit-tests--3a481bd8.00eb44/nodes.json",
     "e761c1d4.6ca24": "flows/unit-tests--3a481bd8.00eb44/nodes.json",
@@ -1744,7 +1754,7 @@
     "wetter/wetterubersicht-nach-verbindung-aktualisieren.js": "1e3c1f44ce967ff2c27085e22af79286e12f3c5f98c9d4a1d28efb35bb05eb7c"
   },
   "generatedFiles": {
-    "configuration/nodes.json": "cf7774fff0f0723901a0c64748fcb843c255bb2a398e4254d6d4f2075c0ade31",
+    "configuration/nodes.json": "dfa4e1a06bb7dbd6af531156106e061c52dbbfe316ab1a8e91384bd25bb45e9f",
     "flows/anteroom-gallery-up--732a823b.6349dc/functions/light-command-anteroom-gallery-up.js": "03d90c9ae5768b658098191616709be92526b284990751e5981337f637889ab7",
     "flows/anteroom-gallery-up--732a823b.6349dc/nodes.json": "a67d5f2072c2204afb283455c93d31115c1087e3c7de7428e5220de663616910",
     "flows/boiler--15e47868.0e5ea8/functions/boiler-command.js": "8a60a0a2d0e4075c3458ca89b1f6b8bad2e071c82007c3d192a83b3d39c16e0e",
@@ -1974,6 +1984,8 @@
     "flows/troubleshoot--troubleshoot_flow/nodes.json": "694e517cdd70c2bad7aae689d5b5410352a5ecccef119d10e93b6e55e0210da2",
     "flows/troubleshoot--troubleshoot_flow/templates/trouble-global.html": "8eddd5a55d4107a91647f456eb6bf6c66400591476755f3a901e3058164b54d1",
     "flows/troubleshoot--troubleshoot_flow/templates/trouble-panel.html": "3bd2d2bc5b58d659f3749d584f9c33ebe45d1dbb200631d836439196b5ecb608",
+    "flows/tv-control--tv_control_flow/nodes.json": "3c3657b353077980f96492617558887b6d692d8ce8a6bbd4fb39316993636649",
+    "flows/tv-control--tv_control_flow/templates/tv.html": "450959f5677262ac4ccaf2b63d3b5eac37a73d9af7cfe5ccdb92f95cee73a4c0",
     "flows/unit-tests--3a481bd8.00eb44/nodes.json": "26c3fe1742fccb8ae51635b777cfe47bab2e537adb09eabc7b28a2ade54d6d71",
     "flows/wallbox--wallbox_flow/nodes.json": "5e126ff356473aca3dd19fa16b621b89cba70cfe8a0b4d2e447aaba8cc8d943e",
     "flows/wallbox--wallbox_flow/templates/wallbox.html": "2da1c07e64c462482c4d137615964e8088a065e1b37aa208f8165cdfff39c35a",

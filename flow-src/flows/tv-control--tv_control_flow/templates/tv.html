@@ -1,0 +1,92 @@
+<section class="gh-tv-panel" aria-label="Fire TV Cube">
+ <nav aria-label="TV-Bereiche">
+  <button type="button" ng-repeat="page in pages" ng-class="{selected:ui.page===page}" ng-attr-aria-current="{{ui.page===page?'page':undefined}}" ng-click="open(page)">{{page}}</button>
+ </nav>
+ <div class="tv-view" ng-if="ui.page==='Fernbedienung'">
+  <h3>Fernseher</h3>
+  <div class="tv-power"><button class="tv-on" ng-click="run('on')" ng-disabled="t.busy"><i aria-hidden="true" class="fa fa-power-off"></i> TV ein</button><button ng-click="run('off')" ng-disabled="t.busy">TV aus</button></div>
+  <h3>Programme starten</h3>
+  <button class="tv-play" ng-repeat="f in t.favorites" ng-if="f.type!=='leer'" ng-disabled="t.busy" ng-click="run('play',f.id)"><i aria-hidden="true" class="fa fa-play"></i>{{f.name}}</button>
+  <button ng-if="t && !hasFavorites" ng-click="open('Favoriten')">Ersten Favoriten zuordnen</button>
+  <div class="tv-view" ng-if="t.remoteLock">
+   <h3>Cube-Fernbedienung sperren</h3>
+   <div class="tv-view" ng-if="t.remoteLock.phase==='free'">
+    <label>Dauer<select ng-model="ui.minutes" ng-options="m as (m + ' Minuten') for m in [15,30,60]"></select></label>
+    <button class="tv-primary" ng-disabled="t.busy" ng-click="send({topic:'tv/control',payload:{action:'lock',minutes:ui.minutes}})">Fernbedienung sperren</button>
+   </div>
+   <p role="status" ng-switch="t.remoteLock.phase">
+    <span ng-switch-when="starting">Sperre wird am Cube eingerichtet …</span>
+    <span ng-switch-when="locked">Gesperrt bis {{t.remoteLock.until | date:'HH:mm'}} Uhr.</span>
+    <span ng-switch-when="waiting">Sperre bis {{t.remoteLock.until | date:'HH:mm'}} Uhr vorgemerkt. Der Cube wartet auf die Fernbedienung.</span>
+    <span ng-switch-when="releasing">Fernbedienung wird freigegeben …</span>
+    <span ng-switch-when="uncertain">{{t.remoteLock.detail}} Die Sperrzeit endet spätestens um {{t.remoteLock.until | date:'HH:mm'}} Uhr.</span>
+    <span ng-switch-when="free">{{t.remoteLock.detail || 'Fernbedienung frei.'}}</span>
+   </p>
+   <button ng-if="['locked','waiting','starting','releasing'].includes(t.remoteLock.phase)" ng-disabled="t.remoteLock.phase==='releasing'" ng-click="run('unlock')">Jetzt freigeben</button>
+  </div>
+ </div>
+ <div class="tv-view" ng-if="ui.page==='Favoriten' && t">
+  <h3>Favorit zuordnen</h3>
+  <label>Speicherplatz<select ng-model="ui.slot" ng-options="f.id as f.name for f in t.favorites" ng-change="edit()"></select></label>
+  <label>Beschriftung<input maxlength="32" ng-model="ui.draft.name"></label>
+  <label>Startziel<select ng-model="ui.draft.type"><option value="zib">Aktuelle ZIB 1 auf ORF ON</option><option value="link">Programmlink</option><option value="app">Installierte App</option><option value="leer">Unbelegt</option></select></label>
+  <label ng-if="ui.draft.type==='link'">Programmlink (HTTPS)<input type="text" inputmode="url" ng-model="ui.draft.value"></label>
+  <label ng-if="ui.draft.type==='app'">App-Paket<input ng-model="ui.draft.value" list="gh-cube-apps"><datalist id="gh-cube-apps"><option ng-repeat="app in t.apps" value="{{app}}"></option></datalist></label>
+  <button ng-if="ui.draft.type==='app'" ng-disabled="t.busy" ng-click="run('apps')">Apps vom Cube laden</button>
+  <p>Sprachziel für diesen Platz <strong>{{ui.slot==='zib'?'ZIB':'TV Favorit '+ui.slot}}</strong></p>
+  <button class="tv-primary" ng-disabled="t.busy" ng-click="send({topic:'tv/favorite',payload:ui.draft})">Favorit speichern</button>
+ </div>
+ <div class="tv-view" ng-if="ui.page==='Verbindung' && t">
+  <h3>Fire TV Cube im Hausnetz</h3>
+  <p>Gespeicherte Adresse <strong>{{t.address}}</strong><br>Letzte Verbindungsprüfung <strong>{{t.connection}}</strong></p>
+  <button class="tv-primary" ng-disabled="t.busy" ng-click="run('discover')">Cube in Starlink und TP-Link suchen</button>
+  <button ng-disabled="t.busy" ng-click="run('check')">Gespeicherte Adresse prüfen</button>
+  <details><summary>Adresse manuell ändern</summary>
+   <label>IPv4-Adresse<input ng-model="ui.address" type="text" spellcheck="false" inputmode="decimal"></label>
+   <button ng-disabled="t.busy" ng-click="send({topic:'tv/address',payload:{address:ui.address}})">Adresse speichern</button>
+  </details>
+ </div>
+ <p class="tv-notice" role="status" ng-if="t.notice">{{t.notice}}</p>
+</section>
+<style>
+html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-id="tv_control_group"].visible){box-sizing:border-box;width:100%!important;max-width:42rem;margin:auto;padding:8px 12px 24px;height:auto!important;min-height:0!important}
+#nr-dashboard ui-card-panel[node-id="tv_control_group"].visible,#nr-dashboard ui-card-panel[node-id="tv_control_group"] .nr-dashboard-cardpanel,#nr-dashboard ui-card-panel[node-id="tv_control_group"] .nr-dashboard-cardcontainer,#nr-dashboard md-card[node-id="tv_control_panel"]{position:relative!important;inset:auto!important;transform:none!important;box-sizing:border-box;width:100%!important;max-width:100%!important;height:auto!important;margin:0!important}
+#nr-dashboard md-card[node-id="tv_control_panel"]{display:block;padding:0;overflow:visible}
+.gh-tv-panel{display:grid;gap:16px;box-sizing:border-box;min-width:0;padding:clamp(10px,2vw,22px);color:var(--gh-text);font:400 16px/1.45 system-ui,sans-serif}
+.gh-tv-panel nav,.gh-tv-panel .tv-power{display:flex;gap:6px;flex-wrap:wrap}
+.gh-tv-panel button,.gh-tv-panel input,.gh-tv-panel select,.gh-tv-panel summary{min-height:44px;box-sizing:border-box;font:inherit}
+.gh-tv-panel button,.gh-tv-panel input,.gh-tv-panel select{padding:8px 12px;background:var(--gh-control,#444);color:var(--gh-text,#fff);border:1px solid var(--gh-border,#888);border-radius:7px;min-width:0;max-width:100%}
+.gh-tv-panel button,.gh-tv-panel summary{cursor:pointer}
+.gh-tv-panel nav button{flex:1 1 auto;font-size:.94em;padding:6px}
+.gh-tv-panel nav .selected{box-shadow:inset 0 -3px var(--gh-area-accent,#8dcafa);font-weight:700}
+.gh-tv-panel .tv-view{display:grid;gap:10px;min-width:0}
+.gh-tv-panel h3,.gh-tv-panel p{margin:0}
+.gh-tv-panel h3{font-size:1.12em;line-height:1.4}
+.gh-tv-panel .tv-power button{flex:1;min-height:54px;font-weight:650}
+.gh-tv-panel .tv-power+h3{margin-top:8px}
+.gh-tv-panel .tv-primary,.gh-tv-panel .tv-on{border-color:var(--gh-area-accent,#8dcafa)}
+.gh-tv-panel .tv-play{text-align:left;font-weight:600}
+.gh-tv-panel .fa{margin-right:.45em}
+.gh-tv-panel label{display:grid;gap:4px}
+.gh-tv-panel select,.gh-tv-panel input,.gh-tv-panel details button{width:100%}
+.gh-tv-panel summary{padding:10px 0}
+.gh-tv-panel details label{margin-bottom:8px}
+.gh-tv-panel .tv-notice{border-top:1px solid var(--gh-border,#888);padding-top:12px;overflow-wrap:anywhere}
+.gh-tv-panel button:disabled{opacity:.6;cursor:wait}
+</style>
+<script>
+(function(scope){
+ scope.pages=['Fernbedienung','Favoriten','Verbindung'];
+ scope.ui={page:scope.pages[0],slot:'zib',minutes:30};
+ scope.edit=function(){const item=scope.t?.favorites.find(f=>f.id===scope.ui.slot);if(item)scope.ui.draft=Object.assign({},item);};
+ scope.open=function(page){scope.ui.page=page;if(page==='Favoriten')scope.edit();if(page==='Verbindung')scope.ui.address=scope.t?.address;};
+ scope.run=function(action,id){scope.send({topic:'tv/control',payload:{action:action,id:id}});};
+ scope.$watch('msg',function(m){
+   if(m?.topic!=='tv/state')return;
+   if(scope.ui.address===undefined || scope.ui.address===scope.t?.address)scope.ui.address=m.payload.address;
+   scope.t=m.payload;scope.hasFavorites=scope.t.favorites.some(f=>f.type!=='leer');
+   if(!scope.ui.draft)scope.edit();
+ });
+ scope.send({topic:'tv/read'});
+})(scope);
+</script>

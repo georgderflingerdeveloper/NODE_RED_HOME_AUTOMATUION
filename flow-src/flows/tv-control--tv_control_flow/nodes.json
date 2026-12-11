@@ -1,0 +1,39 @@
+[
+  {
+    "id": "tv_cube",
+    "type": "home-automation-tv",
+    "z": "tv_control_flow",
+    "name": "Fire TV Cube",
+    "x": 420,
+    "y": 100,
+    "wires": [
+      [
+        "tv_control_panel"
+      ]
+    ]
+  },
+  {
+    "id": "tv_control_panel",
+    "type": "ui_template",
+    "z": "tv_control_flow",
+    "name": "TV bedienen",
+    "group": "tv_control_group",
+    "order": 1,
+    "width": "8",
+    "height": "0",
+    "format": {
+      "$flowSource": "flows/tv-control--tv_control_flow/templates/tv.html"
+    },
+    "storeOutMessages": false,
+    "resendOnRefresh": false,
+    "fwdInMessages": false,
+    "templateScope": "local",
+    "x": 160,
+    "y": 100,
+    "wires": [
+      [
+        "tv_cube"
+      ]
+    ]
+  }
+]

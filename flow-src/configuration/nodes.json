@@ -3044,5 +3044,31 @@
     "disp": false,
     "width": "12",
     "collapse": false
+  },
+  {
+    "id": "tv_control_flow",
+    "type": "tab",
+    "label": "TV",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "tv_control_tab",
+    "type": "ui_tab",
+    "name": "TV",
+    "icon": "live_tv",
+    "order": 32,
+    "disabled": false,
+    "hidden": false
+  },
+  {
+    "id": "tv_control_group",
+    "type": "ui_group",
+    "name": "Fire TV Cube",
+    "tab": "tv_control_tab",
+    "order": 1,
+    "disp": true,
+    "width": "8",
+    "collapse": false
   }
 ]

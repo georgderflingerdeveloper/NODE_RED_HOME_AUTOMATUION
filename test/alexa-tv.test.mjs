@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import tv from '../nodes/fire-tv.cjs';
+
+test('Cube-Prüfung und getrennte Ein-/Aus-Tasten adressieren nur das zugeordnete Modell',async()=>{
+    assert.throws(()=>tv.address('8.8.8.8'));
+    assert.throws(()=>tv.address('192.168.1.999'));
+    const calls=[];
+    const cube=tv.cube('192.168.1.240',async(_cmd,args)=>{
+        calls.push(args);
+        return {stdout:args.at(-1).includes('getprop')?'AFTGAZL':''};
+    });
+    await cube.verify();await cube.power(true);await cube.power(false);
+    assert.ok(calls.some(c=>c.at(-1).includes('KEYCODE_WAKEUP')));
+    assert.ok(calls.some(c=>c.at(-1).includes('KEYCODE_SLEEP')));
+    assert.ok(calls.every(c=>c.includes('192.168.1.240:5555')));
+    await assert.rejects(tv.cube('192.168.1.240',async()=>({stdout:'Anderes Modell'})).verify(),/Modell/);
+});
+test('Favoriten akzeptieren nur App-Pakete und HTTPS-Links. ZIB folgt der aktuellen ORF-Ausgabe.',async()=>{
+    assert.throws(()=>tv.favorite({id:'zib',name:'Test',type:'app',value:'bad; input keyevent 26'}));
+    assert.throws(()=>tv.favorite({id:'zib',name:'Test',type:'link',value:'file:///etc/passwd'}));
+    const item=tv.favorite({id:'zwei',name:'Film',type:'link',value:"https://example.org/movie?a=b&c=x'y"});
+    const calls=[];
+    const cube=tv.cube('192.168.1.240',async(_cmd,args)=>{calls.push(args.at(-1));return {stdout:'Status: ok'};});
+    await cube.play(item);assert.match(calls.at(-1),/android\.intent\.action\.VIEW/);
+    assert.match(calls.at(-1),/x'\\''y/);
+    const request=async url=>url.startsWith('https://tv.orf.at')?
+        {ok:true,text:async()=>'<h2 id="title-last-broadcast"></h2><div data-ppid="12345678-1234-1234-1234-123456789abc">'}:
+        {ok:true,json:async()=>({episode:{id:'12345',title:'ZIB 1 vom Sonntag'}})};
+    assert.equal(await tv.latestZib(request),'https://on.orf.at/video/12345/zib-1');
+});
+
+test('Cube-Suche verwendet nur Gerätebeschreibungen des antwortenden Geräts im jeweiligen Hausnetz', async()=>{
+    const {descriptionUrl}=await import('../nodes/fire-tv-discovery.cjs');
+    const packet=url=>Buffer.from('HTTP/1.1 200 OK\r\nLOCATION: '+url+'\r\nST: dial\r\n');
+    const local='192.168.1.236', peer='192.168.1.123';
+    assert.equal(descriptionUrl(packet('http://'+peer+':8009/desc'),peer,local).hostname,peer);
+    assert.equal(descriptionUrl(packet('http://192.168.0.123/desc'),'192.168.0.123',local),undefined);
+    assert.equal(descriptionUrl(packet('http://127.0.0.1/desc'),peer,local),undefined);
+    assert.equal(descriptionUrl(packet('http://user@'+peer+'/desc'),peer,local),undefined);
+});
+test('Cube-Suche berücksichtigt beide Hausnetze, prüft Name und Modell und meldet Mehrdeutigkeit', async () => {
+    const {findCube} = await import('../nodes/fire-tv-discovery.cjs');
+    const interfaces = Object.fromEntries(['192.168.0.149','192.168.1.236','172.17.0.1'].map((address, i) =>
+        ['netz' + i, [{address, family:'IPv4'}]]));
+    const cubeIp = '192.168.0.124', otherIp = '192.168.1.50';
+    const searched = [];
+    async function search(address) {
+        searched.push(address);
+        const ip = address.startsWith('192.168.0.') ? cubeIp : otherIp;
+        return new Map([[ip, ip]]);
+    }
+    function description(name, model) {
+        return {ok:true, text:async () => '<friendlyName>' + name + '</friendlyName><modelName>' + model + '</modelName>'};
+    }
+    const match = description('Georgs Fire TV Cube', 'AFTGAZL');
+    for (const other of [description('TV', 'AFTGAZL'), description('Georgs Fire TV Cube', 'Echo')]) {
+        searched.length = 0;
+        assert.equal(await findCube(interfaces, search, async ip => ip === cubeIp ? match : other), cubeIp);
+        assert.deepEqual(searched.sort(), ['192.168.0.149', '192.168.1.236']);
+    }
+    await assert.rejects(findCube(interfaces, search, async () => match), /Mehrere/);
+    const oneNetwork = async address => {
+        if (address.startsWith('192.168.1.')) throw Error('Schnittstelle getrennt');
+        return search(address);
+    };
+    assert.equal(await findCube(interfaces, oneNetwork, async () => match), cubeIp);
+    await assert.rejects(findCube({}, search), /keine Verbindung/);
+});
+test('Cube meldet fehlende ADB-Freigabe und abgewiesenen Port getrennt', async()=>{
+    const verify=result=>tv.cube('192.168.1.240',async()=>({stdout:result})).verify();
+    await assert.rejects(verify('failed to authenticate'),/ADB-Freigabe/);
+    await assert.rejects(verify('failed: Connection refused'),/abgewiesen/);
+    await assert.rejects(verify('failed: No route to host'),/Keine ADB-Verbindung/);
+});
+
+test('Fernbedienungssperre meldet Schlafzustand, bestätigte Sperre und Freigabe vom Cube', async () => {
+    const {EventEmitter} = await import('node:events');
+    const {PassThrough} = await import('node:stream');
+    const {createRemoteLock} = await import('../nodes/fire-tv-remote-lock.cjs');
+    const child = Object.assign(new EventEmitter(), {
+        stdin:new PassThrough(), stdout:new PassThrough(), stderr:new PassThrough()
+    });
+    let args;
+    const lock = createRemoteLock(() => {}, (_adb, command) => { args = command; return child; });
+    try {
+        assert.throws(() => lock.start('192.168.0.124', 0), /Minuten/);
+        lock.start('192.168.0.124', 15);
+        assert.equal(args.at(-1), '900');
+        assert.equal(lock.state.phase, 'starting');
+        child.stdout.write('WAITING\n');
+        assert.equal(lock.state.phase, 'waiting');
+        child.stdout.write('LOCKED\n');
+        assert.equal(lock.state.phase, 'locked');
+        assert.throws(() => lock.start('192.168.0.124', 60), /läuft bereits/);
+        child.stdout.write('WAITING\nLOCKED\n');
+        lock.release();
+        assert.equal(lock.state.phase, 'releasing');
+        assert.equal(child.stdin.read().toString(), 'release\n');
+        child.stdout.write('RELEASED\n');
+        child.emit('close', 0);
+        assert.equal(lock.state.phase, 'free');
+    } finally { lock.close(); }
+});
