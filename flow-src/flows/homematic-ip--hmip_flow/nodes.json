@@ -53,7 +53,7 @@
     "z": "hmip_flow",
     "group": "hmip_ui_group",
     "name": "Homematic IP · Übersicht",
-    "order": 1,
+    "order": 2,
     "width": 24,
     "height": 0,
     "format": {
@@ -88,7 +88,7 @@
     "z": "hmip_flow",
     "group": "hmip_ui_group",
     "name": "Homematic IP · Live und historische Trends",
-    "order": 2,
+    "order": 3,
     "width": 24,
     "height": 0,
     "format": {
@@ -134,7 +134,7 @@
     "type": "exec",
     "z": "hmip_flow",
     "command": "/usr/bin/python3 /home/georgshomepc/Projekte/NODE_RED_HOME_AUTOMATUION/tools/homematic/reboot-homepc-hap.py",
-    "addpay": false,
+    "addpay": "payload",
     "append": "",
     "useSpawn": "false",
     "timer": "20",
@@ -145,7 +145,7 @@
     "y": 340,
     "wires": [
       [
-        "hmip_reboot_log"
+        "hmip_restart_state"
       ],
       [
         "hmip_reboot_log"
@@ -341,6 +341,75 @@
     "wires": [
       [
         "wz_room_io"
+      ]
+    ]
+  },
+  {
+    "id": "hmip_restart_ui",
+    "type": "ui_template",
+    "z": "hmip_flow",
+    "group": "hmip_ui_group",
+    "name": "Access Point · Neustart",
+    "order": 1,
+    "width": 24,
+    "height": 0,
+    "format": {
+      "$flowSource": "flows/homematic-ip--hmip_flow/templates/access-point-neustart.html"
+    },
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": false,
+    "templateScope": "local",
+    "className": "",
+    "x": 180,
+    "y": 400,
+    "wires": [
+      [
+        "hmip_restart_action"
+      ]
+    ]
+  },
+  {
+    "id": "hmip_restart_action",
+    "type": "function",
+    "z": "hmip_flow",
+    "name": "Neustartbedienung",
+    "func": {
+      "$flowSource": "flows/homematic-ip--hmip_flow/functions/select-restart-action--hmip_restart_action.js"
+    },
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 410,
+    "y": 400,
+    "wires": [
+      [
+        "hmip_reboot_exec"
+      ]
+    ]
+  },
+  {
+    "id": "hmip_restart_state",
+    "type": "change",
+    "z": "hmip_flow",
+    "name": "Neustartstatus anzeigen",
+    "rules": [
+      {
+        "t": "set",
+        "p": "topic",
+        "pt": "msg",
+        "to": "homematic-ip/restart/status",
+        "tot": "str"
+      }
+    ],
+    "x": 915,
+    "y": 400,
+    "wires": [
+      [
+        "hmip_restart_ui"
       ]
     ]
   }

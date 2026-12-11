@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "flowFile": "flows.json",
-  "flowSha256": "94eda0c6f26980a7523211dde0dc827cf70313ac7839cf1a51aa6b1da1c2cf4c",
+  "flowSha256": "d24dafc5fe607a9b3d3584fe1cb2acd69f4af0089d8b334fac0b435b2cc6598b",
   "formatting": {
     "indent": 4,
     "trailingNewline": false
@@ -819,7 +819,10 @@
     "wallbox_grid_out",
     "wallbox_grid_in",
     "wallbox_control",
-    "wallbox_toast"
+    "wallbox_toast",
+    "hmip_restart_ui",
+    "hmip_restart_action",
+    "hmip_restart_state"
   ],
   "nodeFiles": {
     "7fa0f8f.5a71708": "configuration/nodes.json",
@@ -1217,6 +1220,9 @@
     "hmip_scheduler_inventory": "flows/homematic-ip--hmip_flow/nodes.json",
     "wz_room_io": "flows/homematic-ip--hmip_flow/nodes.json",
     "wz_room_ui": "flows/homematic-ip--hmip_flow/nodes.json",
+    "hmip_restart_ui": "flows/homematic-ip--hmip_flow/nodes.json",
+    "hmip_restart_action": "flows/homematic-ip--hmip_flow/nodes.json",
+    "hmip_restart_state": "flows/homematic-ip--hmip_flow/nodes.json",
     "host_monitor_tick": "flows/hostrechner--host_monitor_flow/nodes.json",
     "host_monitor_collect": "flows/hostrechner--host_monitor_flow/nodes.json",
     "host_monitor_json": "flows/hostrechner--host_monitor_flow/nodes.json",
@@ -1652,7 +1658,8 @@
     "home/command-all.js": "ca9a3fc0569c7ee069f9aa664c41f1209a3c4809352a751f7a4723e3023e8e45",
     "home/hauslicht-verteilen.js": "5bc9dd89c28527d2361d09b0407947988547b12a7e162dd46b1ce106db10e4b0",
     "homematic-ip/geratewerte-und-status.js": "cb13e3bd5282eb86ce5317303fb2e5a1db6bc197e9d34076536d1d8a57cea568",
-    "homematic-ip/hap-offline-bestatigen.js": "40ed40c06bfad3b4e95e2f6eaf2ac0fd923add3712008902a604fbfa31706113",
+    "homematic-ip/hap-offline-bestatigen.js": "b58c2f392947c38d1552659a151409a61c9b201ea3adbb8cfefbaf6ac19989eb",
+    "homematic-ip/neustartbedienung.js": "3be2ac6a725842073a41eee743a3e15ccab572f129dc5779b1893179956db3b2",
     "kosten/aktuellen-awattar-tarif-aufbereiten.js": "07d5e27b8277d4380c14191483d17787f471915b7ab3187220909ddf6c4247cf",
     "kosten/route-cost-dashboard-request.js": "fce100c26f35445bad7a3ebb78f2f1cf5b40f6c3d595724a9849ecb06e7706d3",
     "light-anteroom-back/light-command-anteroom-back.js": "f84633faa6133fd98862c0ac8d3bcadef6498bf595db6af9be08925a7d733901",
@@ -1778,9 +1785,11 @@
     "flows/home--7fa0f8f.5a71708/nodes.json": "ec57486cb6aefe7f554ead3342b26cb33ff99370176d1446e991ce737ad4990b",
     "flows/home--7fa0f8f.5a71708/templates/alle-lichter.html": "d6d9893de0d4e7d0b15e3b1a691e6fd7c323c87dbd94fe5cc7cad14e27a27c88",
     "flows/home--7fa0f8f.5a71708/templates/clock-toolbar.html": "d4a3742b4b4191365c32ad860efd1d804f8b16b4eb5704c0679f4f3b5b8a09fd",
-    "flows/homematic-ip--hmip_flow/functions/check-hap-offline--hmip_reboot_check.js": "d325880b410bc7e12b19999402b90cdab538c5576354067538dfdc3d14abca97",
+    "flows/homematic-ip--hmip_flow/functions/check-hap-offline--hmip_reboot_check.js": "6449744acc96125b4f79121fd014748f82ed7190ff641c545f33d158527d3f37",
     "flows/homematic-ip--hmip_flow/functions/publish-device-snapshot--hmip_device_snapshot.js": "7a42912cea92deeed54408db703d4bee08fa4f71b05bb15391cc054eaf86fae6",
-    "flows/homematic-ip--hmip_flow/nodes.json": "2d3ee7a65e9bce557a6a32a8a70e056a25b5c64886e0220a5239a096af2ed2d1",
+    "flows/homematic-ip--hmip_flow/functions/select-restart-action--hmip_restart_action.js": "78b0a746002d3b873cbd229cd1929a8eaa7321d8466407e71c995671d8d0083a",
+    "flows/homematic-ip--hmip_flow/nodes.json": "34c48c1fa6815441c4713a000e2ff698d17a69e74e99740d2467cd87487a2739",
+    "flows/homematic-ip--hmip_flow/templates/access-point-neustart.html": "3af9ef07d9bb34c935da42e00571132253d0aaf259c76f8ff65624105fe613e8",
     "flows/homematic-ip--hmip_flow/templates/georgszimmer-homematic-temperatur.html": "1e0da991239a18d0236eb509e07ee4117ad5c93118175c7dd92513b3bc19c0aa",
     "flows/homematic-ip--hmip_flow/templates/homematic-ip-dashboard.html": "17ea8cac967ca9144992984d64f23df43136a77f6867f97f0fc4839dfddc82b7",
     "flows/homematic-ip--hmip_flow/templates/homematic-ip-trends.html": "eb5eb4ae70dffbc48ca60f4573d33bfe02bc86943b19128114862f9db5868f72",

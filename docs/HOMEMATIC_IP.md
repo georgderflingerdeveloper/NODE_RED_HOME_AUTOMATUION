@@ -70,18 +70,13 @@ als missing erhalten. Nach Neustart niemals sofort als aktuell markieren.
 UI-Suchtext/offene Zeilen bleiben bei Datenupdates erhalten (nicht browserübergreifend).
 Anzeigezeit im Browser in dessen lokaler Zeitzone; Zeitstempel als Unix-Millisekunden.
 
-## Automatischer HAP-Neustart auf dem Home-PC
+## Access Point im Dashboard neu starten
 
-Beim stündlichen Abruf löst eine frische ausdrückliche Offline-Meldung einen
-lokalen Neustartversuch aus. Bleibt der HAP offline, wird der Versuch bei
-weiteren bestätigten Offline-Meldungen frühestens nach einer Stunde wiederholt.
-Bei kürzeren Intervallen sind drei Offline-Meldungen über zwei Intervalle
-erforderlich. Online-Meldungen, Cloud-Fehler und Abfragelücken setzen diese Folge zurück.
-Der Helfer prüft, ob der HAP lokal antwortet und den Home-PC als Gateway nutzt.
-Zwischen Neustartbefehlen liegt auch über Node-RED-Neustarts hinweg mindestens
-eine Stunde. Der Flow protokolliert die Geräteantwort im Node-RED-Journal.
-Die Cloud-Autorisierung und der bereits eingerichtete lokale HAP-Zugang werden
-beide benötigt.
+Im Reiter **Homematic IP** steht **Homematic Access Point** oben in der Geräteübersicht. **Jetzt neu starten** fordert einen lokalen Neustart an. **Automatischer Neustart** ist anfangs eingeschaltet. Die Einstellung und das Ergebnis des letzten Versuchs bleiben nach einem Neustart von Node-RED erhalten. Die Karte zeigt die früheste Uhrzeit für einen weiteren Neustart.
+
+Bei einem Abrufabstand ab 30 Minuten genügt eine frische Cloud-Meldung, dass der HAP offline ist. Bei 15 oder 20 Minuten braucht die Automatik zwei solche Meldungen im Abfrageabstand, bei zehn Minuten drei. Ein Cloudfehler oder eine Online-Meldung setzt die Folge zurück. Abfragelücken beginnen eine neue Folge.
+
+Der lokale Helfer prüft den HAP und sein Gateway vor dem Befehl. Scheitert diese Prüfung, darf die Automatik beim nächsten bestätigten Offline-Bericht erneut prüfen. Manuelle und automatische Befehle teilen sich eine dauerhafte Stundensperre. Sie beginnt unmittelbar vor dem Versand und gilt auch bei ausbleibender Gerätebestätigung. Das Ergebnis erscheint auf der Karte und im Node-RED-Journal.
 
 ## Link-Schnittstellen
 

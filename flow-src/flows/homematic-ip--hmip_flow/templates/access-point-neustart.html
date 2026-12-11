@@ -1,0 +1,63 @@
+<style>
+.hmip-restart {padding: 10px 12px; color: var(--gh-text, inherit)}
+.hmip-restart h3 {margin: 0 0 8px}
+.hmip-restart .controls {display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px}
+.hmip-restart button, .hmip-restart label {min-height: 44px; font: inherit}
+.hmip-restart button {padding: 6px 14px; border: 1px solid var(--gh-border, #888); border-radius: 6px; background: var(--gh-control, #444); color: inherit; cursor: pointer}
+.hmip-restart button:disabled {opacity: .65; cursor: default}
+.hmip-restart label {display: inline-flex; align-items: center; gap: 6px; cursor: pointer}
+.hmip-restart input {width: 18px; height: 18px}
+.hmip-restart p {margin: 5px 0; overflow-wrap: anywhere}
+</style>
+<section class="hmip-restart" aria-label="Homematic Access Point">
+ <h3>Homematic Access Point</h3>
+ <div class="controls">
+  <button type="button" ng-click="restartHap()" ng-disabled="!control || pending || locked">Jetzt neu starten</button>
+  <label><input type="checkbox" ng-checked="control.enabled" ng-click="setAutomatic($event)" ng-disabled="!control || pending">Automatischer Neustart</label>
+ </div>
+ <p ng-if="control">Automatik {{control.enabled ? 'ein' : 'aus'}} · Startet den Access Point neu, wenn die Cloud ihn als offline bestätigt.</p>
+ <div role="status" aria-live="polite">
+  <p ng-if="pending || feedback">{{pending || feedback}}</p>
+  <p ng-if="control.last">{{control.last.source === 'auto' ? 'Automatisch' : 'Manuell'}} · {{control.last.at | date:'dd.MM. HH:mm:ss'}} · {{control.last.message}}</p>
+  <p ng-if="control.commandAt && !control.last">Letzter Neustartbefehl am {{control.commandAt | date:'dd.MM. HH:mm:ss'}}.</p>
+  <p ng-if="locked">Nächster Neustart ab {{control.retryAt | date:'HH:mm:ss'}} Uhr.</p>
+ </div>
+</section>
+<script>
+(function(scope) {
+ let unlockTimer;
+ scope.pending = 'Neustartstatus wird geladen …';
+ scope.restartHap = function() {
+  if (!scope.control || scope.pending || scope.locked) return;
+  scope.pending = 'Neustart wird angefordert …';
+  scope.send({topic: 'homematic-ip/restart/manual'});
+ };
+ scope.setAutomatic = function(event) {
+  const enabled = event.target.checked;
+  event.preventDefault();
+  if (!scope.control || scope.pending) return;
+  scope.pending = 'Einstellung wird gespeichert …';
+  scope.send({topic: 'homematic-ip/restart/automatic', payload: enabled});
+ };
+ scope.$watch('msg', function(msg) {
+  if (!msg || msg.topic !== 'homematic-ip/restart/status') return;
+  let state;
+  try { state = JSON.parse(msg.payload); } catch { state = null; }
+  scope.pending = '';
+  if (!state || typeof state.enabled !== 'boolean') {
+   scope.control = null;
+   scope.feedback = 'Neustartsteuerung nicht verfügbar.';
+   return;
+  }
+  if (scope.control && state.observedAt < scope.control.observedAt) return;
+  scope.control = state;
+  scope.feedback = state.notice;
+  clearTimeout(unlockTimer);
+  const remaining = state.retryAt - state.observedAt;
+  scope.locked = remaining > 0;
+  if (scope.locked) unlockTimer = setTimeout(() => scope.$evalAsync(() => {scope.locked = false;}), remaining);
+ });
+ scope.$on('$destroy', () => clearTimeout(unlockTimer));
+ scope.send({topic: 'homematic-ip/restart/get'});
+})(scope);
+</script>

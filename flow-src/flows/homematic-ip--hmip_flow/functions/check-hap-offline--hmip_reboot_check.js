@@ -10,17 +10,15 @@ const pollInterval = Number.isSafeInteger(intervalMs) && intervalMs >= 600_000 ?
 let offline = context.get("offline");
 if (offline && lastSuccess <= offline.last) return null;
 if (!offline || lastSuccess - offline.last > 1.5 * pollInterval) {
-    offline = { first: lastSuccess, count: 0, lastAttempt: null };
+    offline = { first: lastSuccess, count: 0 };
 }
 offline.last = lastSuccess;
 offline.count += 1;
 
-const confirmed = pollInterval >= 3_600_000 ||
-    (offline.count >= 3 && lastSuccess - offline.first >= 2 * pollInterval);
-const trigger = confirmed && (offline.lastAttempt == null || lastSuccess - offline.lastAttempt >= 3_600_000);
-if (trigger) offline.lastAttempt = lastSuccess;
+// Bei langen Abrufabständen ist bereits die erste ausdrückliche HAP-Meldung verwertbar.
+const requiredReports = Math.ceil(1_800_000 / pollInterval);
+const confirmed = offline.count >= requiredReports &&
+    lastSuccess - offline.first >= (requiredReports - 1) * pollInterval;
 context.set("offline", offline);
-if (!trigger) return null;
-
-node.warn("Cloud meldet HAP offline. Prüfe den lokalen Neustart.");
-return {};
+// The helper enforces the hour after a command. An unsuccessful LAN check can retry on the next fresh report.
+return confirmed ? {payload: "auto"} : null;
