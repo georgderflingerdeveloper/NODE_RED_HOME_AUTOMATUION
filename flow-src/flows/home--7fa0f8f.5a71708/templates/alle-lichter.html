@@ -4,11 +4,29 @@
     <button type="button" ng-disabled="memory.busy" ng-click="setLights(false)"><i class="fa fa-lightbulb-o" aria-hidden="true"></i>Alle Lichter aus</button>
     <button type="button" class="gh-restore" ng-disabled="!memory.available || memory.busy" ng-click="restore()"><i class="fa fa-lightbulb-o" aria-hidden="true"></i>Letzte Lichter wieder ein</button>
   </div>
-  <small role="status">{{memory.notice || '„Alle Lichter aus“ merkt sich die zuvor eingeschalteten Lichter mit Rückmeldung.'}}</small>
+  <div class="gh-lamp-keys gh-house-delay">
+    <label>Verzögerung
+      <select ng-model="delayMinutes" ng-options="n as (n + (n === 1 ? ' Minute' : ' Minuten')) for n in minuteOptions" ng-disabled="memory.busy || memory.offAt"></select>
+    </label>
+    <button type="button" ng-disabled="!memory || memory.busy || memory.offAt" ng-click="startDelay()"><i class="fa fa-clock-o" aria-hidden="true"></i>Alle Lichter verzögert aus</button>
+  </div>
+  <div class="gh-lamp-keys gh-house-delay" ng-if="memory.offAt">
+    <span role="status">Licht aus um <strong>{{memory.offAt | date:'HH:mm:ss'}}</strong> Uhr</span>
+    <button type="button" ng-click="send({topic:'house/lights/cancel-delay'})">Timer abbrechen</button>
+  </div>
+  <small ng-if="!memory.offAt" role="status">{{memory.notice || '„Alle Lichter aus“ merkt sich die zuvor eingeschalteten Lichter mit Rückmeldung.'}}</small>
   <div class="gh-live-list gh-house-live"><gh-room-live room="entry"></gh-room-live> <gh-room-live room="east"></gh-room-live> <gh-room-live room="west"></gh-room-live> <gh-room-live room="kitchen"></gh-room-live> <gh-room-live room="ante"></gh-room-live> <gh-room-live room="upper"></gh-room-live> <gh-room-live room="bath"></gh-room-live> <gh-room-live room="wc"></gh-room-live> <gh-room-live room="kid"></gh-room-live> <gh-room-live room="sissi"></gh-room-live></div>
 </section>
+<style>
+.gh-house-delay {margin-top:8px;align-items:stretch}
+.gh-house-delay label,.gh-house-delay span {align-self:center;min-width:0}
+.gh-house-delay select {display:block;box-sizing:border-box;width:100%;min-height:44px;background:var(--gh-control);color:var(--gh-text);border:1px solid var(--gh-border);border-radius:8px;padding:4px 8px;font:inherit}
+</style>
 <script>
 (function (scope) {
+  scope.minuteOptions = [1,2,3,4,5,6,7,8,9,10];
+  scope.delayMinutes = 1;
+  scope.startDelay = function () { scope.send({topic:'house/lights/delay',payload:scope.delayMinutes}); };
   scope.$watch('msg', function (msg) {
     if (msg && msg.topic === 'house/memory') scope.memory = msg.payload;
   });

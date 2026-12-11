@@ -3046,6 +3046,32 @@
     "collapse": false
   },
   {
+    "id": "alexa_control_flow",
+    "type": "tab",
+    "label": "ALEXA Control",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "alexa_control_tab",
+    "type": "ui_tab",
+    "name": "ALEXA Control",
+    "icon": "mic",
+    "order": 31,
+    "disabled": false,
+    "hidden": false
+  },
+  {
+    "id": "alexa_control_group",
+    "type": "ui_group",
+    "name": "Sprachsteuerung",
+    "tab": "alexa_control_tab",
+    "order": 1,
+    "disp": true,
+    "width": "8",
+    "collapse": false
+  },
+  {
     "id": "tv_control_flow",
     "type": "tab",
     "label": "TV",

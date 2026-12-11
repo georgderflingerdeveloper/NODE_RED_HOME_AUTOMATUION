@@ -1,0 +1,81 @@
+<section class="gh-voice-panel" aria-label="Alexa Control">
+  <p aria-live="polite">{{a.startupError || (a.paired ? 'GEORGSHOME · ' + controllerNames(a.controllers) : a.ready ? 'Noch nicht gekoppelt · TP-Link-Hausnetz' : 'Bridge startet …')}}</p>
+  <button class="md-button md-raised" ng-if="a.ready && !a.paired" ng-click="send({topic:'alexa/pair'})">Matter-Kopplungscode anzeigen</button>
+  <div ng-if="pairCode && !a.paired" class="gh-voice-pair">
+    <p>In der Alexa-App <b>Geräte → + → Gerät hinzufügen → Andere → Matter</b> öffnen. Am selben Handy den Zahlencode eingeben. Von einem zweiten Bildschirm kannst du den QR-Code scannen.</p>
+    <strong>{{pairCode}}</strong><img ng-src="{{pairQr}}" alt="Matter-Kopplungscode für GEORGSHOME">
+  </div>
+  <section class="gh-lounge-pair" aria-labelledby="gh-lounge-heading">
+    <h3 id="gh-lounge-heading">Wohnzimmer mit Alexa koppeln</h3>
+    <p>„Wohnzimmerbeleuchtung“ schaltet die in Node-RED konfigurierte Wohnzimmergruppe. Verbinde das iPhone zur Einrichtung mit demselben Hausnetz wie der Matter-fähige Echo. Die Bridge ist im TP-Link- und im Starlink-Netz auffindbar.</p>
+    <p ng-if="a.loungeControllers.length">Gekoppelt mit {{controllerNames(a.loungeControllers)}}</p>
+    <button class="md-button md-raised" ng-if="a.ready && !a.loungeControllers.length && !loungeCode" ng-disabled="loungeBusy" ng-click="loungeWindow('open')">QR-Code für Alexa anzeigen</button>
+    <div ng-if="loungeCode" class="gh-voice-pair">
+      <img ng-src="{{loungeCode.qr}}" alt="Matter-QR-Code für Wohnzimmerbeleuchtung">
+      <strong>{{loungeCode.code}}</strong>
+      <p>In der Alexa-App „Gerät hinzufügen“ und „Matter“ wählen. Am selben Handy „Ohne QR-Code einrichten“ wählen und den Zahlencode eingeben. Gültig bis {{loungeCode.expires | date:'HH:mm'}} Uhr.</p>
+      <button class="md-button" ng-disabled="loungeBusy" ng-click="loungeWindow('close')">Kopplungsfenster schließen</button>
+    </div>
+    <p role="status" ng-if="loungeError">{{loungeError}}</p>
+  </section>
+  <label><input type="checkbox" ng-checked="a.enabled" ng-click="send({topic:'alexa/enable',payload:!a.enabled})"> Sprachsteuerung freigeben</label>
+  <p><b>Alle Lichter verzögert ausschalten</b><br>„Alexa, schalte alle Lichter verzögert aus“ startet den Hauslicht-Timer für eine Minute. Alternativ „Alexa, schalte den Lichttimer ein“. „Alexa, schalte den Lichttimer aus“ bricht den Timer ab. Für „Alle Lichter aus verzögert“ oder „Alle Lichter verzögert aus“ in der Alexa-App eine Sprachroutine mit der Aktion „Lichttimer einschalten“ speichern.</p>
+  <p><b>Persönliche Alexa-Routinen</b><br>Für die Übertragung aus Node-RED steht kein Amazon-Freigabecode zur Verfügung.</p>
+  <p>„Computer, Galerie Szene ein“ am Cube oder „Alexa, Galerie Szene ein“ am Echo. „Galerie Szene aus“ stoppt den Effekt.</p>
+  <label>Galerie Szene
+    <select ng-model="galleryChoice" ng-change="send({topic:'alexa/learn',payload:{slot:'gallery',target:galleryChoice || null}})"
+      ng-options="r.id as (r.place+' · Lernlauf '+r.id) for r in a.learned"><option value="">Effekt aus den aktuellen Galerie-Einstellungen</option></select>
+  </label>
+  <p>Weitere Befehle anlernen: Sprachszene einem Ziel zuordnen. In der Alexa-App kann eine Routine einen eigenen Satz mit dem Einschalten dieser Sprachszene verbinden.</p>
+  <label ng-repeat="slot in ['scene1','scene2']">{{slot==='scene1'?'Sprachszene eins':'Sprachszene zwei'}}
+    <select ng-model="choice[slot]" ng-change="send({topic:'alexa/learn',payload:{slot:slot,target:choice[slot]}})"
+      ng-options="item.id as item.name for item in choices"></select>
+  </label>
+  <p>Für „alle Lichter aus“ die Routine mit der Aktion <b>Hauslicht ausschalten</b> anlegen. Für „ZIB starten“ die Aktion <b>ZIB einschalten</b> verwenden.</p>
+  <details><summary>Sprachziele ({{a.options.length}})</summary><ul><li ng-repeat="item in a.options">{{item.name}}</li></ul></details>
+  <p role="status">{{a.notice}}</p>
+</section>
+<style>
+.gh-voice-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;padding:.85rem;color:var(--gh-text);box-sizing:border-box}
+.gh-voice-panel p{margin:0}.gh-voice-panel label{display:block}.gh-voice-panel select{max-width:100%;padding:.45em;font:inherit;color:var(--gh-text);background:var(--gh-control,#444)}
+.gh-lounge-pair{display:grid;gap:.45rem}.gh-lounge-pair h3{margin:0}.gh-lounge-pair button{justify-self:start}
+.gh-voice-panel details ul{max-height:12rem;overflow:auto}
+.gh-voice-pair{display:grid;gap:6px}.gh-voice-pair strong{font-size:1.25em;letter-spacing:.08em}.gh-voice-pair img{width:165px;max-width:100%}
+html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-id="alexa_control_group"].visible){width:100%!important;max-width:42rem;margin:auto;height:auto!important;min-height:0!important}
+#nr-dashboard ui-card-panel[node-id="alexa_control_group"].visible,#nr-dashboard ui-card-panel[node-id="alexa_control_group"] .nr-dashboard-cardpanel,#nr-dashboard ui-card-panel[node-id="alexa_control_group"] .nr-dashboard-cardcontainer,#nr-dashboard md-card[node-id="alexa_control_panel"]{position:relative!important;inset:auto!important;transform:none!important;box-sizing:border-box;width:100%!important;height:auto!important;margin:0!important}
+</style>
+<script>
+(function(scope){
+ scope.choice={};
+ scope.controllerNames=function(ids){
+   const names={4937:'Apple Home',4996:'Apple-Schlüsselbund'};
+   return (ids || []).map(id=>names[id] || 'Matter-Hersteller '+id).join(', ');
+ };
+ let hideCode;
+ function clearLoungeCode(){clearTimeout(hideCode);scope.loungeCode=null;}
+ scope.$on('$destroy',clearLoungeCode);
+ scope.loungeWindow=async function(action){
+   if(scope.loungeBusy)return;
+   scope.loungeBusy=true;scope.loungeError='';
+   try{
+     const response=await fetch('/home-automation/alexa/wohnzimmer/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+     const result=await response.json();
+     if(!response.ok)throw Error(result.message || 'Anfrage fehlgeschlagen.');
+     clearLoungeCode();
+     if(action==='open' && !scope.a.loungeControllers.length && result.expires>Date.now()){
+       scope.loungeCode=result;
+       hideCode=setTimeout(()=>scope.$evalAsync(clearLoungeCode),result.expires-Date.now());
+     }
+   }catch(error){scope.loungeError=error.message;}
+   finally{scope.loungeBusy=false;scope.$evalAsync();}
+ };
+ scope.$watch('msg',function(m){if(m?.topic!=='alexa/state')return;
+   scope.a=m.payload;scope.galleryChoice=scope.a.learnedId;scope.choice={scene1:scope.a.scene1,scene2:scope.a.scene2};
+   scope.choices=scope.a.options.filter(x=>x.id!=='scene1'&&x.id!=='scene2');
+   if(!scope.a.loungeExpires || scope.a.loungeControllers.length)clearLoungeCode();
+   if(m.payload.pairCode){scope.pairCode=m.payload.pairCode;scope.pairQr=m.payload.pairQr;}
+   if(scope.a.paired){scope.pairCode='';scope.pairQr='';}
+ });
+ scope.send({topic:'alexa/read'});
+})(scope);
+</script>

@@ -1,0 +1,110 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const {targets,route}=require('./alexa-targets.cjs');
+const {createBridge}=require('./alexa-matter.cjs');
+const {loungePairing}=require('./alexa-lounge-pairing.cjs');
+const {canControl,vpnController,sameOrigin}=require('./computer-management-core.cjs');
+module.exports=RED=>{
+    let activePairing;
+    RED.httpNode.post('/home-automation/alexa/wohnzimmer/:action',async(req,res)=>{
+        res.set('Cache-Control','no-store');
+        try {
+            if(!sameOrigin(req) || !(canControl(req) || await vpnController(req))) {
+                return res.status(403).json({message:'Zum Koppeln Georgslaptop oder das iPhone über die Tailscale-Adresse verwenden.'});
+            }
+            if(!activePairing) return res.status(503).json({message:'Alexa-Steuerung startet.'});
+            if(req.params.action==='open') return res.json(await activePairing.open());
+            if(req.params.action==='close') {await activePairing.end();return res.json({});}
+            return res.sendStatus(404);
+        } catch {return res.status(409).json({message:'Kopplungsfenster nicht verfügbar. Kopplungsstatus und Verbindung zum Hausnetz prüfen.'});}
+    });
+    function AlexaControl(config){
+        RED.nodes.createNode(this,config);
+        const file=path.join(RED.settings.userDir,'alexa-control.json');
+        let settings={enabled:false,learnedId:null,scene1:'gallery',scene2:'house'};
+        let runtime,closed=false,notice='',startupError='',generation=0;
+        try{
+            const saved=JSON.parse(fs.readFileSync(file,'utf8'));
+            if(typeof saved.enabled==='boolean')settings={...settings,...saved};
+        }catch(e){if(e.code!=='ENOENT')this.warn('Alexa-Einstellungen nicht lesbar. Sprachsteuerung bleibt aus.');}
+        const node=id=>{
+            const found=RED.nodes.getNode(id);
+            if(!found)throw Error('Die angeforderte Raumsteuerung ist nicht verfügbar.');
+            return found;
+        };
+        const history=()=>RED.nodes.getNode('datenbank_history_store')?.galleryVoiceOptions?.()||[];
+        const options=Array.from(targets,([id,name])=>({id,name}));
+        const publish=(socketid,extra={})=>{
+            if(closed)return;
+            this.send({topic:'alexa/state',socketid,payload:{...settings,notice,ready:!!runtime,paired:runtime?.paired()||false,controllers:runtime?.controllers()||[],loungeControllers:pairing.controllers(),loungeExpires:pairing.expires(),startupError,options,learned:history(),...extra}});
+        };
+        const command=async(id,on,level)=>{
+            if(id==='house' && settings.enabled)generation++;
+            const epoch=generation,allowed=()=>settings.enabled && !closed && generation===epoch;
+            try {
+                await route(id,on,{node,settings,allowed},level);
+                notice=targets.get(id)+' · '+(on?'Ein':'Aus')+' angefordert.';
+            } catch(e){notice=e.message;throw e;}
+            finally {publish();}
+        };
+        // Dashboard and voice commands share one timer. Mirror its state on both bridges.
+        const startBridge = async (...args) => {
+            const service = await createBridge(...args);
+            const house = RED.nodes.getNode('house_light_memory');
+            if (!house?.isOffTimerActive) {
+                await service.close();
+                throw Error('Hauslicht-Timer ist nicht verfügbar.');
+            }
+            const syncTimer = active => service.setTimerActive(active).catch(() => {
+                if (!closed) this.warn('Lichttimer-Status konnte nicht an Matter gemeldet werden.');
+            });
+            house.on('off-timer', syncTimer);
+            await syncTimer(house.isOffTimerActive());
+            return {...service, close: async () => {
+                house.removeListener('off-timer', syncTimer);
+                await service.close();
+            }};
+        };
+        const pairing=loungePairing({userDir:RED.settings.userDir,createBridge:startBridge,command,publish,report:()=>this.warn('Wohnzimmer-Kopplungsfenster konnte nicht geschlossen werden.')});
+        activePairing=pairing;
+        const startup=startBridge(RED.settings.userDir,targets,command).then(async service=>{
+            if(closed){await service.close();return;}
+            runtime=service;
+            service.bridge.events.commissioning.fabricsChanged.on(()=>publish());
+            this.status({fill:'green',shape:'ring',text:'Matter bereit'});
+            publish();
+        }).catch(e=>{startupError='Matter-Bridge konnte nicht starten.';this.error(e.message);publish();});
+        const restored=startup.then(()=>!closed && pairing.restore()).catch(()=>this.warn('Wohnzimmer-Bridge konnte nicht wieder gestartet werden.'));
+        this.on('input',async(msg,send,done)=>{
+            try {
+                if(msg.topic==='alexa/read'){publish(msg.socketid);return;}
+                if(!msg.socketid)return;
+                if(msg.topic==='alexa/pair'){
+                    if(!runtime)throw Error('Matter-Bridge noch nicht bereit.');
+                    const codes=await runtime.pair();
+                    const png=require('qr-image').imageSync(codes.qrPairingCode,{type:'png',size:5,margin:4});
+                    publish(msg.socketid,{pairCode:codes.manualPairingCode,pairQr:'data:image/png;base64,'+png.toString('base64')});
+                    return;
+                }
+                const next={...settings};
+                if(msg.topic==='alexa/enable' && typeof msg.payload==='boolean')next.enabled=msg.payload;
+                else if(msg.topic==='alexa/learn'){
+                    const item=msg.payload;
+                    if(item.slot==='gallery'){
+                        const id=item.target;
+                        if(id!==null && !history().some(s=>s.id===id))throw Error('Galerie-Lerneffekt ist nicht verfügbar.');
+                        next.learnedId=id;
+                    }else{
+                        if(!['scene1','scene2'].includes(item.slot)||!targets.has(item.target)||item.target.startsWith('scene'))throw Error('Sprachziel ungültig.');
+                        next[item.slot]=item.target;
+                    }
+                }else return;
+                fs.writeFileSync(file+'.tmp',JSON.stringify(next),{mode:0o600});fs.renameSync(file+'.tmp',file);
+                settings=next;generation++;notice='Einstellung gespeichert.';publish();
+            } catch(e){notice=e.message;publish(msg.socketid);}
+            finally{done?.();}
+        });
+        this.on('close',async(_removed,done)=>{closed=true;if(activePairing===pairing)activePairing=undefined;await restored;await pairing.close();await runtime?.close();done();});
+    }
+    RED.nodes.registerType('home-automation-alexa',AlexaControl);
+};

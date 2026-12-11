@@ -1,7 +1,7 @@
 {
     "name": "node-red-project",
     "description": "GEORGSHOME Home Automation",
-    "version": "0.138.2",
+    "version": "0.139.0",
     "private": true,
     "homeAutomation": {
         "branchPurposes": {
@@ -31,6 +31,7 @@
         "node": ">=20"
     },
     "dependencies": {
+        "@matter/main": "0.17.9",
         "qr-image": "^3.2.0",
         "@redplc/node-red-redplc": "^2.0.1",
         "node-red-contrib-actionflows": "~2.0.3",

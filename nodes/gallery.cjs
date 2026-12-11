@@ -290,6 +290,6 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
  function diagnostics(id,from,to){
   return require('./gallery-diagnostics.cjs').diagnostics(db,id,from,to,now(),online.get(id)||null,lights);
  }
- return {state,diagnostics,command,phone,phoneCommand,selectPaired,tick,close(){closed=true;clearInterval(timer);stop();}};
+ return {state,voiceState:()=>({active,learnedId,learned:learnedRuns.all()}),diagnostics,command,phone,phoneCommand,selectPaired,tick,close(){closed=true;clearInterval(timer);stop();}};
 }
 module.exports={create,windowKey,temperature};

@@ -5522,7 +5522,7 @@
         "order": 1,
         "width": 6,
         "height": 12,
-        "format": "<section class=\"gh-lamp-control\" aria-label=\"Alle Lichter\">\n  <div class=\"gh-lamp-keys\">\n    <button type=\"button\" class=\"gh-lamp-on\" ng-disabled=\"memory.busy\" ng-click=\"setLights(true)\"><i class=\"fa fa-lightbulb-o\" aria-hidden=\"true\"></i>Alle Lichter ein</button>\n    <button type=\"button\" ng-disabled=\"memory.busy\" ng-click=\"setLights(false)\"><i class=\"fa fa-lightbulb-o\" aria-hidden=\"true\"></i>Alle Lichter aus</button>\n    <button type=\"button\" class=\"gh-restore\" ng-disabled=\"!memory.available || memory.busy\" ng-click=\"restore()\"><i class=\"fa fa-lightbulb-o\" aria-hidden=\"true\"></i>Letzte Lichter wieder ein</button>\n  </div>\n  <small role=\"status\">{{memory.notice || '„Alle Lichter aus“ merkt sich die zuvor eingeschalteten Lichter mit Rückmeldung.'}}</small>\n  <div class=\"gh-live-list gh-house-live\"><gh-room-live room=\"entry\"></gh-room-live> <gh-room-live room=\"east\"></gh-room-live> <gh-room-live room=\"west\"></gh-room-live> <gh-room-live room=\"kitchen\"></gh-room-live> <gh-room-live room=\"ante\"></gh-room-live> <gh-room-live room=\"upper\"></gh-room-live> <gh-room-live room=\"bath\"></gh-room-live> <gh-room-live room=\"wc\"></gh-room-live> <gh-room-live room=\"kid\"></gh-room-live> <gh-room-live room=\"sissi\"></gh-room-live></div>\n</section>\n<script>\n(function (scope) {\n  scope.$watch('msg', function (msg) {\n    if (msg && msg.topic === 'house/memory') scope.memory = msg.payload;\n  });\n  scope.setLights = function (on) { scope.send({topic:'house/lights', payload:on}); };\n  scope.restore = function () { scope.send({topic:'house/lights/restore'}); };\n  scope.send({topic:'house/memory/read'});\n})(scope);\n</script>\n",
+        "format": "<section class=\"gh-lamp-control\" aria-label=\"Alle Lichter\">\n  <div class=\"gh-lamp-keys\">\n    <button type=\"button\" class=\"gh-lamp-on\" ng-disabled=\"memory.busy\" ng-click=\"setLights(true)\"><i class=\"fa fa-lightbulb-o\" aria-hidden=\"true\"></i>Alle Lichter ein</button>\n    <button type=\"button\" ng-disabled=\"memory.busy\" ng-click=\"setLights(false)\"><i class=\"fa fa-lightbulb-o\" aria-hidden=\"true\"></i>Alle Lichter aus</button>\n    <button type=\"button\" class=\"gh-restore\" ng-disabled=\"!memory.available || memory.busy\" ng-click=\"restore()\"><i class=\"fa fa-lightbulb-o\" aria-hidden=\"true\"></i>Letzte Lichter wieder ein</button>\n  </div>\n  <div class=\"gh-lamp-keys gh-house-delay\">\n    <label>Verzögerung\n      <select ng-model=\"delayMinutes\" ng-options=\"n as (n + (n === 1 ? ' Minute' : ' Minuten')) for n in minuteOptions\" ng-disabled=\"memory.busy || memory.offAt\"></select>\n    </label>\n    <button type=\"button\" ng-disabled=\"!memory || memory.busy || memory.offAt\" ng-click=\"startDelay()\"><i class=\"fa fa-clock-o\" aria-hidden=\"true\"></i>Alle Lichter verzögert aus</button>\n  </div>\n  <div class=\"gh-lamp-keys gh-house-delay\" ng-if=\"memory.offAt\">\n    <span role=\"status\">Licht aus um <strong>{{memory.offAt | date:'HH:mm:ss'}}</strong> Uhr</span>\n    <button type=\"button\" ng-click=\"send({topic:'house/lights/cancel-delay'})\">Timer abbrechen</button>\n  </div>\n  <small ng-if=\"!memory.offAt\" role=\"status\">{{memory.notice || '„Alle Lichter aus“ merkt sich die zuvor eingeschalteten Lichter mit Rückmeldung.'}}</small>\n  <div class=\"gh-live-list gh-house-live\"><gh-room-live room=\"entry\"></gh-room-live> <gh-room-live room=\"east\"></gh-room-live> <gh-room-live room=\"west\"></gh-room-live> <gh-room-live room=\"kitchen\"></gh-room-live> <gh-room-live room=\"ante\"></gh-room-live> <gh-room-live room=\"upper\"></gh-room-live> <gh-room-live room=\"bath\"></gh-room-live> <gh-room-live room=\"wc\"></gh-room-live> <gh-room-live room=\"kid\"></gh-room-live> <gh-room-live room=\"sissi\"></gh-room-live></div>\n</section>\n<style>\n.gh-house-delay {margin-top:8px;align-items:stretch}\n.gh-house-delay label,.gh-house-delay span {align-self:center;min-width:0}\n.gh-house-delay select {display:block;box-sizing:border-box;width:100%;min-height:44px;background:var(--gh-control);color:var(--gh-text);border:1px solid var(--gh-border);border-radius:8px;padding:4px 8px;font:inherit}\n</style>\n<script>\n(function (scope) {\n  scope.minuteOptions = [1,2,3,4,5,6,7,8,9,10];\n  scope.delayMinutes = 1;\n  scope.startDelay = function () { scope.send({topic:'house/lights/delay',payload:scope.delayMinutes}); };\n  scope.$watch('msg', function (msg) {\n    if (msg && msg.topic === 'house/memory') scope.memory = msg.payload;\n  });\n  scope.setLights = function (on) { scope.send({topic:'house/lights', payload:on}); };\n  scope.restore = function () { scope.send({topic:'house/lights/restore'}); };\n  scope.send({topic:'house/memory/read'});\n})(scope);\n</script>\n",
         "storeOutMessages": false,
         "fwdInMessages": false,
         "resendOnRefresh": false,
@@ -15675,6 +15675,32 @@
         "wires": []
     },
     {
+        "id": "alexa_control_flow",
+        "type": "tab",
+        "label": "ALEXA Control",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "alexa_control_tab",
+        "type": "ui_tab",
+        "name": "ALEXA Control",
+        "icon": "mic",
+        "order": 31,
+        "disabled": false,
+        "hidden": false
+    },
+    {
+        "id": "alexa_control_group",
+        "type": "ui_group",
+        "name": "Sprachsteuerung",
+        "tab": "alexa_control_tab",
+        "order": 1,
+        "disp": true,
+        "width": "8",
+        "collapse": false
+    },
+    {
         "id": "tv_control_flow",
         "type": "tab",
         "label": "TV",
@@ -15699,6 +15725,41 @@
         "disp": true,
         "width": "8",
         "collapse": false
+    },
+    {
+        "id": "alexa_bridge",
+        "type": "home-automation-alexa",
+        "z": "alexa_control_flow",
+        "name": "Sprachsteuerung",
+        "x": 420,
+        "y": 100,
+        "wires": [
+            [
+                "alexa_control_panel"
+            ]
+        ]
+    },
+    {
+        "id": "alexa_control_panel",
+        "type": "ui_template",
+        "z": "alexa_control_flow",
+        "name": "ALEXA Control bedienen",
+        "group": "alexa_control_group",
+        "order": 1,
+        "width": "8",
+        "height": "0",
+        "format": "<section class=\"gh-voice-panel\" aria-label=\"Alexa Control\">\n  <p aria-live=\"polite\">{{a.startupError || (a.paired ? 'GEORGSHOME · ' + controllerNames(a.controllers) : a.ready ? 'Noch nicht gekoppelt · TP-Link-Hausnetz' : 'Bridge startet …')}}</p>\n  <button class=\"md-button md-raised\" ng-if=\"a.ready && !a.paired\" ng-click=\"send({topic:'alexa/pair'})\">Matter-Kopplungscode anzeigen</button>\n  <div ng-if=\"pairCode && !a.paired\" class=\"gh-voice-pair\">\n    <p>In der Alexa-App <b>Geräte → + → Gerät hinzufügen → Andere → Matter</b> öffnen. Am selben Handy den Zahlencode eingeben. Von einem zweiten Bildschirm kannst du den QR-Code scannen.</p>\n    <strong>{{pairCode}}</strong><img ng-src=\"{{pairQr}}\" alt=\"Matter-Kopplungscode für GEORGSHOME\">\n  </div>\n  <section class=\"gh-lounge-pair\" aria-labelledby=\"gh-lounge-heading\">\n    <h3 id=\"gh-lounge-heading\">Wohnzimmer mit Alexa koppeln</h3>\n    <p>„Wohnzimmerbeleuchtung“ schaltet die in Node-RED konfigurierte Wohnzimmergruppe. Verbinde das iPhone zur Einrichtung mit demselben Hausnetz wie der Matter-fähige Echo. Die Bridge ist im TP-Link- und im Starlink-Netz auffindbar.</p>\n    <p ng-if=\"a.loungeControllers.length\">Gekoppelt mit {{controllerNames(a.loungeControllers)}}</p>\n    <button class=\"md-button md-raised\" ng-if=\"a.ready && !a.loungeControllers.length && !loungeCode\" ng-disabled=\"loungeBusy\" ng-click=\"loungeWindow('open')\">QR-Code für Alexa anzeigen</button>\n    <div ng-if=\"loungeCode\" class=\"gh-voice-pair\">\n      <img ng-src=\"{{loungeCode.qr}}\" alt=\"Matter-QR-Code für Wohnzimmerbeleuchtung\">\n      <strong>{{loungeCode.code}}</strong>\n      <p>In der Alexa-App „Gerät hinzufügen“ und „Matter“ wählen. Am selben Handy „Ohne QR-Code einrichten“ wählen und den Zahlencode eingeben. Gültig bis {{loungeCode.expires | date:'HH:mm'}} Uhr.</p>\n      <button class=\"md-button\" ng-disabled=\"loungeBusy\" ng-click=\"loungeWindow('close')\">Kopplungsfenster schließen</button>\n    </div>\n    <p role=\"status\" ng-if=\"loungeError\">{{loungeError}}</p>\n  </section>\n  <label><input type=\"checkbox\" ng-checked=\"a.enabled\" ng-click=\"send({topic:'alexa/enable',payload:!a.enabled})\"> Sprachsteuerung freigeben</label>\n  <p><b>Alle Lichter verzögert ausschalten</b><br>„Alexa, schalte alle Lichter verzögert aus“ startet den Hauslicht-Timer für eine Minute. Alternativ „Alexa, schalte den Lichttimer ein“. „Alexa, schalte den Lichttimer aus“ bricht den Timer ab. Für „Alle Lichter aus verzögert“ oder „Alle Lichter verzögert aus“ in der Alexa-App eine Sprachroutine mit der Aktion „Lichttimer einschalten“ speichern.</p>\n  <p><b>Persönliche Alexa-Routinen</b><br>Für die Übertragung aus Node-RED steht kein Amazon-Freigabecode zur Verfügung.</p>\n  <p>„Computer, Galerie Szene ein“ am Cube oder „Alexa, Galerie Szene ein“ am Echo. „Galerie Szene aus“ stoppt den Effekt.</p>\n  <label>Galerie Szene\n    <select ng-model=\"galleryChoice\" ng-change=\"send({topic:'alexa/learn',payload:{slot:'gallery',target:galleryChoice || null}})\"\n      ng-options=\"r.id as (r.place+' · Lernlauf '+r.id) for r in a.learned\"><option value=\"\">Effekt aus den aktuellen Galerie-Einstellungen</option></select>\n  </label>\n  <p>Weitere Befehle anlernen: Sprachszene einem Ziel zuordnen. In der Alexa-App kann eine Routine einen eigenen Satz mit dem Einschalten dieser Sprachszene verbinden.</p>\n  <label ng-repeat=\"slot in ['scene1','scene2']\">{{slot==='scene1'?'Sprachszene eins':'Sprachszene zwei'}}\n    <select ng-model=\"choice[slot]\" ng-change=\"send({topic:'alexa/learn',payload:{slot:slot,target:choice[slot]}})\"\n      ng-options=\"item.id as item.name for item in choices\"></select>\n  </label>\n  <p>Für „alle Lichter aus“ die Routine mit der Aktion <b>Hauslicht ausschalten</b> anlegen. Für „ZIB starten“ die Aktion <b>ZIB einschalten</b> verwenden.</p>\n  <details><summary>Sprachziele ({{a.options.length}})</summary><ul><li ng-repeat=\"item in a.options\">{{item.name}}</li></ul></details>\n  <p role=\"status\">{{a.notice}}</p>\n</section>\n<style>\n.gh-voice-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;padding:.85rem;color:var(--gh-text);box-sizing:border-box}\n.gh-voice-panel p{margin:0}.gh-voice-panel label{display:block}.gh-voice-panel select{max-width:100%;padding:.45em;font:inherit;color:var(--gh-text);background:var(--gh-control,#444)}\n.gh-lounge-pair{display:grid;gap:.45rem}.gh-lounge-pair h3{margin:0}.gh-lounge-pair button{justify-self:start}\n.gh-voice-panel details ul{max-height:12rem;overflow:auto}\n.gh-voice-pair{display:grid;gap:6px}.gh-voice-pair strong{font-size:1.25em;letter-spacing:.08em}.gh-voice-pair img{width:165px;max-width:100%}\nhtml:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-id=\"alexa_control_group\"].visible){width:100%!important;max-width:42rem;margin:auto;height:auto!important;min-height:0!important}\n#nr-dashboard ui-card-panel[node-id=\"alexa_control_group\"].visible,#nr-dashboard ui-card-panel[node-id=\"alexa_control_group\"] .nr-dashboard-cardpanel,#nr-dashboard ui-card-panel[node-id=\"alexa_control_group\"] .nr-dashboard-cardcontainer,#nr-dashboard md-card[node-id=\"alexa_control_panel\"]{position:relative!important;inset:auto!important;transform:none!important;box-sizing:border-box;width:100%!important;height:auto!important;margin:0!important}\n</style>\n<script>\n(function(scope){\n scope.choice={};\n scope.controllerNames=function(ids){\n   const names={4937:'Apple Home',4996:'Apple-Schlüsselbund'};\n   return (ids || []).map(id=>names[id] || 'Matter-Hersteller '+id).join(', ');\n };\n let hideCode;\n function clearLoungeCode(){clearTimeout(hideCode);scope.loungeCode=null;}\n scope.$on('$destroy',clearLoungeCode);\n scope.loungeWindow=async function(action){\n   if(scope.loungeBusy)return;\n   scope.loungeBusy=true;scope.loungeError='';\n   try{\n     const response=await fetch('/home-automation/alexa/wohnzimmer/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});\n     const result=await response.json();\n     if(!response.ok)throw Error(result.message || 'Anfrage fehlgeschlagen.');\n     clearLoungeCode();\n     if(action==='open' && !scope.a.loungeControllers.length && result.expires>Date.now()){\n       scope.loungeCode=result;\n       hideCode=setTimeout(()=>scope.$evalAsync(clearLoungeCode),result.expires-Date.now());\n     }\n   }catch(error){scope.loungeError=error.message;}\n   finally{scope.loungeBusy=false;scope.$evalAsync();}\n };\n scope.$watch('msg',function(m){if(m?.topic!=='alexa/state')return;\n   scope.a=m.payload;scope.galleryChoice=scope.a.learnedId;scope.choice={scene1:scope.a.scene1,scene2:scope.a.scene2};\n   scope.choices=scope.a.options.filter(x=>x.id!=='scene1'&&x.id!=='scene2');\n   if(!scope.a.loungeExpires || scope.a.loungeControllers.length)clearLoungeCode();\n   if(m.payload.pairCode){scope.pairCode=m.payload.pairCode;scope.pairQr=m.payload.pairQr;}\n   if(scope.a.paired){scope.pairCode='';scope.pairQr='';}\n });\n scope.send({topic:'alexa/read'});\n})(scope);\n</script>\n",
+        "storeOutMessages": false,
+        "resendOnRefresh": false,
+        "fwdInMessages": false,
+        "templateScope": "local",
+        "x": 160,
+        "y": 100,
+        "wires": [
+            [
+                "alexa_bridge"
+            ]
+        ]
     },
     {
         "id": "tv_cube",

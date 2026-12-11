@@ -7,6 +7,11 @@ const projectRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRedUserDirectory = process.env.NODE_RED_USER_DIR || join(homedir(), ".node-red");
 const targetDirectory = join(nodeRedUserDirectory, "nodes");
 const files = [
+  "home-automation-alexa.js",
+  "home-automation-alexa.html",
+  "alexa-targets.cjs",
+  "alexa-matter.cjs",
+  "alexa-lounge-pairing.cjs",
   "home-automation-tv.js",
   "home-automation-tv.html",
   "fire-tv.cjs",

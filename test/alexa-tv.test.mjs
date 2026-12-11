@@ -1,7 +1,44 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import fs from 'node:fs';
+import lights from '../nodes/alexa-targets.cjs';
 import tv from '../nodes/fire-tv.cjs';
 
+const flow=new Map(JSON.parse(fs.readFileSync(new URL('../flows.json',import.meta.url))).map(n=>[n.id,n]));
+test('Alle Alexa-Ziele nutzen vorhandene Steuerungen. Haus-Aus bleibt auch bei Wiederholung ein Befehl.',async()=>{
+    const calls=[];
+    const node=id=>{
+        assert.ok(flow.has(id),id);
+        return {receive:m=>calls.push([id,m]),operate:(...args)=>calls.push(['tv',args]),voiceGallery:(...args)=>calls.push(['effect',args]),
+            context:()=>({get:()=>({devices:{relay:'online'},lastUpdate:Date.now()})})};
+    };
+    const settings={enabled:true,learnedId:9,scene1:'gallery',scene2:'house'};
+    const deps={node,settings,allowed:()=>settings.enabled,setCircuit:(c,on)=>calls.push([c.key,on])};
+    for(const [id,name] of lights.targets){
+        assert.ok(name.length<=32,name);
+        await lights.route(id,true,deps);
+        await lights.route(id,false,deps);
+    }
+    calls.length=0;
+    await lights.route('scene1',true,deps);await lights.route('house',false,deps);await lights.route('house',false,deps);
+    assert.deepEqual(calls,[['effect',[true,9]],...Array(2).fill(['house_light_memory',{topic:'house/lights',payload:false}])]);
+    calls.length=0;
+    await lights.route('off-timer',true,deps);
+    await lights.route('off-timer',false,deps);
+    assert.deepEqual(calls,[
+        ['house_light_memory',{topic:'house/lights/delay',payload:1}],
+        ['house_light_memory',{topic:'house/lights/cancel-delay',payload:null}]
+    ]);
+    await lights.route('delay',false,deps);
+    await lights.route('delay',true,deps);
+    assert.deepEqual(calls.slice(2),calls.slice(0,2));
+    await lights.route('tv-zib',true,deps);await lights.route('tv-zib',false,deps);
+    assert.deepEqual(calls.at(-1),['tv',['play','zib']]);
+    settings.enabled=false;
+    await assert.rejects(lights.route('house',false,deps),/ausgeschaltet/);
+    await assert.rejects(lights.route('off-timer',true,deps),/ausgeschaltet/);
+    assert.equal(calls.length,5);
+});
 test('Cube-Prüfung und getrennte Ein-/Aus-Tasten adressieren nur das zugeordnete Modell',async()=>{
     assert.throws(()=>tv.address('8.8.8.8'));
     assert.throws(()=>tv.address('192.168.1.999'));

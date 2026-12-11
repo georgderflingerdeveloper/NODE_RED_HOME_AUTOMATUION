@@ -154,6 +154,15 @@ module.exports = function registerHistoryStore(RED) {
     const galleryService=gallery.runtime(database,RED.settings.userDir,message=>node.warn(message));
     galleryRuntime=galleryService;
     node.stopGallery = () => galleryService.manager.command({action:'stop'});
+    node.voiceGallery = async (on,learnedId) => {
+      const current = galleryService.manager.voiceState();
+      if (current.active === 'teach') throw Error('Ein Galerie-Lernlauf ist aktiv.');
+      if (!on) return node.stopGallery();
+      if (current.active === 'effect' && current.learnedId === learnedId) return;
+      if (current.active) await node.stopGallery();
+      return galleryService.manager.command({action:'effect',learnedId});
+    };
+    node.galleryVoiceOptions = () => galleryService.manager.voiceState().learned;
     const insights=require('./load-insights.cjs');
     let lastRecognition=0;
     activeDatabasePath = databasePath;

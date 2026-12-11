@@ -20,7 +20,31 @@ const hosts = [...pis,laptop];
 const ethernetMac = 'c8:0a:a9:be:16:5f';
 const laptopMacs = [ethernetMac,'00:23:14:a8:82:70'];
 const localIps = ['127.0.0.1','::1','192.168.0.149'];
-function peer(req) { return (req.socket.remoteAddress || '').replace(/^::ffff:/,''); }
+const vpnAddress = '100.104.246.30';
+const dashboardHosts = new Set([
+  '127.0.0.1', 'localhost', '[::1]', '192.168.0.149', '192.168.1.236',
+  'georgshomepc-m7', 'georgshomepc-m7.local', vpnAddress, 'georgshomepc-m7.tail767bcd.ts.net'
+]);
+
+function socketAddress(address) { return (address || '').replace(/^::ffff:/, ''); }
+function peer(req) { return socketAddress(req.socket.remoteAddress); }
+// Das bestätigte iPhone darf schalten. Die Freigabe weiterer Browser bleibt den Stammgeräten vorbehalten.
+const iphoneVpnAddress = '100.120.5.23';
+const iphoneStableId = 'nNQbwCoGtX11CNTRL';
+
+async function lookupVpnNode(address) {
+  const {stdout} = await exec('tailscale', ['whois', '--json', address], {timeout: 1500, maxBuffer: 128 * 1024});
+  return JSON.parse(stdout).Node?.StableID;
+}
+
+async function vpnController(req, lookup = lookupVpnNode) {
+  if (peer(req) !== iphoneVpnAddress || socketAddress(req.socket.localAddress) !== vpnAddress) return null;
+  try {
+    return await lookup(iphoneVpnAddress) === iphoneStableId ? iphoneStableId : null;
+  } catch {
+    return null;
+  }
+}
 function canControl(req) {
   const ip = peer(req);
   if (localIps.includes(ip)) return true;
@@ -33,8 +57,7 @@ function canControl(req) {
 function sameOrigin(req) {
   try {
     const origin = new URL(req.headers.origin);
-    const allowed = ['127.0.0.1','localhost','[::1]','192.168.0.149','192.168.1.236','georgshomepc-m7','georgshomepc-m7.local'];
-    return allowed.includes(origin.hostname) && origin.host === req.headers.host?.toLowerCase()
+    return dashboardHosts.has(origin.hostname) && origin.host === req.headers.host?.toLowerCase()
       && ['http:','https:'].includes(origin.protocol) && req.headers['content-type']?.split(';')[0] === 'application/json';
   } catch { return false; }
 }
@@ -134,4 +157,4 @@ class Management {
     } finally {this.busy.delete(host.id);this.cache=null;}
   }
 }
-module.exports={Management,canControl,sameOrigin,peer,magicPacket};
+module.exports={Management,canControl,vpnController,sameOrigin,peer,magicPacket};

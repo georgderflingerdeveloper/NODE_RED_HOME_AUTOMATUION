@@ -1,0 +1,39 @@
+[
+  {
+    "id": "alexa_bridge",
+    "type": "home-automation-alexa",
+    "z": "alexa_control_flow",
+    "name": "Sprachsteuerung",
+    "x": 420,
+    "y": 100,
+    "wires": [
+      [
+        "alexa_control_panel"
+      ]
+    ]
+  },
+  {
+    "id": "alexa_control_panel",
+    "type": "ui_template",
+    "z": "alexa_control_flow",
+    "name": "ALEXA Control bedienen",
+    "group": "alexa_control_group",
+    "order": 1,
+    "width": "8",
+    "height": "0",
+    "format": {
+      "$flowSource": "flows/alexa-control--alexa_control_flow/templates/alexa.html"
+    },
+    "storeOutMessages": false,
+    "resendOnRefresh": false,
+    "fwdInMessages": false,
+    "templateScope": "local",
+    "x": 160,
+    "y": 100,
+    "wires": [
+      [
+        "alexa_bridge"
+      ]
+    ]
+  }
+]

@@ -81,10 +81,11 @@ module.exports = RED => {
         const file = path.join(RED.settings.userDir,'house-last-lights.json');
         let saved, busy = false, closed = false;
         let notice = '';
+        let offTimer, offAt = null;
         try { saved = JSON.parse(fs.readFileSync(file,'utf8')); count(saved); }
         catch (error) { saved = null; if (error.code !== 'ENOENT') node.warn('Lichtauswahl konnte nicht gelesen werden.'); }
         function publish() {
-            if (!closed) node.send([null,null,null,null,{topic:'house/memory',payload:{available:count(saved)>0,busy,notice}}]);
+            if (!closed) node.send([null,null,null,null,{topic:'house/memory',payload:{available:count(saved)>0,busy,notice,offAt}}]);
         }
         function sendAt(index, msg) {
             if (closed) return;
@@ -117,12 +118,39 @@ module.exports = RED => {
             notice = failed ? 'Wiederherstellung teilweise angefordert. Übersprungen: '+failed+'.' :
                 'Einschalten der gemerkten Lichter angefordert.';
         }
-        node.on('input',async (msg,send,done) => {
+        node.isOffTimerActive = () => offAt !== null;
+        function clearDelayedOff() {
+            if (offAt === null) return;
+            clearTimeout(offTimer);
+            offTimer = undefined;
+            offAt = null;
+            node.emit('off-timer',false);
+        }
+        async function handleInput(msg,send,done) {
+            if (closed) {done?.(); return;}
             if (msg.topic === 'house/memory/read') {publish(); done?.(); return;}
+            if (msg.topic === 'house/lights/delay' || msg.topic === 'house/lights/cancel-delay') {
+                if (msg.topic === 'house/lights/cancel-delay' && offAt !== null) {
+                    clearDelayedOff();
+                    notice = 'Verzögertes Ausschalten abgebrochen.';
+                } else if (msg.topic === 'house/lights/delay' && !busy && offAt === null) {
+                    const minutes = msg.payload;
+                    if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 10) {
+                        const delay = minutes * 60000;
+                        offAt = Date.now() + delay;
+                        node.emit('off-timer',true);
+                        notice = '';
+                        offTimer = setTimeout(() => handleInput({topic:'house/lights',payload:false}), delay);
+                    } else notice = 'Bitte 1 bis 10 ganze Minuten wählen.';
+                }
+                publish(); done?.(); return;
+            }
             const restoreLast = msg.topic === 'house/lights/restore';
             if (busy || !(restoreLast || msg.topic === 'house/lights' && typeof msg.payload === 'boolean')) {
                 done?.(); return;
             }
+            // Ein neuer direkter Hauslichtbefehl ersetzt einen noch ausstehenden Ausschaltauftrag.
+            clearDelayedOff();
             busy = true;
             notice = restoreLast ? 'Gemerkte Lichter werden angefordert …' : msg.payload ? 'Einschalten …' : 'Lichtzustände werden gelesen …';
             publish();
@@ -161,8 +189,9 @@ module.exports = RED => {
                 }
             } catch {notice = 'Der Lichtbefehl konnte nicht vollständig verarbeitet werden.';}
             finally {busy=false;publish();done?.();}
-        });
-        node.on('close',() => {closed=true;});
+        }
+        node.on('input',handleInput);
+        node.on('close',() => {closed=true;clearDelayedOff();});
     }
     RED.nodes.registerType('home-automation-house-lights',HouseLights);
 };
