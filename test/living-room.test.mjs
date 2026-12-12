@@ -64,3 +64,12 @@ test('West und Ost lernen nur eindeutige Fensterkontakte mit Rückkehr und richt
    assert.deepEqual(windows.windowRows(windows.load(file),{'348403':{inputs:16,until:200}},100).map(x=>x.state),['Geschlossen','Unbekannt']);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('Alexa-Galeriezustand folgt den bestätigten Ausgängen 1–10 und verwirft veraltete USB-Werte', () => {
+    const state = (outputs, until=Date.now()+1000) => io.upperState({[io.second]:{outputs,until}});
+    assert.equal(state(2048), 'off');
+    assert.equal(state(2), 'mixed');
+    assert.equal(state(2043), 'on');
+    assert.equal(state(2043, Date.now()-1), 'unknown');
+    assert.equal(io.upperState({}), 'unknown');
+});

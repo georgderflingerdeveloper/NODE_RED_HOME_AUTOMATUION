@@ -12,6 +12,11 @@ const upper = [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 function lamp(id, name, serial, channels, command, section = 'Raumlicht') {
     return { id, name, serial, channels, command, section };
 }
+// Die Positionen der alten Galeriekreise sind als Bits im Szenenarchiv gespeichert.
+const galleryLights = [
+    ...[0, 1, 2, 3].map((ch, i) => lamp('down-' + (i+1), 'Unten ' + (i+1), first, [ch], 'GALLERY-DOWN-' + (i+1), 'Galerie einzeln')),
+    ...upper.map((ch, i) => lamp('up-' + (i+1), 'Oben ' + (i+1), second, [ch], 'GALLERY-UP' + (i+1), 'Galerie einzeln'))
+].map(light => ['down-3', 'down-4'].includes(light.id) ? {...light, retired:true} : light);
 const lights = [
     lamp('wall', 'Wandleuchte West', west, [14], 'LIGHTS-WALL-WEST'),
     lamp('ledge', 'Fensterbank West', west, [4, 5], 'WINDOW-LEDGE-WEST'),
@@ -24,19 +29,56 @@ const lights = [
     lamp('down', 'Galerie unten', first, [0, 1, 2, 3], 'GALLERY-DOWN'),
     // The installed group command covers ten circuits. Upper 11 is a separate light bar.
     lamp('up', 'Galerie oben · 1–10', second, upper.slice(0, 10), 'GALLERY-UP'),
-    ...[0, 1, 2, 3].map((ch, i) => lamp('down-' + (i+1), 'Unten ' + (i+1), first, [ch], 'GALLERY-DOWN-' + (i+1), 'Galerie einzeln')),
-    ...upper.map((ch, i) => lamp('up-' + (i+1), 'Oben ' + (i+1), second, [ch], 'GALLERY-UP' + (i+1), 'Galerie einzeln'))
+    ...galleryLights
 ];
+const upperGroupChannels = lights.find(light => light.id === 'up').channels;
+const upperMask = upperGroupChannels.reduce((mask, ch) => mask | (1 << ch), 0);
+const upperListeners = new Set();
+
+function upperState(cards) {
+    const card = cards[second];
+    if (!card || card.until <= Date.now()) return 'unknown';
+    const bits = card.outputs & upperMask;
+    return bits === upperMask ? 'on' : bits === 0 ? 'off' : 'mixed';
+}
+
+// Use the same USB reports as the dashboard, including reports read during a group command.
+function observeUpperGroup(report) {
+    let previous;
+    const update = cards => {
+        const state = upperState(cards);
+        if (state === previous) return;
+        previous = state;
+        report(state);
+    };
+    upperListeners.add(update);
+    sampleController('east').catch(() => {});
+    return () => upperListeners.delete(update);
+}
 const READ_TTL = 12000;
 
 // Mehrere Ansichten teilen sich eine laufende USB-Abfrage pro Raspberry.
 const pendingSamples = new Map();
-async function sample(side) {
-    return (await sampleController(side)).cards;
+async function sample(side, afterCommand = false, requiredCards = []) {
+    // Eine schon vor dem Schalten laufende USB-Abfrage kann noch das alte Bild liefern.
+    if (afterCommand && pendingSamples.has(side)) await pendingSamples.get(side).catch(() => {});
+    let {cards} = await sampleController(side);
+    // Bei einer kurzen USB-Neuanmeldung auf eine neue Meldung der betroffenen Karte warten.
+    for (let retry = 0; retry < 2 && requiredCards.some(serial => !cards[serial]); retry++) {
+        await new Promise(resolve => setTimeout(resolve, 350));
+        ({cards} = await sampleController(side));
+    }
+    return cards;
 }
 function sampleController(side) {
     if (!pendingSamples.has(side)) {
-        pendingSamples.set(side, readCards(side).finally(() => pendingSamples.delete(side)));
+        const reading = readCards(side);
+        if (side === 'east' && upperListeners.size) {
+            reading.then(result => result.cards, () => ({})).then(cards => {
+                for (const listener of upperListeners) listener(cards);
+            });
+        }
+        pendingSamples.set(side, reading.finally(() => pendingSamples.delete(side)));
     }
     return pendingSamples.get(side);
 }
@@ -106,4 +148,4 @@ function sendUdp(host, port, text) {
         });
     });
 }
-module.exports = {sampleController, sample, status, contacts, switchLight, lights, first, second, west};
+module.exports = {observeUpperGroup, upperState, sampleController, sample, status, contacts, switchLight, lights, galleryLights, first, second, west};

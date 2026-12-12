@@ -19,10 +19,12 @@
     <p role="status" ng-if="loungeError">{{loungeError}}</p>
   </section>
   <label><input type="checkbox" ng-checked="a.enabled" ng-click="send({topic:'alexa/enable',payload:!a.enabled})"> Sprachsteuerung freigeben</label>
+  <p><b>Galerie oben</b><br>„Alexa, schalte Galerie oben ein“ und „Alexa, schalte Galerie oben aus“ schalten im Wohnzimmer die Galeriekreise 1 bis 10.</p>
+  <p><b>Wintergarten</b><br>„Alexa, schalte Wintergarten ein“ und „Alexa, schalte Wintergarten aus“ schalten die einzelne Lampe auf PIENTRY.</p>
   <p><b>Alle Lichter verzögert ausschalten</b><br>„Alexa, schalte alle Lichter verzögert aus“ startet den Hauslicht-Timer für eine Minute. Alternativ „Alexa, schalte den Lichttimer ein“. „Alexa, schalte den Lichttimer aus“ bricht den Timer ab. Für „Alle Lichter aus verzögert“ oder „Alle Lichter verzögert aus“ in der Alexa-App eine Sprachroutine mit der Aktion „Lichttimer einschalten“ speichern.</p>
   <p><b>Persönliche Alexa-Routinen</b><br>Für die Übertragung aus Node-RED steht kein Amazon-Freigabecode zur Verfügung.</p>
-  <p>„Computer, Galerie Szene ein“ am Cube oder „Alexa, Galerie Szene ein“ am Echo. „Galerie Szene aus“ stoppt den Effekt.</p>
-  <label>Galerie Szene
+  <p><b>Galerie Effekt</b><br>„Alexa, Galerie Effekt ein“ startet den ausgewählten Effekt. „Alexa, Galerie Effekt aus“ stoppt den Wechsel. Das letzte Lichtbild bleibt stehen. Am Fire TV Cube beginnt der Befehl mit „Computer“.</p>
+  <label>Effekt für die Sprachsteuerung
     <select ng-model="galleryChoice" ng-change="send({topic:'alexa/learn',payload:{slot:'gallery',target:galleryChoice || null}})"
       ng-options="r.id as (r.place+' · Lernlauf '+r.id) for r in a.learned"><option value="">Effekt aus den aktuellen Galerie-Einstellungen</option></select>
   </label>

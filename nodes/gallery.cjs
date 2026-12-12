@@ -1,8 +1,8 @@
 'use strict';
 const {DatabaseSync}=require('node:sqlite');
 const io=require('./living-room-io.cjs');
-const lights=io.lights.filter(l=>l.section==='Galerie einzeln');
-const allCircuits=lights.map((_,i)=>i);
+const lights=io.galleryLights;
+const allCircuits=lights.map((_,i)=>i).filter(i=>!lights[i].retired);
 const areas=new Map([
  ['oben',allCircuits.filter(i=>lights[i].id.startsWith('up-'))],
  ['unten',allCircuits.filter(i=>lights[i].id.startsWith('down-'))],
@@ -16,9 +16,10 @@ function windowKey(now,c){
  if(!c.scheduled || (c.start_time<c.end_time?time<c.start_time||time>=c.end_time:time>=c.end_time&&time<c.start_time))return null;
  return c.start_time>c.end_time&&time<c.end_time?new Date(Date.parse(day+'T12:00Z')-86400000).toISOString().slice(0,10):day;
 }
-async function readMask(){
- const state=io.status(await io.sample('east'));
+async function readMask(afterCommand=false){
+ const state=io.status(await io.sample('east',afterCommand,[io.first,io.second]));
  return lights.reduce((mask,l,i)=>{
+  if(l.retired)return mask;
   const s=state.find(v=>v.id===l.id)?.state;
   if(s!=='on'&&s!=='off')fail('PIEAST liefert keine aktuelle Rückmeldung aller Galeriekreise.');
   return mask+(s==='on'?2**i:0);
@@ -45,14 +46,14 @@ function eveningSequence(initial,mode,random,circuits){
  return function nextMask(current){
   lit=lit.filter(i=>current&(1<<i));
   for(const i of circuits)if((current&(1<<i))&&!lit.includes(i))lit.push(i);
-  if(lit.length>=3){
+  if(lit.length>=Math.min(3,circuits.length)){
    lastOff=lit.shift();
    return current&~(1<<lastOff);
   }
   for(;;){
    if(!remaining.length)remaining=order();
    const bit=remaining.shift();
-   if(bit!==lastOff && !(current&(1<<bit))){
+   if((bit!==lastOff || lit.length===circuits.length-1) && !(current&(1<<bit))){
     lit.push(bit);
     return current|(1<<bit);
    }
@@ -68,11 +69,17 @@ function playbackSettings(mode,seconds,area){
 }
 function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.now,random=Math.random,timers=true}={}){
  const online=new Map();
+ const effectListeners=new Set();
+ let starting='';
  let pendingWrite=null;
  let active='',teach=null,step=null,mask=null,issue='',serial=0,busy=false,next=0,index=0,target=null,closed=false,scheduledRun=false;
  db.prepare('UPDATE gallery_teach SET end=? WHERE end IS NULL').run(now());
- if(!db.prepare('PRAGMA table_info(gallery_config)').all().some(column=>column.name==='area')){
+ const columns=db.prepare('PRAGMA table_info(gallery_config)').all().map(column=>column.name);
+ if(!columns.includes('area')){
   db.exec("ALTER TABLE gallery_config ADD COLUMN area TEXT NOT NULL DEFAULT 'oben'");
+ }
+ if(!columns.includes('manual_override')){
+  db.exec('ALTER TABLE gallery_config ADD COLUMN manual_override INTEGER NOT NULL DEFAULT 0');
  }
  const getConfig=db.prepare('SELECT * FROM gallery_config WHERE id=1');
  function config(){
@@ -101,9 +108,21 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
   db.prepare('UPDATE gallery_config SET mode=?,seconds=?,area=? WHERE id=1').run(c.mode,c.seconds,c.area);
   resetSequence(c);
  }
+ function observeEffect(report){
+  effectListeners.add(report);
+  report(active==='effect');
+  return ()=>effectListeners.delete(report);
+ }
+ function setActive(type){
+  const wasRunning=active==='effect';
+  active=type;
+  const running=active==='effect';
+  if(running!==wasRunning)for(const report of effectListeners)report(running);
+ }
  function stop(){
   serial++;if(teach)db.prepare('UPDATE gallery_teach SET end=? WHERE id=? AND end IS NULL').run(now(),teach.id);
-  active='';teach=null;step=null;target=null;sequence=null;learnedId=null;scenes=[];areaScenes=[];scheduledRun=false;lastChange=null;
+  teach=null;step=null;target=null;sequence=null;learnedId=null;scenes=[];areaScenes=[];scheduledRun=false;lastChange=null;
+  setActive('');
  }
  function record(){
   const t=temp();
@@ -119,7 +138,7 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
    selected=learnedMasks.all(b.learnedId).map(row=>row.mask);
    if(!selected.length)fail('Dieser Lernlauf enthält keine freigegebenen Lichtbilder.');
   }
-  const rev=++serial;busy=true;issue='';
+  const rev=++serial;busy=true;starting=type;issue='';
   try{const initial=await read();if(rev!==serial||closed)return;
    mask=initial;confirmedAt=now();learnedId=b.learnedId??null;scenes=selected;lastChange=null;
    if(requested)applyPlayback(requested);
@@ -129,8 +148,16 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
     teach={id:Number(db.prepare('INSERT INTO gallery_teach(start,place,phone) VALUES(?,?,?)').run(now(),place,b.phone||null).lastInsertRowid),phone:b.phone||null,place};
     record();
    }
-   active=type;scheduledRun=!!b.scheduled;next=now();
-  }finally{busy=false;}
+   if(type==='effect' && !b.scheduled)db.prepare('UPDATE gallery_config SET manual_override=0 WHERE id=1 AND manual_override=1').run();
+   scheduledRun=!!b.scheduled;next=now();setActive(type);
+  }finally{busy=false;starting='';}
+ }
+ async function voiceGallery(on,selection=null){
+  if(active==='teach'||starting==='teach')fail('Ein Galerie-Lernlauf ist aktiv.');
+  if(!on)return command({action:'stop'});
+  if(active==='effect'&&learnedId===selection)return;
+  if(active)await command({action:'stop'});
+  return command({action:'effect',learnedId:selection});
  }
  function approved(){return db.prepare("SELECT DISTINCT mask FROM gallery_step WHERE rating='angenehm' ORDER BY mask").all().map(r=>r.mask);}
  async function advance(){
@@ -164,7 +191,7 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
     const lit=lights.filter((_,i)=>current&(1<<i)).length;
     const turnOn=lit<2||(lit===2&&index%2===0);
     const sequence=lights.map((_,i)=>(index+i)%lights.length);
-    const choices=sequence.filter(i=>Boolean(current&(1<<i))!==turnOn);
+    const choices=sequence.filter(i=>!lights[i].retired && Boolean(current&(1<<i))!==turnOn);
     const bit=choices[0];
     index=(bit+1)%lights.length;
     desired=current^(1<<bit);
@@ -174,8 +201,15 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
    pendingWrite=write(lights[bit].id,!!(desired&(1<<bit)));
    try {await pendingWrite;} finally {pendingWrite=null;}
    if(rev!==serial||closed)return;
-   const confirmed=await read();if(rev!==serial||closed)return;
-   if(teach ? confirmed!==desired : ((confirmed^desired)&selected)!==0)fail('Die Lichtsteuerung hat die Szene nicht bestätigt.');
+   // Beim Effekt darf ein anderer Kreis gleichzeitig von Hand bedient werden.
+   const checkMask=teach ? -1 : 1<<bit;
+   let confirmed=await read(true);
+   if(rev!==serial||closed)return;
+   if((confirmed^desired)&checkMask){
+    confirmed=await read(true);
+    if(rev!==serial||closed)return;
+    if((confirmed^desired)&checkMask)fail('Die Lichtsteuerung hat '+lights[bit].name+' nicht bestätigt.');
+   }
    mask=confirmed;confirmedAt=now();if(teach)record();issue='';
    if(areaScenes.length===1 && (confirmed&selected)===target)stop();
   }finally{busy=false;}
@@ -198,7 +232,7 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
   const c=config(),window=windowKey(now(),c);
   try{
    if(active==='effect'&&scheduledRun&&!window){stop();return;}
-   if(!active&&window&&window!==c.last_window){
+   if(!active&&!c.manual_override&&window&&window!==c.last_window){
     db.prepare('UPDATE gallery_config SET last_window=? WHERE id=1').run(window);
     rev=serial+1;await start('effect',{scheduled:true});
    }else if(active==='effect'&&now()>=next){await advance();}
@@ -220,11 +254,12 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
   resetSequence(c);
  }
  async function command(b){
-  if(b.action==='stop'){
+  if(b.action==='stop'||b.action==='manual-override'){
+   if(b.action==='manual-override')db.prepare('UPDATE gallery_config SET manual_override=1 WHERE id=1 AND manual_override=0').run();
    const window=windowKey(now(),config());
    if(window)db.prepare('UPDATE gallery_config SET last_window=? WHERE id=1').run(window);
    stop();
-   // Haus-Aus darf erst nach einem bereits gesendeten Galerie-Schaltbefehl folgen.
+   // Der manuelle Schaltbefehl muss nach dem letzten Effektbefehl ankommen.
    if(pendingWrite)await pendingWrite.catch(()=>{});
    return;
   }
@@ -290,6 +325,8 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
  function diagnostics(id,from,to){
   return require('./gallery-diagnostics.cjs').diagnostics(db,id,from,to,now(),online.get(id)||null,lights);
  }
- return {state,voiceState:()=>({active,learnedId,learned:learnedRuns.all()}),diagnostics,command,phone,phoneCommand,selectPaired,tick,close(){closed=true;clearInterval(timer);stop();}};
+ return {state,voiceState:()=>({active,learnedId,learned:learnedRuns.all()}),voiceGallery,observeEffect,
+  diagnostics,command,phone,phoneCommand,selectPaired,tick,
+  close(){closed=true;clearInterval(timer);stop();effectListeners.clear();}};
 }
 module.exports={create,windowKey,temperature};

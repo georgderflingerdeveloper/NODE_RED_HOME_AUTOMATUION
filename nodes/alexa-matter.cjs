@@ -46,11 +46,12 @@ async function createBridge(userDir,targets,command,{id='georgshome',iface='enp1
         for(const [key,name] of targets) {
             // Scenes and TV commands are switchable accessories, outside the Alexa light category.
             const timerCommand = key==='off-timer' || key==='delay';
+            const externalState = timerCommand || key==='living-up' || key==='gallery';
             const accessory=timerCommand||key==='gallery'||key==='house'||key.startsWith('scene')||key.startsWith('tv');
             const base=key==='kid'?DimmableLightDevice:accessory?OnOffPlugInUnitDevice:OnOffLightDevice;
             class Power extends base.behaviors.onOff {
-                async on(){await command(key,true);if(!timerCommand)return super.on();}
-                async off(){await command(key,false);if(!timerCommand)return super.off();}
+                async on(){await command(key,true);if(!externalState)return super.on();}
+                async off(){await command(key,false);if(!externalState)return super.off();}
             }
             const behaviors=[Power,BridgedDeviceBasicInformationServer];
             if(key==='kid') {
@@ -71,7 +72,20 @@ async function createBridge(userDir,targets,command,{id='georgshome',iface='enp1
         await bridge.start();
         const timer = group.parts.get('off-timer');
         const delayedLights = group.parts.get('delay');
+        const upperGallery = group.parts.get('living-up');
+        const effect = group.parts.get('gallery');
         return {bridge,
+            async setGalleryActive(active) {
+                if (!effect) return;
+                await effect.set({onOff:{onOff:active===true},bridgedDeviceBasicInformation:{reachable:active!==null}});
+            },
+            async setUpperState(state) {
+                if (!upperGallery) return;
+                const reachable = state !== 'unknown';
+                const update = {bridgedDeviceBasicInformation:{reachable}};
+                if (reachable) update.onOff = {onOff:state === 'on' || state === 'mixed'};
+                await upperGallery.set(update);
+            },
             async setTimerActive(active) {
                 await Promise.all([
                     timer?.set({onOff:{onOff:active}}),

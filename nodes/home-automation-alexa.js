@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const {targets,route}=require('./alexa-targets.cjs');
+const {observeUpperGroup}=require('./living-room-io.cjs');
 const {createBridge}=require('./alexa-matter.cjs');
 const {loungePairing}=require('./alexa-lounge-pairing.cjs');
 const {canControl,vpnController,sameOrigin}=require('./computer-management-core.cjs');
@@ -43,11 +44,11 @@ module.exports=RED=>{
             const epoch=generation,allowed=()=>settings.enabled && !closed && generation===epoch;
             try {
                 await route(id,on,{node,settings,allowed},level);
-                notice=targets.get(id)+' · '+(on?'Ein':'Aus')+' angefordert.';
+                const name=id==='gallery'?'Galerie Effekt':targets.get(id);
+                notice=name+' · '+(on?'Ein':'Aus')+' angefordert.';
             } catch(e){notice=e.message;throw e;}
             finally {publish();}
         };
-        // Dashboard and voice commands share one timer. Mirror its state on both bridges.
         const startBridge = async (...args) => {
             const service = await createBridge(...args);
             const house = RED.nodes.getNode('house_light_memory');
@@ -58,10 +59,29 @@ module.exports=RED=>{
             const syncTimer = active => service.setTimerActive(active).catch(() => {
                 if (!closed) this.warn('Lichttimer-Status konnte nicht an Matter gemeldet werden.');
             });
+            let pendingUpper = Promise.resolve();
+            const stopUpper = observeUpperGroup(state => {
+                pendingUpper = pendingUpper.then(() => service.setUpperState(state)).catch(() => {
+                    if (!closed) this.warn('Galeriezustand konnte nicht an Matter gemeldet werden.');
+                });
+            });
+            // Auch manuelle Stopps, Zeitprogramm und abgebrochene Effekte ändern den Matter-Schalter.
+            const gallery = RED.nodes.getNode('datenbank_history_store');
+            let pendingEffect = Promise.resolve();
+            const syncEffect = active => {
+                pendingEffect = pendingEffect.then(() => service.setGalleryActive(active)).catch(() => {
+                    if (!closed) this.warn('Galerieeffekt konnte nicht an Matter gemeldet werden.');
+                });
+            };
+            const stopEffect = gallery?.observeGalleryEffect?.(syncEffect);
+            if (!stopEffect) syncEffect(null);
             house.on('off-timer', syncTimer);
-            await syncTimer(house.isOffTimerActive());
+            await Promise.all([syncTimer(house.isOffTimerActive()),pendingEffect]);
             return {...service, close: async () => {
+                stopUpper();
+                stopEffect?.();
                 house.removeListener('off-timer', syncTimer);
+                await Promise.all([pendingUpper,pendingEffect]);
                 await service.close();
             }};
         };

@@ -12,7 +12,14 @@ const options = {
     separateNetwork: true,
     port: 5541
 };
-const targets = new Map([['lounge', 'Wohnzimmerbeleuchtung'], ['off-timer', 'Lichttimer'], ['delay', 'Alle Lichter verzögert']]);
+const targets = new Map([
+    ['lounge', 'Wohnzimmerbeleuchtung'],
+    ['off-timer', 'Lichttimer'],
+    ['delay', 'Alle Lichter verzögert'],
+    ['entry', 'Wintergarten'],
+    ['living-up', 'Galerie oben'],
+    ['gallery', 'Galerie Effekt']
+]);
 const windowMs = 5 * 60 * 1000;
 
 function loungePairing({userDir, createBridge, command, publish, report}) {
