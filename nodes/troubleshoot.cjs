@@ -36,7 +36,7 @@ function register(RED, readRoom) {
         res.set('Cache-Control','no-cache').sendFile(path.join(__dirname,'troubleshoot.mjs')));
     RED.httpNode.get('/home-automation/dashboard-sounds.mjs', (_req,res) =>
         res.set('Cache-Control','no-cache').sendFile(path.join(__dirname,'dashboard-sounds.mjs')));
-    for (const tone of ['bright','rising','falling','triad','bell','wood']) {
+    for (const tone of ['bright','rising','falling','triad','bell','wood','evening']) {
         RED.httpNode.get('/home-automation/dashboard-tones/'+tone+'.wav', (_req,res) =>
             res.sendFile(path.join(__dirname,'dashboard-tones',tone+'.wav')));
     }

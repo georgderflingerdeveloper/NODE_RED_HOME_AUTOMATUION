@@ -1,16 +1,17 @@
 const key = 'georgshome.dashboard.';
 const labels = {
     popup:'Ton bei Pop-ups',
+    light:'Vorwarnton beim Lichttimer',
     scheduler:'Ton bei Scheduler-Start und -Stopp',
     program:'Erwartetes Geräteende als Pop-up melden'
 };
-const events = {popup:'Pop-up', start:'Scheduler-Start', stop:'Scheduler-Stopp', end:'Geräteende'};
+const events = {light:'Lichtvorwarnung',popup:'Pop-up', start:'Scheduler-Start', stop:'Scheduler-Stopp', end:'Geräteende'};
 const sounds = {
     bright:'Heller Zweiklang', rising:'Aufsteigend', falling:'Absteigend',
-    triad:'Dreiklang', bell:'Sanfter Gong', wood:'Holzklang'
+    triad:'Dreiklang', bell:'Sanfter Gong', wood:'Holzklang', evening:'Sanfter Abendklang'
 };
 const soundUrl = sound => '/home-automation/dashboard-tones/'+sound+'.wav';
-const defaults = {gong:'bell', popup:'bright', start:'rising', stop:'falling', end:'triad'};
+const defaults = {gong:'bell', light:'evening', popup:'bright', start:'rising', stop:'falling', end:'triad'};
 function savedSound(kind) {
     try {
         const value=localStorage.getItem(key+'tone.'+kind);
@@ -20,10 +21,11 @@ function savedSound(kind) {
 }
 const selected = Object.fromEntries(Object.keys(defaults).map(kind=>[kind,savedSound(kind)]));
 function load(name) {
+    const defaultOn = ['gong','light'].includes(name);
     try {
         const value=localStorage.getItem(key+name);
-        return name==='gong' ? value!=='false' : value==='true';
-    } catch { return name==='gong'; }
+        return defaultOn ? value!=='false' : value==='true';
+    } catch { return defaultOn; }
 }
 const enabled = Object.fromEntries([...Object.keys(labels),'gong'].map(name=>[name,load(name)]));
 const player = new Audio();
@@ -37,14 +39,15 @@ function play(sound) {
     return player.play().then(()=>{primed=true;});
 }
 function prime() {
-    if (primed || priming || !player.paused || (!enabled.popup && !enabled.scheduler && !enabled.gong)) return;
+    if (primed || priming || !player.paused || (!enabled.popup && !enabled.scheduler && !enabled.gong && !enabled.light)) return;
     // Reuse this same element for later notifications after the first gesture.
     player.src='data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
     priming=true;
     player.play().then(()=>{primed=true;}).catch(()=>{}).finally(()=>{priming=false;});
 }
 export function chime(kind) {
-    if (document.hidden || !enabled[kind==='start'||kind==='stop'?'scheduler':'popup']) return;
+    const option = kind==='start'||kind==='stop' ? 'scheduler' : kind==='light' ? 'light' : 'popup';
+    if (document.hidden || !enabled[option]) return;
     play(selected[kind]).catch(()=>{ /* A later user gesture can unlock playback. */ });
 }
 function testResult(message) {
@@ -87,6 +90,7 @@ function subscribe() {
     if (!events?.on) return;
     events.on('show-toast',toastSound);
     events.on('georgshome-notice',event=>{
+        if (event.type==='house-off-warning') chime('light');
         if (event.type==='scheduler-start') chime('start');
         if (event.type==='scheduler-stop') chime('stop');
         if (event.type==='program-end' && enabled.program && !document.hidden)
@@ -190,7 +194,8 @@ export function soundOptions() {
         box.addEventListener('change',()=>{
             update(name,box.checked);
             try {localStorage.setItem(key+name,String(box.checked));} catch {}
-            if (box.checked && name!=='program') chime(name==='scheduler'?'start':'popup');
+            if(name==='light' && box.checked)chime('light');
+            else if (box.checked && name!=='program') chime(name==='scheduler'?'start':'popup');
         });
         label.append(box,document.createTextNode(caption));
         panel.append(label);

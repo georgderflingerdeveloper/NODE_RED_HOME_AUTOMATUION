@@ -20,9 +20,15 @@
   </section>
   <label><input type="checkbox" ng-checked="a.enabled" ng-click="send({topic:'alexa/enable',payload:!a.enabled})"> Sprachsteuerung freigeben</label>
   <p><b>Galerie oben</b><br>„Alexa, schalte Galerie oben ein“ und „Alexa, schalte Galerie oben aus“ schalten im Wohnzimmer die Galeriekreise 1 bis 10.</p>
+  <p><b>Licht Dreieck oben</b><br>„Alexa, schalte Licht Dreieck oben ein“ schaltet beide Balken am Dreieckfenster West ein. Mit „Alexa, schalte Licht Dreieck oben aus“ gehen beide aus.</p>
   <p><b>Wintergarten</b><br>„Alexa, schalte Wintergarten ein“ und „Alexa, schalte Wintergarten aus“ schalten die einzelne Lampe auf PIENTRY.</p>
-  <p><b>Alle Lichter verzögert ausschalten</b><br>„Alexa, schalte alle Lichter verzögert aus“ startet den Hauslicht-Timer für eine Minute. Alternativ „Alexa, schalte den Lichttimer ein“. „Alexa, schalte den Lichttimer aus“ bricht den Timer ab. Für „Alle Lichter aus verzögert“ oder „Alle Lichter verzögert aus“ in der Alexa-App eine Sprachroutine mit der Aktion „Lichttimer einschalten“ speichern.</p>
-  <p><b>Persönliche Alexa-Routinen</b><br>Für die Übertragung aus Node-RED steht kein Amazon-Freigabecode zur Verfügung.</p>
+  <p><b>Alle Lichter verzögert ausschalten</b><br>„Alexa, schalte alle Lichter verzögert aus“ oder „Alexa, schalte den Lichttimer ein“ startet den Hauslicht-Timer für eine Minute. Bei jeder Bewegung beginnt die Minute von vorn. „Alexa, schalte den Lichttimer aus“ bricht ihn ab. Nach einem Befehl für Wohnzimmer, Galerie, Wintergarten oder Hauslicht 20 Sekunden warten und den Timer einzeln anfordern. Erneutes Einschalten bricht den Countdown ab. Im Haus-Dashboard lässt sich der Timer sofort starten.</p>
+  <section ng-if="a.loungeControllers.length">
+    <p><b>Lichtvorwarnung</b><br>Zehn Sekunden vor dem geplanten Ausschalten öffnet sich der virtuelle Kontakt. Bei Bewegung oder Abbruch schließt er wieder.</p>
+    <p>In der Alexa-App eine Routine anlegen. Unter „Wenn“ den Smart-Home-Kontakt „Lichtvorwarnung“ und „Geöffnet“ wählen. Unter „Alexa sagt“ den Text „Das Licht geht gleich aus“ eintragen und den gewünschten Echo auswählen.</p>
+    <button class="md-button md-raised" type="button" ng-click="send({topic:'alexa/test-light-warning'})">Vorwarnung testen</button>
+    <p>Der Test löst den Kontakt und den Dashboard-Ton aus. Die Lichter bleiben unverändert.</p>
+  </section>
   <p><b>Galerie Effekt</b><br>„Alexa, Galerie Effekt ein“ startet den ausgewählten Effekt. „Alexa, Galerie Effekt aus“ stoppt den Wechsel. Das letzte Lichtbild bleibt stehen. Am Fire TV Cube beginnt der Befehl mit „Computer“.</p>
   <label>Effekt für die Sprachsteuerung
     <select ng-model="galleryChoice" ng-change="send({topic:'alexa/learn',payload:{slot:'gallery',target:galleryChoice || null}})"

@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {targets,route}=require('./alexa-targets.cjs');
 const {observeUpperGroup}=require('./living-room-io.cjs');
 const {createBridge}=require('./alexa-matter.cjs');
-const {loungePairing}=require('./alexa-lounge-pairing.cjs');
+const {loungePairing,pianteNames}=require('./alexa-lounge-pairing.cjs');
 const {canControl,vpnController,sameOrigin}=require('./computer-management-core.cjs');
 module.exports=RED=>{
     let activePairing;
@@ -34,7 +34,8 @@ module.exports=RED=>{
             return found;
         };
         const history=()=>RED.nodes.getNode('datenbank_history_store')?.galleryVoiceOptions?.()||[];
-        const options=Array.from(targets,([id,name])=>({id,name}));
+        const voiceName=id=>pianteNames.get(id) || targets.get(id);
+        const options=Array.from(targets.keys(),id=>({id,name:voiceName(id)}));
         const publish=(socketid,extra={})=>{
             if(closed)return;
             this.send({topic:'alexa/state',socketid,payload:{...settings,notice,ready:!!runtime,paired:runtime?.paired()||false,controllers:runtime?.controllers()||[],loungeControllers:pairing.controllers(),loungeExpires:pairing.expires(),startupError,options,learned:history(),...extra}});
@@ -43,8 +44,13 @@ module.exports=RED=>{
             if(id==='house' && settings.enabled)generation++;
             const epoch=generation,allowed=()=>settings.enabled && !closed && generation===epoch;
             try {
+                const target = id==='scene1' || id==='scene2' ? settings[id] : id;
+                if (allowed() && typeof target==='string' && (target==='lounge' || target==='gallery' ||
+                    target==='entry' || target==='house' || pianteNames.has(target) || target.startsWith('living-'))) {
+                    node('house_light_memory').noteRoomLight('Matter ' + target, on);
+                }
                 await route(id,on,{node,settings,allowed},level);
-                const name=id==='gallery'?'Galerie Effekt':targets.get(id);
+                const name=id==='gallery'?'Galerie Effekt':voiceName(id);
                 notice=name+' · '+(on?'Ein':'Aus')+' angefordert.';
             } catch(e){notice=e.message;throw e;}
             finally {publish();}
@@ -56,9 +62,19 @@ module.exports=RED=>{
                 await service.close();
                 throw Error('Hauslicht-Timer ist nicht verfügbar.');
             }
-            const syncTimer = active => service.setTimerActive(active).catch(() => {
-                if (!closed) this.warn('Lichttimer-Status konnte nicht an Matter gemeldet werden.');
-            });
+            let pendingTimer = Promise.resolve();
+            const syncTimer = active => {
+                pendingTimer = pendingTimer.then(() => service.setTimerActive(active)).catch(() => {
+                    if (!closed) this.warn('Lichttimer-Status konnte nicht an Matter gemeldet werden.');
+                });
+                return pendingTimer;
+            };
+            const syncWarning = active => {
+                pendingTimer = pendingTimer.then(() => service.setOffWarning(active)).catch(() => {
+                    if (!closed) this.warn('Lichtvorwarnung konnte nicht an Matter gemeldet werden.');
+                });
+                return pendingTimer;
+            };
             let pendingUpper = Promise.resolve();
             const stopUpper = observeUpperGroup(state => {
                 pendingUpper = pendingUpper.then(() => service.setUpperState(state)).catch(() => {
@@ -76,12 +92,18 @@ module.exports=RED=>{
             const stopEffect = gallery?.observeGalleryEffect?.(syncEffect);
             if (!stopEffect) syncEffect(null);
             house.on('off-timer', syncTimer);
-            await Promise.all([syncTimer(house.isOffTimerActive()),pendingEffect]);
+            syncTimer(house.isOffTimerActive());
+            if (service.setOffWarning) {
+                house.on('off-warning', syncWarning);
+                syncWarning(house.isOffWarningActive());
+            }
+            await Promise.all([pendingTimer,pendingEffect]);
             return {...service, close: async () => {
                 stopUpper();
                 stopEffect?.();
                 house.removeListener('off-timer', syncTimer);
-                await Promise.all([pendingUpper,pendingEffect]);
+                house.removeListener('off-warning', syncWarning);
+                await Promise.all([pendingUpper,pendingEffect,pendingTimer]);
                 await service.close();
             }};
         };
@@ -99,6 +121,14 @@ module.exports=RED=>{
             try {
                 if(msg.topic==='alexa/read'){publish(msg.socketid);return;}
                 if(!msg.socketid)return;
+                if(msg.topic==='alexa/test-light-warning'){
+                    if (!pairing.controllers().length) throw Error('Wohnzimmer-Bridge ist nicht gekoppelt.');
+                    notice = node('house_light_memory').testOffWarning()
+                        ? 'Lichtvorwarnung für zehn Sekunden gestartet. Die Lichter bleiben unverändert.'
+                        : 'Bitte warten, bis der Timer oder der laufende Test beendet ist.';
+                    publish(msg.socketid);
+                    return;
+                }
                 if(msg.topic==='alexa/pair'){
                     if(!runtime)throw Error('Matter-Bridge noch nicht bereit.');
                     const codes=await runtime.pair();

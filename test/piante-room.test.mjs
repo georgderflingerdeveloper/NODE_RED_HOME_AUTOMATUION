@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {EventEmitter} from 'node:events';
 import vm from 'node:vm';
+import {route} from '../nodes/alexa-targets.cjs';
 
 async function room(type,capable=true,outputs=130){
  const sent=[],messages=[];
@@ -21,8 +22,38 @@ async function room(type,capable=true,outputs=130){
  vm.runInNewContext(readFileSync('nodes/home-automation-piante-room.js','utf8'),ctx);
  ctx.module.exports({nodes:{registerType:(t,c)=>{construct=c;},createNode(n){n.send=m=>messages.push(m);n.on=(k,cb)=>{if(k==='input')handler=cb;};}}});
  new construct({room:type});await handler({topic:'ante/read'});
- return {sent,messages,set:(index,on)=>handler({topic:'ante/set',payload:{index,on}}),expire:()=>{now+=15000;}};
+ return {sent,messages,setRoom:ctx.module.exports.setRoomLights,
+  set:(index,on)=>handler({topic:'ante/set',payload:{index,on}}),expire:()=>{now+=15000;}};
 }
+
+test('Alexa prüft PIANTE einmal je Raumauftrag und schaltet Bad, Vorhaus und Klo getrennt',async()=>{
+ const r=await room('wc');
+ const deps={allowed:()=>true,setRoom:r.setRoom,settings:{scene1:'bath'}};
+ for (const on of [true,false]){
+  const suffix=on?'ON':'OFF';
+  await route('bath',on,deps);
+  assert.deepEqual(r.sent.splice(0),['BATH-CONTROLS?','BATH-ALL-'+suffix]);
+  await route('ante',on,deps);
+  assert.deepEqual(r.sent.splice(0),['ANTE-CONTROLS?',...[0,1,2,3,4].map(i=>'ANTE-'+i+'-'+suffix)]);
+  await route('wc',on,deps);
+  assert.deepEqual(r.sent.splice(0),['WC-CONTROLS?','TURN-LIGHT-WASHROOM-'+suffix]);
+ }
+ await route('scene1',true,deps);
+ assert.deepEqual(r.sent,['BATH-CONTROLS?','BATH-ALL-ON']);
+});
+
+test('Ohne PIANTE-Antwort oder nach Widerruf sendet Alexa keine weiteren Raumaufträge',async()=>{
+ const offline=await room('wc',false);
+ for(const id of ['bath','ante','wc']){
+  await assert.rejects(route(id,true,{allowed:()=>true,setRoom:offline.setRoom}),/antwortet nicht/);
+ }
+ assert.deepEqual(offline.sent,['BATH-CONTROLS?','ANTE-CONTROLS?','WC-CONTROLS?']);
+ const r=await room('wc');
+ await assert.rejects(route('wc',true,{allowed:()=>false,setRoom:r.setRoom}),/ausgeschaltet/);
+ assert.deepEqual(r.sent,[]);
+ await assert.rejects(route('ante',true,{allowed:()=>r.sent.length<2,setRoom:r.setRoom}),/abgebrochen/);
+ assert.deepEqual(r.sent,['ANTE-CONTROLS?','ANTE-0-ON']);
+});
 test('Die beiden PIANTE-Räume lesen getrennte Kanäle und schalten nur ihre Lichtkreise',async()=>{
  for(const type of ['ante','bath']){
   const r=await room(type),state=r.messages.at(-1).payload;

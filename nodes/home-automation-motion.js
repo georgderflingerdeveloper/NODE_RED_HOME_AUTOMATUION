@@ -145,6 +145,8 @@ module.exports = function registerMotion(RED) {
     const counts = db.prepare(`SELECT event_ms / 3600000 AS hour, count(*) AS count
       FROM presence_event WHERE detector=? AND event_ms>=? AND event_ms<? GROUP BY hour`);
     this.on("input", (msg, send, done) => {
+      const eastCheck = detector === EAST && !msg.ip && msg.topic === "presence/east-log" && msg.houseTimerCheck;
+      let checkSucceeded = false;
       try {
         const now = Date.now();
         if (msg.topic !== "presence/refresh" || msg.ip) {
@@ -154,13 +156,14 @@ module.exports = function registerMotion(RED) {
             eastReadStatus = dateTime.format(now) + (msg.rc && msg.rc.code !== 0
               ? " · Abruf fehlgeschlagen" : " · Protokoll gelesen");
             events = eastEvents(msg.payload, now);
+            checkSucceeded = !msg.rc || msg.rc.code === 0;
           } else {
             const event = detector === WEST ? readWest(msg, now) : readMotion(msg, now, detector);
             if (event && detector === EAST) event.boot = "east-udp:" + event.boot;
             events = event ? [event] : [];
           }
           if (!events.length) return done();
-          let inserted = 0;
+          let latestInserted = null;
           db.exec("BEGIN");
           try {
             for (const event of events) {
@@ -173,14 +176,18 @@ module.exports = function registerMotion(RED) {
                   removeMatchingLog.run(EAST, EAST, low, high, event.time);
                 }
               }
-              inserted += insert.run(detector, event.boot, event.seq, event.time, now).changes;
+              if (insert.run(detector, event.boot, event.seq, event.time, now).changes) {
+                latestInserted = latestInserted === null ? event.time : Math.max(latestInserted, event.time);
+              }
             }
             db.exec("COMMIT");
           } catch (error) {
             db.exec("ROLLBACK");
             throw error;
           }
-          if (!inserted) return done();
+          if (latestInserted === null) return done();
+          // Nur neue Ereignisse melden. Ein Protokollabruf kann viele alte Zyklen enthalten.
+          RED.nodes.getNode?.("house_light_memory")?.noteMotion?.(detector, latestInserted);
         }
         if (detector === ENTRY && (capture === undefined || msg.topic === "presence/refresh")) {
           const row = observation.get();
@@ -198,7 +205,13 @@ module.exports = function registerMotion(RED) {
         send({ payload: { detector, capture, reception: reception(), last: last ? dateTime.format(last.event_ms) : null,
           bins, peak: Math.max(1, ...bins.map(b => b.count)), total: bins.reduce((sum, b) => sum + b.count, 0) } });
         done();
-      } catch (error) { done(error); }
+      } catch (error) {
+        checkSucceeded = false;
+        done(error);
+      } finally {
+        // Auch ein unverändertes Protokoll beendet die Prüfung. Bewegung hat dabei Vorrang.
+        if (eastCheck) RED.nodes.getNode?.("house_light_memory")?.finishEastCheck?.(eastCheck, checkSucceeded);
+      }
     });
     this.on("close", () => db.close());
   }

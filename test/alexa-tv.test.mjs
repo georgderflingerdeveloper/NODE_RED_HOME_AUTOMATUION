@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
 import lights from '../nodes/alexa-targets.cjs';
+import io from '../nodes/living-room-io.cjs';
 import tv from '../nodes/fire-tv.cjs';
 
 const flow=new Map(JSON.parse(fs.readFileSync(new URL('../flows.json',import.meta.url))).map(n=>[n.id,n]));
@@ -10,10 +11,12 @@ test('Alle Alexa-Ziele nutzen vorhandene Steuerungen. Haus-Aus bleibt auch bei W
     const node=id=>{
         assert.ok(flow.has(id),id);
         return {receive:m=>calls.push([id,m]),operate:(...args)=>calls.push(['tv',args]),voiceGallery:(...args)=>calls.push(['effect',args]),
+            voiceTimer:(target,start)=>calls.push([id,target,start]),
             context:()=>({get:()=>({devices:{relay:'online'},lastUpdate:Date.now()})})};
     };
     const settings={enabled:true,learnedId:9,scene1:'gallery',scene2:'house'};
-    const deps={node,settings,allowed:()=>settings.enabled,setCircuit:(c,on)=>calls.push([c.key,on])};
+    const deps={node,settings,allowed:()=>settings.enabled,setCircuit:(c,on)=>calls.push([c.key,on]),
+        setRoom:(id,on)=>calls.push([id,on])};
     for(const [id,name] of lights.targets){
         assert.ok(name.length<=32,name);
         await lights.route(id,true,deps);
@@ -26,18 +29,40 @@ test('Alle Alexa-Ziele nutzen vorhandene Steuerungen. Haus-Aus bleibt auch bei W
     await lights.route('off-timer',true,deps);
     await lights.route('off-timer',false,deps);
     assert.deepEqual(calls,[
-        ['house_light_memory',{topic:'house/lights/delay',payload:1}],
-        ['house_light_memory',{topic:'house/lights/cancel-delay',payload:null}]
+        ['house_light_memory','off-timer',true],
+        ['house_light_memory','off-timer',false]
     ]);
     await lights.route('delay',false,deps);
     await lights.route('delay',true,deps);
-    assert.deepEqual(calls.slice(2),calls.slice(0,2));
+    assert.deepEqual(calls.slice(2),[
+        ['house_light_memory','delay',true],
+        ['house_light_memory','delay',false]
+    ]);
     await lights.route('tv-zib',true,deps);await lights.route('tv-zib',false,deps);
     assert.deepEqual(calls.at(-1),['tv',['play','zib']]);
     settings.enabled=false;
     await assert.rejects(lights.route('house',false,deps),/ausgeschaltet/);
     await assert.rejects(lights.route('off-timer',true,deps),/ausgeschaltet/);
     assert.equal(calls.length,5);
+});
+test('Licht Dreieck oben schaltet ausschließlich die beiden Balken im Westen',async()=>{
+    const packets=[];
+    assert.equal(lights.targets.get('living-top'),'Licht Dreieck oben');
+    assert.equal(lights.targets.has('preoff'),false);
+    const deps={
+        allowed:()=>true,
+        setCircuit:({key},on)=>io.switchLight(key.slice('living/'.length),on,(...packet)=>packets.push(packet))
+    };
+    for (const on of [true,false]) {
+        await lights.route('living-top',on,deps);
+        const suffix=on?'ON':'OFF';
+        assert.deepEqual(packets.splice(0),[
+            ['192.168.0.105',10000,'TURN-LIGHT-TRIANGLE-SMALL-WEST-'+suffix],
+            ['192.168.0.104',10000,'TURN-PIEAST-LED-8-'+suffix]
+        ]);
+    }
+    await assert.rejects(lights.route('living-top',true,{...deps,allowed:()=>false}),/ausgeschaltet/);
+    assert.deepEqual(packets,[]);
 });
 test('Cube-Prüfung und getrennte Ein-/Aus-Tasten adressieren nur das zugeordnete Modell',async()=>{
     assert.throws(()=>tv.address('8.8.8.8'));

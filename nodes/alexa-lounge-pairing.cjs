@@ -12,13 +12,22 @@ const options = {
     separateNetwork: true,
     port: 5541
 };
+// Die bestehende Hauptbridge behält ihre Gerätenamen und Identitäten.
+const pianteNames = new Map([
+    ['bath', 'Licht Bad'],
+    ['ante', 'Licht Vorhaus'],
+    ['wc', 'Licht Klo']
+]);
 const targets = new Map([
     ['lounge', 'Wohnzimmerbeleuchtung'],
     ['off-timer', 'Lichttimer'],
     ['delay', 'Alle Lichter verzögert'],
     ['entry', 'Wintergarten'],
     ['living-up', 'Galerie oben'],
-    ['gallery', 'Galerie Effekt']
+    ['gallery', 'Galerie Effekt'],
+    ['preoff', 'Lichtvorwarnung'],
+    ['living-top', 'Licht Dreieck oben'],
+    ...pianteNames
 ]);
 const windowMs = 5 * 60 * 1000;
 
@@ -83,4 +92,4 @@ function loungePairing({userDir, createBridge, command, publish, report}) {
     };
 }
 
-module.exports = {loungePairing};
+module.exports = {loungePairing, pianteNames};

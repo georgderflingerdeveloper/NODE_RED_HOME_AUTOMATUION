@@ -22,13 +22,35 @@ function supportsControls(prefix){
     });
 }
 
-function sendLight(prefix,index,on){
+function sendCommand(command){
     return new Promise((resolve,reject)=>{
         const socket=udp.createSocket('udp4');
-        socket.send(prefix+'-'+index+(on?'-ON':'-OFF'),10000,host,e=>{
+        socket.send(command,10000,host,e=>{
             socket.close();if(e)reject(e);else resolve();
         });
     });
+}
+
+function sendLight(prefix,index,on){
+    return sendCommand(prefix+'-'+index+(on?'-ON':'-OFF'));
+}
+
+async function setRoomLights(id,on,allowed){
+    if (!['ante','bath','wc'].includes(id) || typeof on!=='boolean') throw Error('Ungültiger Raumauftrag.');
+    const prefix = id==='wc' ? 'WC' : rooms[id].prefix;
+    if (!await supportsControls(prefix)) throw Error('Lichtsteuerung auf PIANTE antwortet nicht.');
+    if (!allowed()) throw Error('Sprachbefehl wurde abgebrochen.');
+    if (id==='wc') return sendCommand('TURN-LIGHT-WASHROOM-'+(on?'ON':'OFF'));
+    if (id==='bath') return sendLight(prefix,'ALL',on);
+
+    // PIANTE hat keinen reinen Vorhaus-Sammelbefehl. Die fünf Ausgänge einzeln bedienen.
+    for (let index=0; index<rooms.ante.names.length; index++) {
+        if (index>0) {
+            await new Promise(resolve=>setTimeout(resolve,35));
+            if (!allowed()) throw Error('Sprachbefehl wurde abgebrochen.');
+        }
+        await sendLight(prefix,index,on);
+    }
 }
 
 module.exports = RED=>{
@@ -85,3 +107,4 @@ module.exports = RED=>{
 module.exports.rooms=rooms;
 module.exports.supportsControls=supportsControls;
 module.exports.sendLight=sendLight;
+module.exports.setRoomLights=setRoomLights;

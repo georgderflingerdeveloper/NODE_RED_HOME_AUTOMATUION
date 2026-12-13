@@ -1,10 +1,12 @@
 'use strict';
 const {inputs,setLight}=require('./load-devices.cjs');
+const {setRoomLights}=require('./home-automation-piante-room.js');
 const {slots}=require('./fire-tv.cjs');
 const legacy = {
     outside:['Außenlicht','6fc6b4bc.2db89c'], eastledge:['Fensterbank Ost','b53402c9.abef1'],
     front:['Küchenfront','573539e9.5b4038'], board:['Küchenarbeitsplatte','25c0e3c3.9c37ac'],
-    wc:['WC Licht','2ef3deb7.89c4c2'],
+    // Position und Name der Hauptbridge bleiben erhalten. Die WC-Gruppe geht direkt an PIANTE.
+    wc:['WC Licht'],
     kid1:['Georg Deckenlicht','8616432a.605b1'],kid2:['Georg Licht rechts','36494773.294568'],
     kid3:['Georg Licht drei','fd30c31e.bb36e'],kid4:['Georg Licht vier','37283ba1.3eff64'],kid5:['Georg Licht fünf','13bbf6ae.e581a9']
 };
@@ -17,28 +19,30 @@ const definitions=[
     ...inputs.map(c=>[c.key.replace('/','-'),c.key==='living/window'?'Decke unten vorne beim Fernseher':
         c.key.startsWith('living/up-')?'Galerie '+c.name:
         c.key.startsWith('living/down-')?'Galerie '+c.name:c.key.startsWith('bath/')?'Bad '+c.name:c.name]),
-    ['scene1','Sprachszene eins'],['scene2','Sprachszene zwei'],['off-timer','Lichttimer'],['delay','Alle Lichter verzögert']
+    ['scene1','Sprachszene eins'],['scene2','Sprachszene zwei'],['off-timer','Lichttimer'],['delay','Alle Lichter verzögert'],
+    ['living-top','Licht Dreieck oben']
 ];
 const targets=new Map(definitions);
 const circuits=new Map(inputs.map(c=>[c.key.replace('/','-'),c]));
 const groups={
+    'living-top':['living-triangle-west','living-led-8'],
     lounge: [...inputs.filter(c=>c.key.startsWith('living/')&&!/^living\/(up|down|led)-/.test(c.key)).map(c=>c.key.replace('/','-')),'living-up-11','eastledge'],
-    ante:['ante-0','ante-1','upper-0','upper-1','ante-4'],
-    bath:inputs.filter(c=>c.key.startsWith('bath/')).map(c=>c.key.replace('/','-')),
     upper:['upper-0','upper-1']
 };
-async function route(id,on,{node,settings,allowed,setCircuit=setLight},level) {
+async function route(id,on,deps,level) {
+    const {node,settings,allowed,setCircuit=setLight,setRoom=setRoomLights}=deps;
     if(!allowed()) throw Error('Sprachsteuerung ist ausgeschaltet.');
     if(typeof on!=='boolean'||!targets.has(id))throw Error('Sprachziel unbekannt.');
     function send(target,topic,payload) {node(target).receive({topic,payload});}
     if (id==='scene1'||id==='scene2') {
         const bound=settings[id];
         if(!targets.has(bound)||bound.startsWith('scene')) throw Error('Sprachszene zuerst zuordnen.');
-        return route(bound,on,{node,settings,allowed,setCircuit});
+        return route(bound,on,deps);
     }
+    if (id==='bath' || id==='ante' || id==='wc') return setRoom(id,on,allowed);
     if (groups[id]) {
         for(const member of groups[id]) {
-            await route(member,on,{node,settings,allowed,setCircuit});
+            await route(member,on,deps);
             await new Promise(resolve=>setTimeout(resolve,35));
         }
     } else if(circuits.has(id)) await setCircuit(circuits.get(id),on);
@@ -47,7 +51,7 @@ async function route(id,on,{node,settings,allowed,setCircuit=setLight},level) {
     else if(id==='off-timer' || id==='delay') {
         // „Lichttimer ein“ und „Alle Lichter verzögert aus“ starten denselben Countdown.
         const start = id==='off-timer' ? on : !on;
-        send('house_light_memory',start ? 'house/lights/delay' : 'house/lights/cancel-delay',start ? 1 : null);
+        node('house_light_memory').voiceTimer(id, start);
     }
     else if(id==='entry') send('vorraum_command','vorraum/set',on);
     else if(id==='sissi') {

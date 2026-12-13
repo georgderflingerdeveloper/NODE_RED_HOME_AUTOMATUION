@@ -11,10 +11,13 @@
     <button type="button" ng-disabled="!memory || memory.busy || memory.offAt" ng-click="startDelay()"><i class="fa fa-clock-o" aria-hidden="true"></i>Alle Lichter verzögert aus</button>
   </div>
   <div class="gh-lamp-keys gh-house-delay" ng-if="memory.offAt">
-    <span role="status">Licht aus um <strong>{{memory.offAt | date:'HH:mm:ss'}}</strong> Uhr</span>
+    <span role="status" ng-if="!memory.checkingMotion && !memory.busy">Licht aus um <strong>{{memory.offAt | date:'HH:mm:ss'}}</strong> Uhr</span>
+    <span role="status" ng-if="memory.checkingMotion">Prüfe Bewegung …</span>
+    <span role="status" ng-if="memory.busy">{{memory.notice}}</span>
     <button type="button" ng-click="send({topic:'house/lights/cancel-delay'})">Timer abbrechen</button>
   </div>
-  <small ng-if="!memory.offAt" role="status">{{memory.notice || '„Alle Lichter aus“ merkt sich die zuvor eingeschalteten Lichter mit Rückmeldung.'}}</small>
+  <small ng-if="memory.offAt" role="status"><span ng-if="memory.motionAt">Verlängert durch Bewegung um {{memory.motionAt | date:'HH:mm:ss'}} Uhr. </span>Aus nach {{memory.delayMinutes === 1 ? '1 Minute' : memory.delayMinutes + ' Minuten'}} ohne Bewegung. Vorwarnung 10 Sekunden vorher.</small>
+  <small ng-if="!memory.offAt" role="status">{{memory.notice || 'Bei Bewegung beginnt die Verzögerung von vorn. „Alle Lichter aus“ schaltet sofort und merkt sich die gemeldeten Lichter.'}}</small>
   <div class="gh-live-list gh-house-live"><gh-room-live room="entry"></gh-room-live> <gh-room-live room="east"></gh-room-live> <gh-room-live room="west"></gh-room-live> <gh-room-live room="kitchen"></gh-room-live> <gh-room-live room="ante"></gh-room-live> <gh-room-live room="upper"></gh-room-live> <gh-room-live room="bath"></gh-room-live> <gh-room-live room="wc"></gh-room-live> <gh-room-live room="kid"></gh-room-live> <gh-room-live room="sissi"></gh-room-live></div>
 </section>
 <style>

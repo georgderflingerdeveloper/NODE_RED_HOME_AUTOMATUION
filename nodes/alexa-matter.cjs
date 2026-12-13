@@ -29,7 +29,7 @@ async function createBridge(userDir,targets,command,{id='georgshome',iface='enp1
     const load=fs.existsSync(path.join(userDir,'alexa-runtime/node_modules/@matter/main')) ? isolated : require;
     const {Environment,Endpoint,Logger,LogLevel,ServerNode,VendorId,CommissioningServer}=load('@matter/main');
     const {AggregatorEndpoint,BridgedNodeEndpoint}=load('@matter/main/endpoints');
-    const {OnOffLightDevice,DimmableLightDevice,OnOffPlugInUnitDevice}=load('@matter/main/devices');
+    const {OnOffLightDevice,DimmableLightDevice,OnOffPlugInUnitDevice,ContactSensorDevice}=load('@matter/main/devices');
     const {BridgedDeviceBasicInformationServer}=load('@matter/main/behaviors');
     Logger.level=LogLevel.ERROR;
     const storage=path.join(userDir,'alexa-matter');
@@ -44,6 +44,18 @@ async function createBridge(userDir,targets,command,{id='georgshome',iface='enp1
     try {
         const group=await bridge.add(new Endpoint(AggregatorEndpoint,{id:'rooms'}));
         for(const [key,name] of targets) {
+            const metadata = base => ({
+                id:key,
+                descriptor:{deviceTypeList:[{deviceType:base.deviceType,revision:base.deviceRevision},{deviceType:BridgedNodeEndpoint.deviceType,revision:BridgedNodeEndpoint.deviceRevision}]},
+                bridgedDeviceBasicInformation:{nodeLabel:name,productName:name,serialNumber:key,uniqueId:id+'-'+key,reachable:true}
+            });
+            if (key === 'preoff') {
+                // Ein reiner Kontakt kann eine Alexa-Routine auslösen, aber keinen Lichtbefehl empfangen.
+                await group.add(new Endpoint(ContactSensorDevice.with(BridgedDeviceBasicInformationServer), {
+                    ...metadata(ContactSensorDevice), booleanState:{stateValue:true}
+                }));
+                continue;
+            }
             // Scenes and TV commands are switchable accessories, outside the Alexa light category.
             const timerCommand = key==='off-timer' || key==='delay';
             const externalState = timerCommand || key==='living-up' || key==='gallery';
@@ -65,16 +77,16 @@ async function createBridge(userDir,targets,command,{id='georgshome',iface='enp1
                 }
                 behaviors.push(Dimmer);
             }
-            await group.add(new Endpoint(base.with(...behaviors),{id:key,
-                descriptor:{deviceTypeList:[{deviceType:base.deviceType,revision:base.deviceRevision},{deviceType:BridgedNodeEndpoint.deviceType,revision:BridgedNodeEndpoint.deviceRevision}]},
-                bridgedDeviceBasicInformation:{nodeLabel:name,productName:name,serialNumber:key,uniqueId:id+'-'+key,reachable:true}}));
+            await group.add(new Endpoint(base.with(...behaviors),metadata(base)));
         }
         await bridge.start();
         const timer = group.parts.get('off-timer');
         const delayedLights = group.parts.get('delay');
+        const warning = group.parts.get('preoff');
         const upperGallery = group.parts.get('living-up');
         const effect = group.parts.get('gallery');
         return {bridge,
+            setOffWarning: warning && (active => warning.set({booleanState:{stateValue:!active}})),
             async setGalleryActive(active) {
                 if (!effect) return;
                 await effect.set({onOff:{onOff:active===true},bridgedDeviceBasicInformation:{reachable:active!==null}});

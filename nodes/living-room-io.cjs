@@ -25,7 +25,7 @@ const lights = [
     lamp('door', 'Licht über der Tür', first, [5], 'LIGHTBAR-OVER-DOOR-ENTRY'),
     lamp('right', 'Fenster rechts neben der Tür', first, [6], 'LIGHTBAR-OVER-RIGHTWINDOW-BESIDE-DOOR'),
     lamp('triangle-west', 'Dreieckfenster West', west, [6], 'LIGHT-TRIANGLE-SMALL-WEST'),
-    lamp('triangle-east', 'Dreieck oben', first, [4], 'TRIANAGLE-UPSTAIRS'),
+    lamp('led-8', 'Dreieckfenster West Balken 2', first, [8], 'PIEAST-LED-8', 'LEDs unten'),
     lamp('down', 'Galerie unten', first, [0, 1, 2, 3], 'GALLERY-DOWN'),
     // The installed group command covers ten circuits. Upper 11 is a separate light bar.
     lamp('up', 'Galerie oben · 1–10', second, upper.slice(0, 10), 'GALLERY-UP'),

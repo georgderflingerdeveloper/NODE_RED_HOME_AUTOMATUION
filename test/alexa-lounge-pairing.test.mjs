@@ -14,7 +14,12 @@ test('Wohnzimmer veröffentlicht die vorgesehenen Alexa-Geräte, beendet das Zei
     const pairing=loungePairing({
         userDir:'/unused', command(){}, report:assert.fail, publish(){},
         async createBridge(dir,targets,command,options) {
-            assert.deepEqual([...targets],[['lounge','Wohnzimmerbeleuchtung'],['off-timer','Lichttimer'],['delay','Alle Lichter verzögert'],['entry','Wintergarten'],['living-up','Galerie oben'],['gallery','Galerie Effekt']]);
+            assert.deepEqual([...targets],[
+                ['lounge','Wohnzimmerbeleuchtung'],['off-timer','Lichttimer'],['delay','Alle Lichter verzögert'],
+                ['entry','Wintergarten'],['living-up','Galerie oben'],['gallery','Galerie Effekt'],
+                ['preoff','Lichtvorwarnung'],['living-top','Licht Dreieck oben'],
+                ['bath','Licht Bad'],['ante','Licht Vorhaus'],['wc','Licht Klo']
+            ]);
             assert.equal(options.separateNetwork,true);
             assert.deepEqual(options.iface,['enp1s0','wlp2s0']);
             starts++;
