@@ -1,0 +1,35 @@
+[
+  {
+    "id": "sheep_ledger",
+    "type": "home-automation-sheep",
+    "z": "sheep_flow",
+    "name": "Herdenbuch · SQLite und Fotoarchiv",
+    "switchWifi": true,
+    "cameraOrigin": "https://10.0.0.8",
+    "x": 240,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "sheep_panel",
+    "type": "ui_template",
+    "z": "sheep_flow",
+    "name": "Schafzucht",
+    "group": "sheep_group",
+    "order": 1,
+    "width": "8",
+    "height": "0",
+    "format": {
+      "$flowSource": "flows/schafzucht--sheep_flow/templates/schafzucht.html"
+    },
+    "storeOutMessages": false,
+    "resendOnRefresh": false,
+    "fwdInMessages": false,
+    "templateScope": "local",
+    "x": 180,
+    "y": 170,
+    "wires": [
+      []
+    ]
+  }
+]

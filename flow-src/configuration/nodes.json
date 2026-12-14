@@ -3096,5 +3096,31 @@
     "disp": true,
     "width": "8",
     "collapse": false
+  },
+  {
+    "id": "sheep_flow",
+    "type": "tab",
+    "label": "🐑 Schafzucht",
+    "disabled": false,
+    "info": "Mobiles Herdenbuch mit Vorratsprognosen, Fotos und SQLite-Verlauf."
+  },
+  {
+    "id": "sheep_tab",
+    "type": "ui_tab",
+    "name": "Schafzucht",
+    "icon": "🐑",
+    "order": 35,
+    "disabled": false,
+    "hidden": false
+  },
+  {
+    "id": "sheep_group",
+    "type": "ui_group",
+    "name": "🐑 Herdenmanagement",
+    "tab": "sheep_tab",
+    "order": 1,
+    "disp": true,
+    "width": "8",
+    "collapse": false
   }
 ]

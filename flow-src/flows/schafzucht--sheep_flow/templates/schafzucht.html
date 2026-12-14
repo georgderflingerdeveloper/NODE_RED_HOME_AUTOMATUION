@@ -1,0 +1,2337 @@
+<section class="gh-sheep" aria-label="Schafzucht">
+  <nav ng-if="ui.page!=='Krippe &amp; Tränker' &amp;&amp; ui.page!=='Tagesverlauf'" aria-label="Schafzucht-Menü">
+    <button type="button" ng-repeat="p in pages" ng-click="open(p)" ng-class="{selected:ui.page===p}" ng-attr-aria-current="{{ui.page===p?'page':undefined}}">{{p}}</button>
+    <button type="button" ng-click="ui.more=!ui.more" ng-attr-aria-expanded="{{!!ui.more}}">{{ui.more?'Weniger ▴':'Mehr ▾'}}</button>
+    <button type="button" ng-if="ui.more" ng-repeat="p in otherPages" ng-click="open(p)" ng-class="{selected:ui.page===p}">{{p}}</button>
+  </nav>
+  <div ng-if="ui.page==='LiveAnsicht'" class="herd-live">
+    <h3>Stall <small>Flüssig</small></h3>
+    <div class="live-stage" ng-click="exitLiveFullscreen($event)">
+      <img alt="Stallkamera" ng-show="ui.liveStamp">
+      <div ng-if="!ui.liveStamp" role="status">{{ui.liveStatus}}</div>
+      <strong ng-if="ui.liveStamp" ng-class="{paused:!ui.streaming}">{{ui.streaming?'● Live':'Standbild'}}</strong>
+      <time ng-if="ui.liveStamp">{{ui.liveLabel}} {{ui.liveStamp}} · Wien</time>
+    </div>
+    <p ng-if="ui.liveStamp" role="status">{{ui.streaming?'Die Übertragung kann verzögert sein.':ui.liveStatus}}</p>
+    <button type="button" ng-if="ui.liveStamp" ng-click="liveFullscreen()">Vollbild</button>
+  </div>
+  <div ng-if="ui.page==='Krippe &amp; Tränker'" class="sheep-monitor">
+    <div class="monitor-head">
+      <h3>Krippe &amp; Tränker</h3>
+      <button type="button" ng-click="open('Übersicht')">Zur Übersicht</button>
+    </div>
+    <p ng-if="!monitor && !ui.monitorError" role="status">Kamerabilder werden geladen …</p>
+    <p ng-if="ui.monitorError" role="alert">Verbindung unterbrochen. Der aktuelle Stand ist unbekannt.</p>
+    <div ng-if="monitor">
+      <p class="monitor-caption" ng-if="monitor.hdPollMinutes">HD-Abruf alle {{monitor.hdPollMinutes}} Minuten, sofern verfügbar</p>
+      <p class="monitor-caption" ng-if="monitor.picture">Letzte brauchbare HD-Aufnahme · {{monitor.picture.width}} × {{monitor.picture.height}} Pixel · Wiener Zeit</p>
+      <div class="monitor-grid">
+        <article ng-repeat="item in monitor.picture.levels track by item.kind+item.frame">
+          <h4>{{item.kind}}</h4>
+          <div class="individual-crop" ng-style="item.cropStyle">
+            <button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button>
+            <img ng-src="{{stallImage(item.frame)}}" ng-style="item.imageStyle" alt="{{item.kind}} in der letzten HD-Aufnahme">
+            <time class="sheep-stamp" ng-attr-datetime="{{item.seen}}">{{photoStamp(item)}}</time>
+          </div>
+          <div class="level-result" ng-class="{historical:expired(item) || ui.monitorError}">
+            <i aria-hidden="true" class="level-icon" ng-class="levelIcon(item.level)"></i>
+            <strong>{{expired(item) || ui.monitorError?'Im Bild · ':''}}{{item.level}}</strong>
+          </div>
+          <p class="monitor-age">{{photoAge(item)}}<strong ng-if="expired(item) && !item.receivedOnly"> · Veraltet</strong></p>
+          <small ng-if="expired(item) || ui.monitorError">Aktueller Füllstand unbekannt</small>
+          <small ng-if="!expired(item) && !ui.monitorError">{{item.reason}}</small>
+        </article>
+      </div>
+      <p ng-if="!monitor.picture.levels.length">Kein auswertbares HD-Bild mit markierten Bereichen verfügbar.</p>
+      <p ng-repeat="m in monitor.alerts" class="monitor-alert" role="alert">{{m.text}}</p>
+      <div ng-if="monitor.recent.levels.length">
+        <h4>{{monitor.picture?'Neuere Kameraaufnahme':'Kameraaufnahme'}} · {{photoAge(monitor.recent)}}</h4>
+        <div class="monitor-grid">
+          <article ng-repeat="item in monitor.recent.levels track by item.kind+item.frame">
+            <h4>{{item.kind}}</h4>
+            <div class="individual-crop" ng-style="item.cropStyle">
+              <button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button>
+              <img ng-src="{{stallImage(item.frame)}}" ng-style="item.imageStyle" alt="{{item.kind}} in der neuesten Kameraaufnahme">
+              <time class="sheep-stamp" ng-attr-datetime="{{item.seen}}">{{photoStamp(item)}}</time>
+            </div>
+          </article>
+        </div>
+        <small>Nur zur Sichtprüfung · {{monitor.recent.width}} × {{monitor.recent.height}} Pixel</small>
+      </div>
+      <div class="level-key" aria-label="Füllstandssymbole">
+        <div ng-repeat="stateName in ['Leer','Halbvoll','Voll','Unklar']">
+          <i class="level-icon" ng-class="levelIcon(stateName)" aria-hidden="true"></i>{{stateName}}
+        </div>
+      </div>
+      <p class="monitor-caption">Letzte Abfrage {{stamp(monitor.checkedAt)}} · alle 30 Sekunden</p>
+    </div>
+    <button type="button" ng-click="open('Füllstände')">Füllstände markieren</button>
+    <button type="button" ng-click="refreshSupply()">Bilder aktualisieren</button>
+  </div>
+  <p role="status" ng-if="ui.message">{{ui.message}}</p>
+  <button type="button" ng-if="ui.failed" ng-click="open(ui.page)">Erneut laden</button>
+  <section ng-if="state && ui.page==='Übersicht'" class="herd-intro">
+    <h3>Herdenstand</h3>
+    <div class="herd-total" ng-if="state.count!==null">
+      <strong>{{state.count | number:0}} Tiere</strong>
+      <span>{{state.registered}} Tierkarten<br>{{state.herd.open}} noch offen</span>
+    </div>
+    <p ng-if="state.count===null">Wie viele Tiere sind in der Herde? Erfasse die erste Zählung mit ihrem Datum.</p>
+    <small ng-if="state.censusDay">Stand seit {{dateText(state.censusDay)}} mit Zu- und Abgängen</small>
+    <p ng-if="state.registered>state.count && state.count!==null">Es gibt mehr aktive Tierkarten als Tiere im Herdenstand. Bitte prüfe die Einträge.</p>
+    <details class="herd-search" ng-if="state.search && state.count>0">
+      <summary>
+        Nachsuche <span>{{!state.search.running?'Stand veraltet':state.search.stale?'Warte auf Bilder':state.search.recent.repeated?'Zweimal erfasst':'alle 5 Min.'}}</span>
+        <small>Letzte Stunde · {{searchResult(state.search.recent)}}</small>
+        <small ng-if="state.search.control">Kontrolle {{shortDay(state.search.control.from)}} · {{searchResult(state.search.control)}}</small>
+      </summary>
+      <p ng-if="!state.search.running" role="status">Die Auswertung am Home-PC ist überfällig. Die Zahlen zeigen den letzten Stand.</p>
+      <p ng-if="state.search.stale">Seit mindestens 20 Minuten kein aktuelles Bild. Die Nachsuche prüft noch offene Videos im Archiv.</p>
+      <p ng-if="state.search.latest">Letztes Bild {{backupTime(state.search.latest)}} · {{state.search.frames}} Bilder in der letzten Stunde</p>
+      <p ng-if="state.search.checked">Zuletzt {{backupTime(state.search.checked)}} · {{state.search.scanned}} Bilder vertieft geprüft<span ng-if="state.search.running"> · nächste Prüfung ab {{shortTime(state.search.due)}} Uhr</span></p>
+      <p ng-if="!state.search.checked">Der erste Suchlauf steht aus.</p>
+      <p ng-if="state.search.failed">{{state.search.failed}} Bilder nicht lesbar. Die Nachsuche versucht es später erneut.</p>
+      <p>In 24 Stunden {{state.search.inspected}} Bilder zusätzlich geprüft. Angezeigt wird die beste gemeinsame Sichtung je Zeitraum. Verdeckte Tiere können die Differenz erklären.</p>
+      <p ng-if="state.search.recent.repeated">Zwei getrennte Aufnahmen zeigen den Herdenstand. Die Minutenzählung läuft weiter. Bei einer neuen Abweichung startet die vertiefte Suche wieder.</p>
+      <p ng-if="!state.search.recent.repeated">Alle fünf Minuten sucht der Home-PC in offenen Bildpaaren nach weiteren Tieren. Ein neuer Treffer muss an derselben Stelle in einem zweiten Bild des Videos erkennbar sein.</p>
+      <div ng-if="state.search.evidence">
+        <strong>Letzter zusätzlicher Bildtreffer</strong>
+        <div class="stall-photo">
+          <button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Treffer der Nachsuche vergrößern">⛶ Vollbild</button>
+          <img loading="lazy" ng-src="{{stallImage(state.search.evidence.id)}}" alt="Zusätzliche Markierungen im Stallbild">
+          <time class="sheep-stamp">{{stamp(state.search.evidence.time)}}</time>
+          <span class="temporal search" ng-repeat="box in state.search.evidence.boxes track by $index" ng-style="boxStyle(box)"><b>+</b></span>
+        </div>
+        <small>Blau markiert sind weitere Treffer im selben Bild. Sie können schon in anderen Aufnahmen enthalten sein.</small>
+      </div>
+      <button type="button" ng-if="state.search.recent.count" ng-disabled="ui.saving || ui.control" ng-click="checkPeriod(state.search.recent)">Stundenbild prüfen · {{shortTime(state.search.recent.imageTime)}} Uhr</button>
+      <button type="button" ng-if="state.search.control.count" ng-disabled="ui.saving || ui.control" ng-click="checkPeriod(state.search.control)">Kontrollbild prüfen · {{backupTime(state.search.control.imageTime)}}</button>
+    </details>
+    <p class="sheep-hint" ng-if="state.count>0 && !state.search">Nachsuche · Auswertung ausstehend</p>
+  </section>
+  <div ng-if="state && (ui.page==='Übersicht' || ui.page==='Tierkartei')">
+    <div class="herd-count">
+    <label><span>Zeitraum der Autozählung</span>
+      <select ng-model="ui.countMinutes" ng-change="clearCount()">
+        <option value="10">Letzte 10 Minuten</option>
+        <option value="30">Letzte 30 Minuten</option>
+        <option value="60">Letzte Stunde</option>
+        <option value="180">Letzte 3 Stunden</option>
+        <option value="360">Letzte 6 Stunden</option>
+        <option value="720">Letzte 12 Stunden</option>
+        <option value="1440">Letzte 24 Stunden</option>
+        <option value="10080">Letzte 7 Tage</option>
+        <option value="custom">Von … bis …</option>
+      </select>
+    </label>
+    <button type="button" class="sheep-save" ng-click="autoCount()" ng-disabled="ui.counting || ui.saving || ui.control">{{ui.counting?'Zähle …':'Autozählung'}}</button>
+    </div>
+    <div ng-if="ui.countMinutes==='custom'">
+      <label>Von<input type="datetime-local" ng-model="ui.countFrom" ng-change="clearCount()"></label>
+      <label>Bis<input type="datetime-local" ng-model="ui.countTo" ng-change="clearCount()"></label>
+      <p class="sheep-hint">Eingabe in Gerätezeit. Das Ergebnis zeigt Wiener Zeit.</p>
+    </div>
+
+    <div role="status" aria-live="polite">
+      <p ng-if="ui.countError">{{ui.countError}}</p>
+      <div ng-if="ui.countResult">
+        <p>{{backupTime(ui.countResult.from)}} bis {{backupTime(ui.countResult.to)}} · {{ui.countResult.frames}} ausgewertete Bilder</p>
+        <p ng-if="ui.countResult.highResolution">Davon {{ui.countResult.highResolution}} in hoher Auflösung ab 1920 × 1080 Pixeln.</p>
+        <p ng-if="!ui.countResult.frames">Keine ausgewerteten Stallbilder in diesem Zeitraum. Bitte den Zeitraum erweitern.</p>
+        <div ng-if="ui.countResult.frames">
+          <h3 ng-if="ui.countResult.actual!==null">Vor Ort bestätigt · {{ui.countResult.actual}} {{ui.countResult.actual===1?'Schaf':'Schafe'}}</h3>
+          <h3 ng-if="ui.countResult.picture">Geschätzt {{ui.countResult.estimatedCount}} {{ui.countResult.estimatedCount===1?'Schaf':'Schafe'}} gleichzeitig</h3>
+          <p ng-if="!ui.countResult.picture">Keine verlässliche Schätzung möglich. Der Stall kann trotz fehlender Treffer belegt sein.</p>
+          <div ng-if="ui.countResult.picture">
+            <p ng-if="ui.countResult.picture.count!==ui.countResult.estimatedCount">Im Bild gezählt {{ui.countResult.picture.count}} · Schätzung anhand ähnlicher Kontrollzählungen angepasst.</p>
+            <p>Höchste geschätzte Belegung im Zeitraum · {{photoStamp(ui.countResult.picture)}}</p>
+            <small>~ kennzeichnet einen Beispielnamen. Namen zum Ändern antippen.</small>
+            <p ng-if="ui.countResult.picture.previewSupport">Zwei zeitlich getrennte Vorschaubilder stützen den Höchststand der HD-Aufnahme.</p>
+            <p ng-if="ui.countResult.picture.temporal">{{ui.countResult.picture.temporal}} zusätzliche Treffer sind im selben Video an ähnlicher Stelle sichtbar (blau).</p>
+            <p ng-if="ui.countResult.picture.searched">Davon aus der vertieften Nachsuche · {{ui.countResult.picture.searched}} (blau gestrichelt)</p>
+            <p ng-if="ui.countResult.picture.supported && !ui.countResult.picture.previewSupport">Eine weitere Aufnahme innerhalb von 30 Minuten zeigt eine ähnliche oder höhere Anzahl.</p>
+            <p ng-if="!ui.countResult.picture.supported">Unsichere Schätzung aus einem Einzelbild. Es fehlt eine vergleichbare zweite Aufnahme.</p>
+            <div class="stall-photo"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button>
+              <img ng-src="{{stallImage(ui.countResult.picture.id)}}" alt="Stallbild mit den für die Schätzung gezählten Schafen"><time class="sheep-stamp">{{photoStamp(ui.countResult.picture)}}</time>
+              <button type="button" class="sheep-name" ng-repeat="a in ui.countResult.picture.labels" ng-style="nameStyle(a.box)" ng-click="showAnimal($event,a.id,a.example)">{{a.example?'~ '+a.example.name:(a.name || a.number)}}</button>
+        <span ng-repeat="a in ui.countResult.picture.areas" class="landmark" ng-style="boxStyle(a.roi)"><b>{{a.kind}}</b></span>
+              <span ng-repeat="box in ui.countResult.picture.fragments" class="fragment" ng-style="boxStyle(box)"><b>?</b></span>
+              <span ng-repeat="hit in ui.countResult.picture.boxes track by hit.slot" ng-class="{'head-only':hit.headOnly,temporal:hit.temporal,search:hit.search}" ng-style="boxStyle(hit.box)"><b>{{hit.slot}}</b></span>
+            </div>
+            <p ng-if="ui.countResult.actual!==null">Abweichung zur Kontrolle · {{ui.countResult.estimatedCount-ui.countResult.actual}} Tiere (Schätzung minus Kontrolle)</p>
+            <details><summary>Wie kam die Zahl zustande?</summary>
+              <p>Erste Erkennung · {{ui.countResult.picture.initial}}. Nach Bildvergleich und Korrekturen · {{ui.countResult.picture.count}}. Davon {{ui.countResult.picture.confirmed}} manuell bestätigt und {{ui.countResult.picture.weak}} schwächere Körpermarkierungen.</p>
+              <p>Hornhinweise · {{ui.countResult.picture.hornPairs}} davon {{ui.countResult.picture.additionalHeads}} zusätzlich gezählt (türkis). Ein getrenntes Hornpaar mit Ohrmarken muss in zwei Bildern derselben Serie sichtbar sein.</p>
+              <p>Vermutete Doppelzählungen · {{ui.countResult.picture.fragments.length}}. Gestrichelte Rahmen mit ? zeigen ausgelassene Teiltreffer.</p>
+            </details>
+            <p ng-if="ui.countResult.picture.unmarked">{{ui.countResult.picture.unmarked}} manuell bestätigte Tiere ohne Bildrahmen sind enthalten.</p>
+          </div>
+          <p>Letztes Bild vom {{backupTime(ui.countResult.latest.time)}} · {{ui.countResult.latest.count ? 'geschätzt '+ui.countResult.latest.count : 'keine sichere Zahl'}}</p>
+          <p class="sheep-hint">Verdeckte oder liegende Tiere können fehlen. Die Schätzung ändert den Herdenstand nicht.</p>
+          <p ng-if="ui.countResult.enhanced < ui.countResult.frames">Mehrfachauswertung für {{ui.countResult.enhanced}} von {{ui.countResult.frames}} Bildern abgeschlossen. Vorläufiges Ergebnis.</p>
+        </div>
+        <h3>Abgleich mit dem Stallbestand</h3>
+        <p ng-if="ui.countResult.learning.measured">{{ui.countResult.learning.exact}} von {{ui.countResult.learning.measured}} Schätzungen vor der Kontrolle exakt · mittlere Abweichung {{fmt(ui.countResult.learning.mae)}} Tiere</p>
+        <p ng-if="!ui.countResult.learning.measured">Noch keine Schätzung mit einer Zählung vor Ort verglichen.</p>
+        <p ng-if="ui.countResult.learning.day">Tägliche Prüfung am {{dateText(ui.countResult.learning.day)}} · {{ui.countResult.learning.usable}} geeignete Kontrollen aus {{ui.countResult.learning.days}} abgeschlossenen Tagen.</p>
+        <p ng-if="ui.countResult.learning.method==='direct'">Bildzählung aktiv. Für eine Anpassung braucht es mindestens fünf vergleichbare Kontrollen an mindestens drei Tagen und eine Verbesserung an späteren Prüftagen.</p>
+        <p class="sheep-hint" ng-if="ui.countResult.learning.video.pairs">Videoprüfung · {{ui.countResult.learning.video.repeatability}} % der Markierungen räumlich wiedergefunden in {{ui.countResult.learning.video.pairs}} Bildpaaren. Das misst die Wiederholbarkeit, keine Zählgenauigkeit.</p>
+        <p ng-if="ui.countResult.learning.direct">Prüfung an {{ui.countResult.learning.direct.total}} späteren Zeiträumen · mittlere Abweichung der Bildzählung {{fmt(ui.countResult.learning.direct.mae)}} Tiere, mit Anpassung {{fmt(ui.countResult.learning.trial.mae)}} Tiere. {{ui.countResult.learning.method==='direct'?'Anpassung verworfen.':'Anpassung für ähnliche Zeiträume aktiv.'}}</p>
+        <p ng-if="ui.countResult.controls.length && !ui.control">Letzte Kontrolle · {{backupTime(ui.countResult.controls[0].from)}} bis {{backupTime(ui.countResult.controls[0].to)}} · vor Ort {{ui.countResult.controls[0].actual}} · {{ui.countResult.controls[0].prediction===null?'ohne Schätzung':'damals geschätzt '+ui.countResult.controls[0].prediction}}</p>
+        <div ng-if="!ui.control && ui.countResult.frames && ui.countResult.enhanced===ui.countResult.frames">
+          <button type="button" ng-if="ui.countResult.features.duration<=1440" ng-click="editControl(ui.countResult)" ng-disabled="ui.saving">Kontrollzählung {{ui.countResult.actual===null?'eintragen':'bearbeiten'}}</button>
+          <p ng-if="ui.countResult.features.duration>1440">Für eine Kontrollzählung höchstens 24 Stunden auswählen.</p>
+        </div>
+        <details ng-if="!ui.control && ui.countResult.controls.length">
+          <summary>Kontrollzählungen vergleichen oder bearbeiten</summary>
+          <button type="button" ng-repeat="c in ui.countResult.controls track by c.version" ng-click="checkPeriod(c)">Abweichung prüfen · {{backupTime(c.from)}}</button>
+          <div class="sheep-results">
+            <button type="button" ng-repeat="c in ui.countResult.controls track by c.version" ng-click="editControl(c)">{{backupTime(c.from)}} bis {{backupTime(c.to)}} · vor Ort {{c.actual}} · {{c.prediction===null?'ohne Schätzung':'geschätzt '+c.prediction}}</button>
+          </div>
+        </details>
+        <fieldset ng-if="ui.control" ng-disabled="ui.saving">
+          <p>Zeitraum festgehalten · {{backupTime(ui.control.from)}} bis {{backupTime(ui.control.to)}}</p>
+          <label>Wie viele Schafe waren höchstens gleichzeitig im Stall?
+            <input type="number" min="0" max="1000" step="1" inputmode="numeric" ng-model="ui.control.actual">
+          </label>
+          <p class="sheep-hint">Nur eine sichere Zählung vor Ort eintragen, auch verdeckte Tiere mitzählen. Die Angabe dient dem Lernen und ändert den Herdenstand nicht.</p>
+          <button type="button" class="sheep-save" ng-click="saveControl(false)" ng-disabled="!validControl()">Kontrollzählung speichern</button>
+          <button type="button" ng-if="ui.control.existing" ng-click="saveControl(true)">Kontrollzählung zurücknehmen</button>
+          <button type="button" ng-click="ui.control=null">Abbrechen</button>
+        </fieldset>
+        <p ng-if="ui.countResult.running">Home-PC · letzte Auswertung {{backupTime(ui.countResult.lastRun)}} · jede Minute</p>
+        <p ng-if="!ui.countResult.running">Auswertung am Home-PC ausstehend oder veraltet.</p>
+        <button type="button" ng-click="clearCount()">Ergebnis schließen</button>
+      </div>
+    </div>
+  </div>
+  <div ng-if="state && ui.page==='Übersicht'">
+    <section ng-if="state.herd && ui.cards.length" class="herd-gallery" aria-label="Herdengalerie">
+      <h3>Herdengalerie</h3>
+      <div class="herd-tabs">
+        <button type="button" ng-repeat="filter in ui.cardFilters" ng-click="ui.cardFilter=filter.id" ng-attr-aria-pressed="{{ui.cardFilter===filter.id}}">{{filter.label}} {{filter.total}}</button>
+      </div>
+      <p class="sheep-hint" ng-if="state.herd.suggestions.length && ui.cardFilter!=='known'">~ Bildvorschlag · Tier kann bereits eine Karte haben.</p>
+      <div class="herd-grid">
+        <button type="button" class="herd-card" ng-repeat="card in ui.cards track by card.key" ng-if="!ui.cardFilter || ui.cardFilter===card.type" ng-click="openCard(card)" ng-class="{known:card.animal}">
+          <img ng-if="card.photo" loading="lazy" decoding="async" ng-src="{{stallImage(card.photo.frame)}}" ng-style="card.style" alt="">
+          <span class="herd-badge">{{card.badge}}</span>
+          <span class="herd-overlay">
+            <strong>{{card.title}}</strong>
+            <small>{{card.subtitle}}</small>
+          </span>
+        </button>
+      </div>
+      <button type="button" ng-if="ui.remainingCards && ui.cardFilter!=='known'" ng-click="moreCards()">Weitere offene Plätze · {{ui.remainingCards}}</button>
+      <dialog class="herd-dialog" aria-label="Tier ansehen">
+        <div ng-if="ui.card">
+          <div class="herd-caption">
+            <strong>{{ui.card.title}}</strong>
+            <button type="button" ng-click="closeCard()" aria-label="Schließen">×</button>
+          </div>
+          <div class="individual-crop" ng-if="ui.card.photo" ng-style="ui.card.photo.cropStyle">
+            <button type="button" class="sheep-expand" ng-click="fullImage($event)">⛶ Vollbild</button>
+            <img ng-src="{{stallImage(ui.card.photo.frame)}}" ng-style="ui.card.photo.imageStyle" alt="Gewählter Bildausschnitt">
+            <time class="sheep-stamp">{{photoStamp(ui.card.photo)}}</time>
+          </div>
+          <p ng-if="ui.card.photo">{{ui.card.photo.sourceLabel}} · {{ui.card.photo.pixels}} · Bild {{ui.card.photo.frame}}</p>
+          <p ng-if="ui.card.animal">{{animalLabel(ui.card.animal)}}<br>Geboren · {{dateText(ui.card.animal.born) || 'offen'}}</p>
+          <p ng-if="ui.card.example">Beispielname · bitte die Zuordnung prüfen. {{ui.card.photo.overlap?'Überlagerung möglich.':''}} {{ui.card.photo.clipped?'Am Bildrand.':''}}</p>
+          <button type="button" class="sheep-save" ng-click="followCard()">{{ui.card.animal?'Tierkarte öffnen':ui.card.photo?'Bild zuordnen':'Tier erfassen'}}</button>
+          <div class="sheep-pager">
+            <button type="button" ng-click="stepCard(-1)">‹ Zurück</button>
+            <button type="button" ng-click="stepCard(1)">Weiter ›</button>
+          </div>
+        </div>
+      </dialog>
+    </section>
+    <button type="button" class="sheep-save" ng-click="open('Tierkartei')">Tier erfassen oder bearbeiten</button>
+    <button type="button" ng-click="start('census')">Herdenzählung erfassen</button>
+    <h3>Zuletzt gemessene Vorräte</h3>
+    <div class="sheep-row" ng-repeat="k in supplies"><span>{{state.kinds[k][0]}}</span><strong>{{state[k].day ? fmt(state[k].measured)+' '+state.kinds[k][1]+' · '+dateText(state[k].day) : 'Noch keine Messung'}}</strong></div>
+    <h3>Google-Drive-Sicherung</h3>
+    <p>{{state.backup.current ? 'Herdenbuch, Lernbilder und Videos auf Google Drive geprüft.' : 'Sicherung ausstehend.'}} <span ng-if="state.backup.checked">Zuletzt geprüft am {{backupTime(state.backup.checked)}}.</span></p>
+  </div>
+  <form ng-if="state && ui.page==='Erfassen'" ng-submit="submit()" class="sheep-form">
+    <h3>Eintrag erfassen</h3>
+    <fieldset ng-disabled="ui.saving">
+      <label>Art des Eintrags<select ng-model="draft.kind" ng-options="k as state.kinds[k][0] for k in kinds" ng-change="draft.amount=null"></select></label>
+      <label>Datum<input type="date" ng-model="draft.date" max="{{state.today}}" required></label>
+      <p class="sheep-hint">Am selben Datum zählt die Reihenfolge der Erfassung.</p>
+      <label ng-if="state.kinds[draft.kind][1]">{{quantityLabel()}}<input type="number" ng-attr-inputmode="{{quantityStep()==='1' ? 'numeric' : 'decimal'}}" step="{{quantityStep()}}" min="{{quantityMin()}}" ng-model="draft.amount" required></label>
+      <label>{{draft.kind==='observation' ? 'Tier, Ohrmarke oder Gruppe' : 'Tier, Ohrmarke oder Gruppe (optional)'}}<input type="text" maxlength="120" ng-model="draft.subject" ng-required="draft.kind==='observation'" list="sheep-known-subjects"></label>
+      <datalist id="sheep-known-subjects"><option ng-repeat="s in ui.knownSubjects" value="{{s.name}}"></option></datalist>
+      <label ng-if="draft.kind==='observation'">Beobachtetes Verhalten<select ng-model="draft.behavior" ng-options="b for b in state.behaviors" required><option value="">Bitte wählen</option></select></label>
+      <label ng-if="draft.kind==='observation'">Uhrzeit im Stall (optional)<input type="time" ng-model="draft.clock"></label>
+      <label>{{(state.kinds[draft.kind][1] || draft.kind==='observation') ? 'Notiz (optional)' : 'Beobachtung oder Maßnahme'}}<textarea rows="3" maxlength="2000" ng-model="draft.note" ng-required="!state.kinds[draft.kind][1] && draft.kind!=='observation'"></textarea></label>
+      <label>Foto (optional)
+        <span class="sheep-file-button"><span aria-hidden="true">Foto auswählen</span><input type="file" accept="image/jpeg,image/png,image/webp" class="sheep-photo"></span>
+      </label>
+      <p class="sheep-hint">{{ui.file ? ui.file.name : 'JPEG, PNG oder WebP bis 10 MB'}}</p>
+      <button type="submit" class="sheep-save">{{ui.saving ? 'Speichert …' : 'Eintrag speichern'}}</button>
+    </fieldset>
+  </form>
+  <div ng-if="state && ui.page==='Einzelbilder' && stall">
+    <h3>Einzelfotos aus HD-Aufnahmen</h3>
+    <p ng-if="stall.hubClient">Alle {{stall.pollMinutes}} Minuten wird eine HD-Aufnahme angefordert. Jeder Ausschnitt zeigt die Originalpixel des gewählten Bildes.</p>
+    <button type="button" ng-if="ui.fixedSeries" ng-disabled="ui.saving || ui.chosen" ng-click="latestGallery()">Neueste HD-Serie anzeigen</button>
+    <details class="archive-menu"><summary>Aufnahmen · Bildserien</summary>
+    <label ng-if="gallery.series.length">Bildserie
+      <select ng-model="ui.series" ng-options="v.series as (stamp(v.seen)+' · '+v.total+(v.total===1?' Bild':' Bilder')) for v in gallery.series" ng-change="ui.fixedSeries=true;loadGallery()" ng-disabled="ui.saving || ui.chosen"></select>
+    </label>
+    </details>
+    <p ng-if="gallery && !gallery.groups.length">Keine passenden Einzelbilder verfügbar.</p>
+    <p ng-if="gallery.groups.length">{{gallery.separateCount}} von {{gallery.groups.length}} Vorschlägen ohne erkannte Überlagerung oder abgeschnittenen Bildrand. Bitte vor dem Zuordnen prüfen. Beispielnamen gelten nur innerhalb einer Serie.</p>
+    <button type="button" ng-if="gallery.separateCount < gallery.groups.length" ng-disabled="ui.chosen" ng-click="ui.allShots=!ui.allShots">{{ui.allShots?'Nur freie Ausschnitte':'Auch unsichere Ausschnitte zeigen'}}</button>
+    <div class="individual-grid">
+      <article ng-repeat="g in gallery.groups track by $index" ng-if="g.separate || ui.allShots">
+        <div class="individual-crop" ng-style="g.photo.cropStyle"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button><button type="button" class="sheep-name" ng-if="animalById(g.animal).name || g.example" ng-click="showAnimal($event,g.animal,g.example)">{{animalById(g.animal).name || g.example.name}}</button><img ng-src="{{stallImage(g.photo.frame)}}" ng-style="g.photo.imageStyle" alt="Einzelbild zur Zuordnung"><time class="sheep-stamp">{{photoStamp(g.photo)}}</time></div>
+        <strong>{{g.example?g.example.name+' · Beispielname':animalLabelById(g.animal)}}</strong>
+        <p>{{g.index===0?'Bildvorschlag':'Alternative'}} · {{g.index+1}} / {{g.shots.length}} · {{g.photo.sourceLabel}} · {{g.photo.pixels}}</p>
+        <small>{{g.photo.headOnly?'Hornpaar ohne Körperrahmen':g.photo.horns?'Hornhinweis':''}} {{g.photo.overlap?'Überlagerung möglich.':''}} {{g.photo.clipped?'Am Bildrand.':''}}</small>
+        <button type="button" ng-if="g.shots.length>1" ng-click="nextShot(g)">Bild wechseln</button>
+        <button type="button" ng-click="savePortrait($event,g.photo)">Einzelfoto speichern</button>
+        <button type="button" ng-click="chooseShot(g)">{{g.animal?'Tier prüfen':'Bild zuordnen'}}</button>
+        <fieldset ng-if="ui.chosen===g" ng-disabled="ui.saving">
+          <label ng-if="!g.animal">Tier auswählen
+            <select ng-model="ui.target" ng-options="a.id as animalLabel(a) for a in stall.animals" ng-change="targetAnimal()"><option value="">Neues Tier</option></select>
+          </label>
+          <div ng-if="profiles[ui.target]" class="individual-crop" ng-style="profiles[ui.target].cropStyle"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button><button type="button" class="sheep-name" ng-if="animalById(ui.target).name" ng-click="showAnimal($event,ui.target)">{{animalById(ui.target).name}}</button><img ng-src="{{stallImage(profiles[ui.target].frame)}}" ng-style="profiles[ui.target].imageStyle" alt="Bisheriges Vergleichsbild"><time class="sheep-stamp">{{photoStamp(profiles[ui.target])}}</time></div>
+          <label>Name<input placeholder="Automatisch vergeben" ng-model="ui.assignment.name" maxlength="100"></label>
+          <label>Tiernummer (optional)<input type="text" ng-model="ui.assignment.number" maxlength="80"></label>
+          <button type="button" class="sheep-save" ng-disabled="!ui.assignment.number && !ui.assignment.name" ng-click="saveShot(g)">Bild und Tier speichern</button>
+          <button type="button" ng-click="ui.chosen=null">Abbrechen</button>
+        </fieldset>
+      </article>
+    </div>
+    <h3>Tierkartei · beste zugeordnete Bilder</h3>
+    <div class="individual-grid">
+      <article ng-repeat="a in stall.animals track by a.id">
+        <div ng-if="profiles[a.id]" class="individual-crop" ng-style="profiles[a.id].cropStyle"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button><button type="button" class="sheep-name" ng-if="animalById(a.id).name" ng-click="showAnimal($event,a.id)">{{animalById(a.id).name}}</button><img loading="lazy" ng-src="{{stallImage(profiles[a.id].frame)}}" ng-style="profiles[a.id].imageStyle" alt="Zugeordnetes Tier"><time class="sheep-stamp">{{photoStamp(profiles[a.id])}}</time></div>
+        <p ng-if="profiles[a.id]">{{profiles[a.id].sourceLabel}} · {{profiles[a.id].pixels}}</p>
+        <button type="button" ng-if="profiles[a.id]" ng-click="savePortrait($event,profiles[a.id])">Einzelfoto speichern</button>
+        <p ng-if="!profiles[a.id]">Noch kein Bild zugeordnet.</p>
+        <strong>{{animalLabel(a)}}</strong>
+        <button type="button" ng-click="openAnimal(a)">Name und Tiernummer bearbeiten</button>
+      </article>
+    </div>
+  </div>
+  <div ng-if="state && ui.page==='Füllstände'">
+    <h3 class="level-review">Füllstände &amp; Prognosen</h3>
+    <p ng-repeat="m in levels.alerts" class="water-alert" role="alert">{{m.text}}</p>
+    <button type="button" ng-click="testSheepTone()">Warnton testen</button>
+    <small data-sheep-tone>Ton im sichtbaren Dashboard nach dem ersten Antippen. Bei gesperrtem Handy ist kein Ton garantiert.</small>
+    <p ng-if="levels && !levels.images.length">Keine hochauflösende Kameraaufnahme verfügbar.</p>
+    <details class="archive-menu"><summary>Aufnahmen · HD-Bilder</summary>
+    <label ng-if="levels.images.length">Aufnahme in Wiener Zeit
+      <select ng-model="ui.levelImage" ng-options="v.id as (photoStamp(v)+' · Bild '+v.id) for v in levels.images" ng-change="loadLevels(ui.levelImage)"></select>
+    </label>
+    </details>
+    <div ng-if="levels.picture && levels.picture.id===ui.levelImage">
+      <p>Markiere nur, was du klar erkennst. Jede Auswahl speichert diesen Ausschnitt als Lernbild. Eine Korrektur ersetzt die vorige Auswahl. „Unklar“ nimmt das Bild aus dem Vergleich.</p>
+      <div class="individual-grid">
+        <article ng-repeat="item in levels.picture.levels track by item.kind+item.frame">
+          <h4>{{item.kind}}</h4>
+          <div class="level-result" ng-class="{historical:expired(item)}">
+            <i aria-hidden="true" class="level-icon" ng-class="levelIcon(item.level)"></i>
+            <strong>{{expired(item)?'Im Bild · ':''}}{{item.level}}</strong>
+          </div>
+          <p>{{photoStamp(item)}} · {{photoAge(item)}}<strong ng-if="expired(item) && !item.receivedOnly"> · Veraltet</strong></p>
+          <div class="individual-crop" ng-style="item.cropStyle"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button><img ng-src="{{stallImage(levels.picture.id)}}" ng-style="item.imageStyle" alt="Detail {{item.kind}}"><time class="sheep-stamp">{{photoStamp(levels.picture)}}</time></div>
+          <p ng-if="item.version">{{item.reason}} Die Prognose vergleicht ausschließlich andere Bilder.</p>
+          <div class="level-prognosis" ng-if="item.forecast">
+            <h4>{{expired(item)?'Bildprognose · veraltet':'Bildprognose'}}</h4>
+            <div class="level-result">
+              <i class="level-icon" ng-class="levelIcon(item.forecast.hint.level || item.forecast.level)" aria-hidden="true"></i>
+              <strong>{{item.forecast.hint?'Tendenz '+item.forecast.hint.level:item.forecast.level}}</strong>
+            </div>
+            <p>{{item.forecast.reason}} <span ng-if="item.forecast.hint">Ähnlich wie Bild {{item.forecast.hint.reference}}. Bitte prüfen.</span></p>
+            <p ng-if="item.forecast.previous && !item.forecast.hint && item.forecast.level==='Unklar'">Letzter Bildvergleich · <strong>{{item.forecast.previous.tentative?'Tendenz ':''}}{{item.forecast.previous.level}}</strong><br>{{stamp(item.forecast.previous.seen)}}<br><button type="button" ng-click="loadLevels(item.forecast.previous.frame)">Bild {{item.forecast.previous.frame}} prüfen</button></p>
+            <small ng-if="item.learning.missing.length">{{item.learning.status}}</small>
+            <p ng-if="item.empty.until && !expired(item) && !item.empty.past">Voraussichtlich leer um {{stamp(item.empty.until)}} · aus {{item.empty.cycles}} bestätigten Verläufen.</p>
+            <small ng-if="item.empty && !item.empty.until">Zeit bis leer · {{item.empty.cycles}} von 3 benötigten Verläufen erfasst.</small>
+            <p ng-if="state[item.supplyKey].rate">Vorrat heute · {{fmt(state[item.supplyKey].estimate)}} {{item.unit}} für ca. {{fmt(state[item.supplyKey].daysLeft)}} Tage. Ø {{fmt(state[item.supplyKey].rate)}} {{item.unit}} pro Tag laut Herdenbuch.</p>
+          </div>
+          <div class="level-buttons"><button type="button" ng-repeat="option in item.options" ng-click="markLevel(item,option)" ng-disabled="ui.saving" ng-attr-aria-pressed="{{!!item.version && item.level===option}}" ng-class="{selected:item.version && item.level===option}"><i class="level-icon" ng-class="levelIcon(option)" aria-hidden="true"></i>{{option}}</button></div>
+          <section class="level-learning" ng-if="item.learning" ng-attr-aria-label="Lerndatenbank · {{item.kind}}">
+            <h4>Lerndatenbank · {{item.kind}}</h4>
+            <div class="learning-count" ng-repeat="group in item.learning.levels track by group.level">
+              <i class="level-icon" ng-class="levelIcon(group.level)" aria-hidden="true"></i>
+              <span>{{group.level}}</span>
+              <strong>{{group.saved}}</strong>
+              <small ng-if="group.saved!==group.used">{{group.used}} im Vergleich</small>
+            </div>
+            <p role="status">{{item.learning.status}}</p>
+            <details ng-if="item.learning.references.length">
+              <summary>Lernbilder prüfen</summary>
+              <button type="button" ng-repeat="ref in item.learning.references track by ref.frame" ng-click="loadLevels(ref.frame)" ng-disabled="ui.saving">
+                {{ref.level}} · Bild {{ref.frame}}<br><small>{{photoStamp(ref)}}</small>
+              </button>
+            </details>
+          </section>
+        </article>
+      </div>
+      <p>Wasser bitte bei unklarer Sicht vor Ort prüfen. Die Futterwarnung braucht zehn Stunden wiederholte Leerstände ohne Unterbrechung über 150 Minuten.</p>
+      <p>Der Vergleich nutzt je Bereich bis zu acht auswertbare Lernbilder pro Stufe an derselben Position. Nur deine Markierungen dienen zum Lernen. Bei unsicherem Vergleich bleibt der Stand unklar. Sichtbares Wasser belegt keinen Nachfluss.</p>
+      <div class="stall-photo" ng-click="markHorn($event)"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button>
+        <img ng-src="{{stallImage(levels.picture.id)}}" alt="Stall mit Tränker und Futterkrippe"><time class="sheep-stamp">{{photoStamp(levels.picture)}}</time>
+        <button type="button" class="sheep-name" ng-repeat="a in levels.picture.labels" ng-style="nameStyle(a.box)" ng-click="showAnimal($event,a.id,a.example)">{{a.example?'~ '+a.example.name:(a.name || a.number)}}</button>
+        <span class="landmark" ng-repeat="a in levels.picture.areas" ng-style="boxStyle(a.roi)"><b>{{a.kind}}</b></span>
+        <span ng-if="ui.areaDraft" class="landmark draft-region" ng-style="boxStyle(ui.areaDraft)"><b>{{ui.areaKind}}</b></span>
+      </div>
+      <label>Feste Position ändern<select ng-model="ui.areaKind" ng-change="chooseArea()"><option value="">Bereich wählen</option><option>Tränker</option><option>Futterkrippe</option></select></label>
+      <p role="status">{{ui.areaMessage}}</p>
+      <button type="button" ng-if="ui.areaDraft" ng-disabled="ui.saving" ng-click="saveArea()">Markierung speichern</button>
+    </div>
+  </div>
+  <section class="level-day" ng-if="showDay()" aria-label="Tagesverlauf von Futterkrippe und Tränker">
+    <div class="monitor-head">
+      <h3>Futter &amp; Wasser · Tagesverlauf</h3>
+      <button type="button" ng-if="ui.page==='Tagesverlauf'" ng-click="open('Übersicht')">Zur Übersicht</button>
+    </div>
+    <div class="day-controls">
+      <button type="button" aria-label="Vortag" ng-click="shiftDay(-1)" ng-disabled="!day || ui.dayBusy">‹</button>
+      <input type="date" aria-label="Tag in Wien" ng-model="ui.dayDate" ng-attr-max="{{day.today}}" ng-change="chooseDay()" ng-disabled="ui.dayBusy">
+      <button type="button" aria-label="Folgetag" ng-click="shiftDay(1)" ng-disabled="!day || day.day===day.today || ui.dayBusy">›</button>
+      <button type="button" ng-click="todayLevels()">Heute</button>
+    </div>
+    <div class="day-switch">
+      <button type="button" ng-attr-aria-pressed="{{!ui.night && !ui.beforeMorning}}" ng-disabled="ui.beforeMorning" ng-click="setNight(false)">Ab 05 Uhr</button>
+      <button type="button" ng-attr-aria-pressed="{{!!ui.night || !!ui.beforeMorning}}" ng-click="setNight(true)">Ganzer Tag</button>
+    </div>
+    <p ng-if="ui.dayError" role="alert">{{ui.dayError}}</p>
+    <p ng-if="ui.dayBusy && !day">Bilder werden geladen …</p>
+    <p ng-if="day && !day.points.length">Für diesen Zeitraum liegen keine brauchbaren HD-Ausschnitte vor.</p>
+    <div ng-if="day.points.length">
+      <small>Archivzeit · Der Kameraaufdruck kann abweichen.</small>
+      <div class="day-label">
+        <time ng-attr-datetime="{{ui.point.seen}}">{{ui.point.stamp}} · Wien</time>
+        <span>{{ui.pointIndex+1}} / {{day.points.length}}</span>
+      </div>
+      <div class="day-pair">
+        <div ng-repeat="track in day.tracks track by track.field">
+          <b>{{track.kind}}</b>
+          <div class="day-crop">
+            <img ng-if="ui.point[track.field]" ng-src="{{ui.point[track.field].url}}" alt="{{track.kind}} um {{ui.point.time}}">
+            <span ng-if="!ui.point[track.field]">Bildfehler</span>
+          </div>
+          <span class="day-verdict">{{ui.point[track.field].text || 'Unklar'}}</span>
+        </div>
+      </div>
+      <div class="day-slider">
+        <button type="button" aria-label="Vorige Aufnahme" ng-click="selectPoint(ui.pointIndex-1)" ng-disabled="!ui.pointIndex">‹</button>
+        <input type="range" min="0" max="100000" step="1" ng-keydown="stepDay($event)" ng-model="ui.dayPosition" ng-change="scrubDay()" ng-disabled="day.points.length===1" aria-label="Zeitverlauf von Futterkrippe und Tränker" ng-attr-aria-valuetext="{{ui.point.stamp}}">
+        <button type="button" aria-label="Nächste Aufnahme" ng-click="selectPoint(ui.pointIndex+1)" ng-disabled="ui.pointIndex===day.points.length-1">›</button>
+      </div>
+      <div class="day-axis"><span>{{day.first}}</span><span>{{day.middle}}</span><span>{{day.last}}</span></div>
+      <div class="day-line" ng-repeat="track in day.tracks track by track.field">
+        <span>{{track.kind}}</span>
+        <div class="day-rail">
+          <i ng-repeat="period in track.periods" ng-style="period.style" ng-class="period.color" ng-attr-title="{{period.text}}"></i>
+          <b ng-style="ui.cursor"></b>
+        </div>
+      </div>
+      <div class="day-key"><span class="full">Voll</span><span class="half">Halbvoll</span><span class="empty">Leer</span><span class="similar">Ähnelt „Voll“</span></div>
+      <div class="day-switch">
+        <button type="button" ng-click="selectPoint(day.points.length-1)" ng-attr-aria-pressed="{{ui.followDay}}">Letztes Bild</button>
+        <button type="button" ng-click="inspectPoint()" ng-disabled="ui.saving">Bild prüfen</button>
+      </div>
+      <h4>Überlagerung bis {{ui.point.time}}</h4>
+      <div class="day-pair">
+        <div ng-repeat="track in day.tracks track by track.field">
+          <div class="day-crop"><canvas ng-attr-data-level-overlay="{{track.field}}" ng-attr-aria-label="Überlagerung · {{track.kind}}"></canvas></div>
+          <small>{{track.kind}} · {{ui.overlayCount[track.field] || 0}} Bilder</small>
+        </div>
+      </div>
+      <p class="day-note">Je Serie zählt ein Bild ab {{day.first}} Uhr. Der Regler springt zur nächstgelegenen Aufnahme. Lücken bleiben offen.</p>
+      <article ng-repeat="track in day.tracks track by track.field" class="day-periods">
+        <h4>{{track.kind}} · Zeiträume</h4>
+        <p ng-if="track.missing.length">Lernbild „{{track.missing.join('“, „')}}“ fehlt. Ähnlichkeit allein belegt den Füllstand nicht.</p>
+        <p ng-if="!track.periods.length">Kein eindeutiger Füllstand.</p>
+        <button type="button" ng-repeat="period in track.periods" ng-click="jumpPeriod(period)" ng-class="period.color">
+          <span>{{period.times}}</span><strong>{{period.label}}</strong>
+          <small>{{period.detail}}</small>
+        </button>
+      </article>
+      <p class="day-note">Zeiten reichen vom ersten bis zum letzten passenden Bild. Bei mehr als 30 Minuten Abstand an der Krippe oder 20 Minuten am Tränker beginnt ein neuer Abschnitt. Der genaue Wechsel dazwischen bleibt offen.</p>
+    </div>
+    <small ng-if="day.pending">Noch in Auswertung · {{day.pending}}</small>
+    <small ng-if="day.damaged">Ausgelassene Bilder mit Bildfehlern · {{day.damaged}}</small>
+  </section>
+  <div ng-if="state && ui.page==='Stall' && stall">
+    <p ng-if="stall.training.learning" role="status"><strong>Einlernzeit bis {{backupTime(stall.training.ends)}}.</strong> Fotos und Beobachtungen werden gesammelt. Die Futterkontrolle der Lämmer beginnt frühestens danach. Hinweise zum Wasserstand sind bereits aktiv.</p>
+    <h3>Selbsttränker · Wasser</h3>
+    <button type="button" ng-click="open('Tagesverlauf')">Tagesverlauf von Futter und Wasser</button>
+    <button type="button" ng-click="open('Füllstände')">Wasser und Futter prüfen</button>
+    <div ng-if="stall.water && !stall.training.learning" aria-live="polite">
+      <p ng-if="stall.water.supply.warning" class="water-alert" role="alert"><strong>WARNUNG · Wasserversorgung</strong><br>{{stall.water.supply.text}}</p>
+      <p ng-if="stall.water.supply.seen">{{stall.water.supply.text}} · {{stamp(stall.water.supply.seen)}}.</p>
+      <strong ng-if="stall.water.stale">Aktueller Wasserstand unbekannt · bitte vor Ort prüfen.</strong>
+      <strong ng-if="!stall.water.stale && stall.water.last.level==='Niedrig oder leer'" class="water-alert">Wasserstand niedrig oder leer · Selbsttränker jetzt prüfen.</strong>
+      <p ng-if="stall.water.last">Letzte Bildbeurteilung · {{photoStamp(stall.water.last)}} · {{stall.water.last.level}}. {{stall.water.last.reason}}</p>
+      <p ng-if="!stall.water.last">Noch kein auswertbares Kamerabild vom grünen Selbsttränker.</p>
+      <p ng-if="stall.water.lastLow">Zuletzt niedrig oder leer erkannt · {{photoStamp(stall.water.lastLow)}}.</p>
+      <p ng-if="stall.water.drink">Letzte bestätigte Tierbeobachtung · {{stamp(stall.water.drink.observed)}} · {{animalLabelById(stall.water.drink.animal)}} · {{stall.water.drink.drink}}.</p>
+      <p ng-if="stall.water.encounter">Schaf am Tränker in {{stall.water.encounter.samples}} Videobildern · {{stamp(stall.water.encounter.started)}} · <a ng-href="{{clipUrl(stall.water.encounter.id)}}">Video prüfen</a>. Die Überlappung allein belegt keinen Wasserbezug.</p>
+      <p ng-if="!stall.water.drink">Noch keine bestätigte Trinkbeobachtung.</p>
+    </div>
+    <h3>Futterkontrolle der Lämmer</h3>
+    <p ng-if="ui.stallDisconnected && !stall.training.learning" class="water-alert" role="alert">WARNUNG · Verbindung zu Node-RED unterbrochen. Die Futterkontrolle zeigt den letzten empfangenen Stand.</p>
+    <p ng-if="!stall.training.complete">Bestandsaufnahme offen · {{stall.training.pictured}} von {{stall.training.total}} angelegten Schafen mit Vergleichsfoto. Im Reiter „Schafe erkennen“ den Bestand vervollständigen.</p>
+    <p ng-if="stall.training.complete && !stall.training.learning && !stall.lambChecks.length">Noch kein Lamm für die individuelle Futterkontrolle ausgewählt.</p>
+    <div ng-repeat="l in stall.lambChecks" ng-class="{'water-alert':l.warning}">
+      <strong>{{l.warning?'WARNUNG · ':''}}Lamm · {{animalLabelById(l.id)}}</strong> · Prüfintervall {{l.feed_hours}} h.
+      <span ng-if="!l.fed">Noch keine Futteraufnahme bestätigt.</span>
+      <span ng-if="l.fed">Zuletzt beim Fressen bestätigt am {{backupTime(l.fed)}}.</span>
+      <span ng-if="l.refused && (!l.fed || l.refused>=l.fed)">Futter angeboten, keine Aufnahme beobachtet am {{backupTime(l.refused)}}.</span>
+      <span ng-if="!l.warning && !l.fed">Kontrolle seit {{backupTime(l.feed_since)}}.</span>
+      <span ng-if="l.displaced && (!l.fed || l.displaced>=l.fed)">Vom Futterplatz verdrängt am {{backupTime(l.displaced)}}.</span>
+      <span ng-if="l.warning">Wiederholt erfolglose Fressversuche seit {{backupTime(l.first)}}. Bitte dieses Lamm beim Füttern kontrollieren.</span>
+      <span ng-if="!l.warning && !l.fed">Futterversorgung derzeit ungeklärt.</span>
+    </div>
+    <h3>Stallkamera</h3>
+    <p ng-if="!stall.configured">Kamerazugang fehlt. Im Herdenbuch-Knoten Gerätebenutzer und Gerätepasswort der Reolink-Kamera hinterlegen.</p>
+    <p>Abrufintervall · {{stall.pollMinutes}} Minuten. <span ng-if="stall.configured">{{stall.hubClient?'Bei fehlenden Medien oder unvollständigem Video folgt spätestens zwei Minuten nach Ende des Abrufs ein neuer Versuch.':'Nach einem Verbindungsabbruch folgt der nächste Versuch zum nächsten Termin.'}}</span></p>
+    <p ng-if="stall.lastAttempt">{{backupTime(stall.lastAttempt.received)}} · {{stall.lastAttempt.status}}. {{stall.lastAttempt.reason}}</p>
+    <p ng-if="stall.wifi && !stall.lastAttempt">WLAN-Prüfung · {{backupTime(stall.wifi.time)}} · {{stall.wifi.status}}</p>
+    <p ng-if="stall.hubClient">Kamerazugang über die Reolink-Freigabe „Hub / Stall“.</p>
+    <p ng-if="stall.lastRemote && !stall.hubClient">Fernzugriff über UID · {{backupTime(stall.lastRemote.received)}} · {{stall.lastRemote.status}}</p>
+    <p ng-if="stall.lastVideo">Videoarchiv · {{backupTime(stall.lastVideo.received)}} · {{stall.lastVideo.status}}. {{stall.lastVideo.reason}}</p>
+    <p>Letzte 24 Stunden · {{stall.coverage.images}} neue Bilder bei {{stall.coverage.attempts}} Versuchen.</p>
+    <button type="button" ng-click="refreshStall()">Stand aktualisieren</button>
+    <details><summary>Stallfoto oder Video vom Handy auswerten</summary>
+      <form ng-submit="importStallImage()"><fieldset ng-disabled="ui.saving">
+        <label>JPEG bis 8 MiB oder MP4 bis 32 MiB<input type="file" accept="image/jpeg,video/mp4,.mp4" class="stall-import"></label>
+        <p>Bei Videos werden Bilder am Anfang und nach etwa vier und acht Sekunden ausgewertet.</p>
+        <label>Aufnahmezeit am Handy<input type="datetime-local" ng-model="ui.observed" required></label>
+        <button type="submit" class="sheep-save">{{ui.saving?'Datei wird ausgewertet …':'Datei auswerten'}}</button>
+      </fieldset></form>
+    </details>
+  </div>
+  <div ng-if="state && stall && (ui.page==='Stall' || ui.page==='Schafe erkennen')">
+    <details class="archive-menu">
+      <summary>{{ui.page==='Stall'?'Aufnahmen · Videos und Bilder':'Aufnahmen · Bilder'}}</summary>
+      <div ng-if="ui.page==='Stall'">
+        <h4>Videos</h4>
+    <p ng-if="!stall.clips.length">Noch kein Video empfangen.</p>
+    <div ng-repeat="c in stall.clips"><a ng-href="{{clipUrl(c.id)}}">Video vom {{backupTime(c.started)}} herunterladen</a> · {{c.format}} <span ng-if="c.name.indexOf('Teilaufnahme')>=0">· Teilaufnahme</span> · {{c.samples}} ausgewertete Bilder</div>
+      </div>
+      <h4>Bilder</h4>
+    <p ng-if="!stall.frames.length">Noch keine Aufnahme auf dieser Seite.</p>
+    <label ng-if="stall.frames.length">Bild nach Empfangszeit auswählen
+      <select ng-model="ui.frameId" ng-options="f.id as (photoStamp(f)+' · '+f.source+' · '+(f.detected===null?'Analyse offen':f.detected+' automatisch erkannt')) for f in stall.frames" ng-change="showFrame(ui.frameId)"></select>
+    </label>
+    <div class="sheep-pager"><button ng-if="ui.before.length" ng-click="pageFrames(-1)">Neuere Bilder</button><button ng-if="ui.moreFrames" ng-click="pageFrames(1)">Ältere Bilder</button></div>
+    </details>
+    <h3>Einzeltiere auf der Aufnahme</h3>
+    <div ng-if="ui.frame && ui.page==='Stall'" class="stall-area-menu">
+      <label>Was möchtest du markieren?
+        <select ng-model="ui.areaKind" ng-change="chooseArea()" ng-disabled="ui.saving">
+          <option value="">Bereich auswählen</option><option>Tränker</option><option>Futterkrippe</option>
+        </select>
+      </label>
+      <p aria-live="polite" ng-if="ui.areaKind">{{ui.areaMessage}}</p>
+      <button type="button" ng-if="ui.areaDraft" ng-disabled="ui.saving" ng-click="saveArea()">Markierung speichern</button>
+    </div>
+    <div ng-if="ui.frame" class="stall-photo" ng-click="markHorn($event)"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button>
+      <img ng-src="{{stallImage(ui.frame.id)}}" alt="Stallaufnahme mit nummerierten Erkennungen"><time class="sheep-stamp">{{photoStamp(ui.frame)}}</time>
+      <button type="button" class="sheep-name" ng-repeat="a in ui.frame.labels" ng-style="nameStyle(a.box)" ng-click="showAnimal($event,a.id,a.example)">{{a.example?'~ '+a.example.name:(a.name || a.number)}}</button>
+        <span ng-repeat="a in ui.frame.areas track by a.kind" ng-show="!(ui.areaDraft && a.kind===ui.areaKind)" class="landmark" ng-class="{'feed-region':a.kind==='Futterkrippe'}" ng-style="boxStyle(a.roi)"><b>{{a.kind}}</b></span>
+      <span ng-if="ui.areaDraft" class="landmark draft-region" ng-style="boxStyle(ui.areaDraft)"><b>{{ui.areaKind}}</b></span>
+      <span ng-if="distinctWaterRegion(ui.frame)" ng-style="boxStyle(ui.waterRoi)" class="water-region"><b>Wasserreferenz</b></span>
+      <span ng-if="reviewDraft.body_box" ng-style="boxStyle(reviewDraft.body_box)"><b>Tier</b></span>
+      <span ng-if="reviewDraft.roi" ng-style="boxStyle(reviewDraft.roi)" class="horn-region"><b>Hörner</b></span>
+      <span ng-repeat="d in ui.frame.detections" ng-style="boxStyle(d.box)"><b>{{d.slot}}</b></span>
+    </div>
+    <div ng-if="ui.frame">
+      <p>{{ui.frame.source}} · {{photoStamp(ui.frame)}}.</p>
+      <small ng-if="ui.frame.labels.length">~ kennzeichnet einen Beispielnamen. Namen zum Ändern antippen.</small>
+    <details class="archive-menu" ng-if="ui.frame.clips.length"><summary>Videos zur Aufnahme</summary>
+      <div ng-repeat="v in ui.frame.clips">
+        <details ng-if="v.format==='mp4'"><summary>Video zu diesem Bild ansehen</summary>
+          <video ng-src="{{clipUrl(v.id)}}" controls playsinline preload="none" aria-label="Stallvideo zur ausgewählten Aufnahme"></video>
+        </details>
+        <a ng-href="{{clipUrl(v.id)}}">Video herunterladen ({{v.format}})</a> · Bild bei {{v.offset_ms/1000 | number:1}} s · Aufnahmebeginn {{backupTime(v.started)}}
+      </div>
+      </details>
+      <p>{{ui.frame.width}} × {{ui.frame.height}} Pixel · {{ui.frame.model}} · {{ui.frame.detected===null?'Auswertung offen':ui.frame.detected+' Schafe automatisch erkannt'}}.</p>
+      <p ng-if="ui.frame.reason">{{ui.frame.status}} · {{ui.frame.reason}}</p>
+      <p ng-if="ui.frame.water">Selbsttränker · {{photoStamp(ui.frame)}} · {{ui.frame.water.level}}. {{ui.frame.water.reason}} <span ng-if="ui.frame.water.near_count>0">{{ui.frame.water.near_count}} Schaf-Treffer am markierten Bereich.</span></p>
+      <details ng-if="ui.frame.water || ui.frame.source==='Reolink' || ui.frame.source==='Videobild'"><summary>Referenzbild für den Wasserstand bestätigen</summary>
+        <p>Innenfläche des grünen Tränkers markieren. Für beide Zustände denselben Ausschnitt und eine freie Sicht verwenden. Eine niedrige Referenz nur aus einer bereits vorhandenen Aufnahme wählen.</p>
+        <button type="button" ng-click="beginWaterBox()">Innenfläche für Wasserreferenz eingrenzen</button>
+        <p ng-if="ui.markStep && ui.waterMark">{{ui.markStep===1?'Linke obere':'Rechte untere'}} Ecke im Bild antippen.</p>
+        <label>Im Bild erkennbar<select ng-model="ui.waterLevel"><option>Wasser sichtbar</option><option>Niedrig oder leer</option></select></label>
+        <button type="button" ng-disabled="!ui.waterRoi || !ui.waterLevel || ui.saving || ui.markStep" ng-click="saveWater()">Wasserstand als Referenz bestätigen</button>
+      </details>
+      <p>{{ui.frame.confirmed}} im Bild bestätigt · {{ui.frame.unreviewed}} automatische Treffer noch ungeprüft.</p>
+      <p>Gezählt werden sichtbare Tiere im Bild. Verdeckte Tiere und Tiere außerhalb des Bildes können fehlen.</p>
+      <p ng-if="!ui.individuals.length">Für dieses Bild gibt es noch keinen Tierausschnitt. Ein sichtbares Schaf kannst du unten markieren.</p>
+      <div class="individual-grid">
+        <article ng-repeat="d in ui.individuals track by d.slot">
+          <div class="individual-crop" ng-style="d.cropStyle"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button><button type="button" class="sheep-name" ng-if="animalById(d.review.animal).name || d.example" ng-click="showAnimal($event,d.review.animal,d.example)">{{animalById(d.review.animal).name || d.example.name}}</button><img ng-src="{{stallImage(ui.frame.id)}}" ng-style="d.imageStyle" alt="Bildausschnitt {{d.slot}}"><time class="sheep-stamp">{{photoStamp(ui.frame)}}</time></div>
+          <strong>Bild-Nr. {{d.slot}}</strong> · {{d.review.verdict==='Fehlalarm'?'Fehlalarm':d.example?d.example.name+' · Beispielname':animalLabelById(d.review.animal)}}
+          <p ng-if="d.appearance">{{d.appearance}}</p>
+          <p ng-if="d.identity_note">{{d.identity_note}} · Modellwert {{d.score*100 | number:0}} %</p>
+          <p ng-if="d.suggestion && !d.review">Vorschlag aus Hornvergleich · {{animalLabelById(d.suggestion)}}</p>
+          <p ng-if="d.review.description">{{d.review.description}}</p>
+          <button type="button" ng-click="focusAnimal(d.slot)" ng-disabled="ui.saving">Bild-Nr. {{d.slot}} prüfen</button>
+        </article>
+      </div>
+      <div ng-repeat="r in ui.frame.reviews">Bild-Nr. {{r.slot}} · {{r.verdict}} · {{animalLabelById(r.animal)}} · {{r.feed}} · Tränker: {{r.drink}} <span ng-if="r.horns">· {{r.horns}}</span></div>
+      <form class="individual-review" ng-submit="saveReview()"><fieldset ng-disabled="ui.saving">
+        <h4>Sichtung prüfen</h4>
+        <label>Tier im Bild<select ng-model="reviewDraft.slot" ng-options="n as slotLabel(n) for n in ui.slots" ng-change="selectSlot()"></select></label>
+        <div ng-if="ui.focusDetection" class="individual-crop" ng-style="ui.focusDetection.cropStyle"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button><button type="button" class="sheep-name" ng-if="animalById(ui.focusDetection.review.animal).name || ui.focusDetection.example" ng-click="showAnimal($event,ui.focusDetection.review.animal,ui.focusDetection.example)">{{animalById(ui.focusDetection.review.animal).name || ui.focusDetection.example.name}}</button><img ng-src="{{stallImage(ui.frame.id)}}" ng-style="ui.focusDetection.imageStyle" alt="Ausschnitt des gewählten Schafs"><time class="sheep-stamp">{{photoStamp(ui.frame)}}</time></div>
+        <label>Prüfergebnis<select ng-model="reviewDraft.verdict"><option>Schaf</option><option>Fehlalarm</option></select></label>
+        <div ng-if="reviewDraft.verdict==='Schaf'">
+          <label ng-if="!reviewDraft.animal"><input type="checkbox" ng-model="reviewDraft.createAnimal"> Neue Tierkarte anlegen</label>
+          <label ng-if="!reviewDraft.createAnimal">Tier zuordnen<select ng-model="reviewDraft.animal" ng-options="a.id as animalLabel(a) for a in stall.animals"><option value="">Identität offen</option></select></label>
+          <label>Beschreibung dieses Schafs auf der Aufnahme<textarea ng-model="reviewDraft.description" maxlength="500" rows="2" placeholder="Zum Beispiel Fellzeichnung, Kopf oder besondere Merkmale"></textarea></label>
+          <button type="button" ng-click="beginBodyBox()">Tierausschnitt im Bild markieren</button>
+          <p ng-if="ui.bodyMark && ui.markStep">{{ui.markStep===1?'Linke obere':'Rechte untere'}} Ecke des Tierausschnitts oben im Bild antippen.</p>
+          <label>Hörner auf dieser Aufnahme<textarea ng-model="reviewDraft.horns" maxlength="500" rows="2"></textarea></label>
+          <label>Trinkbeobachtung<select ng-model="reviewDraft.drink" ng-options="v for v in stall.water.drinking | filter:availableDrink"></select></label>
+          <label>Futterbeobachtung<select ng-model="reviewDraft.feed" ng-options="f for f in stall.feedStates"></select></label>
+          <button type="button" ng-if="reviewDraft.animal" ng-click="beginHornBox()">Hörner im Bild markieren</button>
+          <p ng-if="ui.markStep && !ui.waterMark && !ui.bodyMark">{{ui.markStep===1?'Linke obere':'Rechte untere'}} Ecke des Hornbereichs oben im Bild antippen.</p>
+          <p ng-if="reviewDraft.roi">Hornbereich als Vergleichsfoto ausgewählt.</p>
+        </div>
+        <button type="submit" class="sheep-save">Sichtung bestätigen</button>
+      </fieldset></form>
+    </div>
+  </div>
+  <div ng-if="state && ui.page==='Tränker lernen'">
+    <h3>Kamerastatus</h3>
+    <div role="status" ng-if="learn.camera">
+      <strong><span class="camera-dot" ng-class="learn.camera.state"></span>{{learn.camera.label}}</strong>
+      <p ng-if="learn.camera.checked">Letzte Prüfung · {{backupTime(learn.camera.checked)}}</p>
+      <p ng-if="learn.camera.detail">{{learn.camera.detail}}</p>
+    </div>
+    <p ng-if="!learn.camera">Kamerastatus wird geladen …</p>
+    <h3>Lernbild ablegen</h3>
+    <form ng-submit="uploadLearning()"><fieldset ng-disabled="ui.saving">
+      <label>Bild auswählen<input type="file" class="learning-upload" accept="image/jpeg,image/png" required></label>
+      <small>JPEG oder PNG bis 8 MiB. PNG wird als JPEG gespeichert.</small>
+      <label>Aufnahmezeit<input type="datetime-local" ng-model="ui.learningTime" required></label>
+      <button type="submit" class="sheep-save">Lernbild speichern</button>
+    </fieldset></form>
+    <details class="archive-menu"><summary>Aufnahmen · Lernbilder</summary>
+    <label>Bildauswahl<select ng-model="ui.learnFilter" ng-change="changeLearningFilter()">
+      <option value="all">Alle Lern- und Kamerabilder</option><option value="references">Bestätigte Referenzen</option>
+    </select></label>
+    <p ng-if="learn && !learn.images.length">Keine Bilder in dieser Auswahl.</p>
+    <div class="learning-grid">
+      <button type="button" ng-repeat="im in learn.images track by im.id" ng-click="selectLearning(im)" ng-attr-aria-pressed="{{ui.selectedLearning.id===im.id}}">
+        <span class="stamp-wrap"><img ng-src="{{stallImage(im.id)}}?size=preview" loading="lazy" alt=""><time class="sheep-stamp">{{photoStamp(im)}}</time></span>
+        <span>{{photoStamp(im)}}<br>{{im.level || 'Noch unbeschriftet'}}</span>
+      </button>
+    </div>
+    <div class="sheep-pager"><button ng-if="ui.learnBefore.length" ng-click="learningPage(-1)">Neuere Lernbilder</button><button ng-if="learn.more" ng-click="learningPage(1)">Ältere Lernbilder</button></div>
+    </details>
+    <div ng-if="ui.selectedLearning">
+      <h4>Ausgewähltes Lernbild</h4>
+      <p>{{photoStamp(ui.selectedLearning)}} · {{ui.selectedLearning.source}}</p>
+      <div class="stall-area-menu">
+      <label>Was möchtest du markieren?
+        <select ng-model="ui.areaKind" ng-change="chooseArea()" ng-disabled="ui.saving">
+          <option value="">Bereich auswählen</option><option>Tränker</option><option>Futterkrippe</option>
+        </select>
+      </label>
+      <p aria-live="polite" ng-if="ui.areaKind">{{ui.areaMessage}}</p>
+      <button type="button" ng-if="ui.areaDraft" ng-disabled="ui.saving" ng-click="saveArea()">Markierung speichern</button>
+    </div>
+      <div class="stall-photo" ng-click="markHorn($event)"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button>
+        <img ng-src="{{stallImage(ui.selectedLearning.id)}}" alt="Lernbild des grünen Selbsttränkers links"><time class="sheep-stamp">{{photoStamp(ui.selectedLearning)}}</time>
+      <button type="button" class="sheep-name" ng-repeat="a in ui.selectedLearning.labels" ng-style="nameStyle(a.box)" ng-click="showAnimal($event,a.id,a.example)">{{a.example?'~ '+a.example.name:(a.name || a.number)}}</button>
+      <span ng-repeat="a in ui.selectedLearning.areas track by a.kind" ng-show="!(ui.areaDraft && a.kind===ui.areaKind)" class="landmark" ng-class="{'feed-region':a.kind==='Futterkrippe'}" ng-style="boxStyle(a.roi)"><b>{{a.kind}}</b></span>
+      <span ng-if="ui.areaDraft" class="landmark draft-region" ng-style="boxStyle(ui.areaDraft)"><b>{{ui.areaKind}}</b></span>
+        <span ng-if="distinctWaterRegion(ui.selectedLearning)" ng-style="boxStyle(ui.waterRoi)" class="water-region"><b>Wasserreferenz</b></span>
+      </div>
+      <button type="button" ng-click="beginWaterBox()">Innenfläche für Wasserreferenz eingrenzen</button>
+      <p ng-if="ui.markStep">{{ui.markStep===1?'Linke obere':'Rechte untere'}} Ecke der sichtbaren Innenfläche antippen.</p>
+      <p ng-if="ui.waterRoi && !ui.markStep">Den markierten Ausschnitt für beide Wasserstände beibehalten.</p>
+      <label>Wasserstand im Lernbild<select ng-model="ui.waterLevel"><option value="">Bitte wählen</option><option>Wasser sichtbar</option><option>Niedrig oder leer</option></select></label>
+      <label ng-if="ui.selectedLearning.uploaded"><input type="checkbox" ng-model="ui.fixedView"> Das Bild zeigt die unveränderte Ansicht der festen Stallkamera.</label>
+      <button type="button" ng-disabled="ui.saving || ui.markStep || !ui.waterRoi || !ui.waterLevel || (ui.selectedLearning.uploaded && !ui.fixedView)" ng-click="confirmLearning()">Als Referenz speichern</button>
+    </div>
+  </div>
+  <div ng-if="state && ui.page==='Schafe erkennen' && stall">
+    <h3>Vergleichsfoto für ein einzelnes Schaf</h3>
+    <p>Wähle ein scharfes Foto, auf dem Kopf oder Hörner eines Tiers frei sichtbar sind. Weitere Ansichten kannst du demselben Tier zuordnen.</p>
+    <fieldset ng-disabled="ui.saving">
+      <label>Schaf für das Vergleichsfoto<select ng-model="ui.refTarget" ng-options="a.id as animalLabel(a) for a in stall.animals" ng-change="chooseReferenceAnimal()"><option value="">Neues Schaf anlegen</option></select></label>
+      <label>Einzelfoto hochladen (JPEG oder PNG bis 8 MiB)<input type="file" class="identity-upload" accept="image/jpeg,image/png"></label>
+      <div ng-if="ui.refPreview">
+        <p>{{ui.refRoi?'Ausschnitt prüfen oder zwei neue Ecken antippen.':(ui.refCorner?'Jetzt die gegenüberliegende Ecke antippen.':'Zwei Ecken um Kopf oder Hörner desselben Schafs antippen.')}}</p>
+        <div class="stall-photo" ng-click="markReference($event)"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button>
+          <img ng-src="{{ui.refPreview}}" alt="Eigenes Vergleichsfoto zum Markieren"><time class="sheep-stamp">Aufnahmezeit offen</time>
+          <span ng-if="ui.refRoi" ng-style="boxStyle(ui.refRoi)" class="horn-region"><b>Kopf / Hörner</b></span>
+        </div>
+      </div>
+      <button type="button" class="sheep-save" ng-disabled="!ui.refRoi || !ui.refPreview" ng-click="saveReferencePhoto()">Vergleichsfoto speichern</button>
+    </fieldset>
+    <details ng-if="ui.refTarget" class="archive-menu"><summary>Vergleichsfotos · {{animalLabelById(ui.refTarget)}}</summary>
+      <p ng-if="ui.referenceGallery && !ui.referenceGallery.length">Noch kein Vergleichsfoto für dieses Tier.</p>
+      <div ng-repeat="ref in ui.referenceGallery" class="stall-photo"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button><img loading="lazy" ng-src="{{stallImage(ref.frame)}}" alt="Gespeichertes Einzelfoto"><time class="sheep-stamp">{{photoStamp(ref)}}</time><button type="button" class="sheep-name" ng-if="animalById(ref.animal).name" ng-click="showAnimal($event,ref.animal)">{{animalById(ref.animal).name}}</button><span class="horn-region" ng-style="boxStyle(ref.roi)"><b>Kopf / Hörner</b></span></div>
+    </details>
+    <p>Die Einzelbilder, ihre Originaldateien und die Zuordnungen liegen auf dem Home-PC.
+      <span ng-if="state.backup.current">Google-Drive-Sicherung überprüft.</span>
+      <span ng-if="!state.backup.current">Google-Drive-Sicherung des aktuellen Stands steht aus.</span>
+      <span ng-if="state.backup.checked">Letzte Rückleseprüfung am {{backupTime(state.backup.checked)}}.</span>
+    </p>
+    <h3>Bestandsaufnahme</h3>
+    <p>{{stall.training.pictured}} von {{stall.training.total}} angelegten Schafen mit Einzelreferenz. {{stall.training.complete?'Gesamter Bestand bestätigt.':'Bestand noch offen.'}}</p>
+    <p ng-if="stall.training.learning">Einlernzeit bis {{backupTime(stall.training.ends)}}.</p>
+    <button type="button" ng-if="!stall.training.complete" ng-disabled="ui.saving || !stall.training.total || stall.training.total!==stall.training.pictured" ng-click="confirmRoster()">Alle Schafe im Stall sind einzeln erfasst</button>
+  </div>
+  <div ng-if="state && ui.page==='Tierkartei' && stall">
+    <h3>Tierkartei · {{stall.animals.length}} aktiv</h3>
+    <fieldset ng-disabled="ui.saving || ui.animalLoading">
+      <button type="button" ng-click="selectAnimal(null)">+ Neues Tier</button>
+      <label>Tier suchen<input type="search" ng-model="ui.animalSearch" placeholder="Name, Tiernummer oder Ohrmarke" autocomplete="off"></label>
+      <div ng-if="ui.animalSearch" class="sheep-results">
+        <button type="button" ng-repeat="a in matches = (stall.animals | filter:matchesAnimal) track by a.id" ng-click="selectAnimal(a.id)">{{animalLabel(a)}}</button>
+        <p ng-if="!matches.length">Kein aktives Tier gefunden.</p>
+      </div>
+      <label ng-if="!ui.animalSearch">Tier auswählen<select ng-model="ui.animalId" ng-options="a.id as animalLabel(a) for a in stall.animals" ng-change="editAnimal()"><option value="">Neues Tier anlegen</option></select></label>
+    </fieldset>
+    <form ng-if="animalDraft" ng-submit="saveAnimal(false)"><fieldset ng-disabled="ui.saving || ui.animalLoading">
+      <h4 ng-if="ui.animalId">{{animalLabelById(ui.animalId)}}</h4>
+      <p ng-if="!ui.animalId">Ohne Namenseingabe erhält jede Tiernummer einen Fantasienamen. Du kannst ihn später ändern.</p>
+      <label>Tiernummer<input type="text" ng-model="animalDraft.number" maxlength="80" autocomplete="off"></label>
+      <label>Name<input ng-model="animalDraft.name" maxlength="100"></label>
+      <label>Ohrmarke<input ng-model="animalDraft.tag" type="text" maxlength="80" autocomplete="off"></label>
+      <details>
+        <summary>Ohrmarke per Foto lesen</summary>
+      <p class="sheep-hint">Fotografiere eine einzelne Ohrmarke möglichst nah, scharf und mit allen Ziffern im Bild.</p>
+      <label class="sheep-file-button">Ohrmarke fotografieren<input aria-label="Ohrmarke fotografieren" class="ear-tag-photo" type="file" accept="image/*" capture="environment"></label>
+      <label class="sheep-file-button">Vorhandenes Foto auswählen<input aria-label="Vorhandenes Ohrmarkenfoto auswählen" class="ear-tag-photo" type="file" accept="image/*"></label>
+      <p role="status" ng-if="ui.tagMessage">{{ui.tagMessage}}</p>
+      <button type="button" ng-if="ui.tagSuggestion" ng-click="applyTagSuggestion()">„{{ui.tagSuggestion}}“ ins Feld übernehmen</button>
+      </details>
+      <details>
+        <summary>Geburt, Muttertier, Hörner und Futterkontrolle</summary>
+      <label><input type="checkbox" ng-model="animalDraft.watchFeed" ng-change="animalDraft.feed_hours=animalDraft.watchFeed?6:null"> Futterkontrolle für dieses Lamm aktivieren</label>
+      <label ng-if="animalDraft.watchFeed">Warnen bei wiederholt erfolglosem Fressen über<select ng-model="animalDraft.feed_hours" ng-options="h as (h+' Stunden') for h in feedIntervals"></select></label>
+      <label>Hornmerkmale<textarea ng-model="animalDraft.horns" maxlength="500" rows="3" placeholder="Zum Beispiel linkes Horn nach innen gebogen"></textarea></label>
+      <label>Geburtsdatum (falls bekannt)<input type="date" ng-model="animalDraft.birthDate" max="{{state.today}}"></label>
+      <label>Muttertier (falls bekannt)<select ng-model="animalDraft.mother_id" ng-options="a.id as animalLabel(a) for a in ui.mothers"><option value="">Unbekannt</option></select></label>
+      </details>
+      <button type="submit" class="sheep-save">{{ui.animalId ? 'Tierdaten speichern' : 'Tier speichern'}}</button>
+      <button type="button" ng-if="!ui.animalId" ng-click="saveAnimal(true)">Speichern und nächstes Tier</button>
+      <button type="button" ng-if="ui.animalId && !ui.confirmDelete" ng-click="ui.confirmDelete=true">Tier löschen</button>
+      <div ng-if="ui.confirmDelete" class="sheep-confirm" role="group" aria-label="Löschen bestätigen">
+        <p><strong>{{animalLabelById(ui.animalId)}}</strong> in den Papierkorb verschieben? Bilder und Abstammung bleiben erhalten. Die Herdenzählung bleibt gleich.</p>
+        <button type="button" ng-click="ui.confirmDelete=false">Abbrechen</button>
+        <button type="button" class="sheep-danger" ng-click="changeStatus(animalDraft,'delete')">In den Papierkorb</button>
+      </div>
+    </fieldset></form>
+    <details>
+      <summary>Papierkorb ({{stall.trash.length}})</summary>
+      <p ng-if="!stall.trash.length">Der Papierkorb ist leer.</p>
+      <article ng-repeat="a in stall.trash track by a.id">
+        <strong>{{animalLabel(a)}}</strong> · gelöscht am {{backupTime(a.deleted_at)}}
+        <button type="button" ng-click="changeStatus(a,'restore')" ng-disabled="ui.saving || ui.animalLoading">Tier wiederherstellen</button>
+      </article>
+    </details>
+    <h4>Sicherung der Tierkartei</h4>
+    <p ng-repeat="key in ['local','drive']">{{key==='local'?'Home-PC':'Google Drive'}} · {{state.animalBackup[key].current?'Geprüft':'Aktueller Stand ausstehend'}}<span ng-if="state.animalBackup[key].checked"> · zuletzt {{backupTime(state.animalBackup[key].checked)}}</span></p>
+    <p class="sheep-hint">Alle fünf Minuten bei Änderungen. Kamerabilder und Videos werden separat gesichert.</p>
+    <div ng-if="ui.animalId"><h4>Futterbeobachtungen · letzte 30 Tage</h4>
+      <p ng-if="ui.feedRows && !ui.feedRows.length">Für dieses Tier liegt noch keine bestätigte Sichtung in diesem Zeitraum vor.</p>
+      <div class="sheep-row" ng-repeat="f in ui.feedRows"><span>{{f.feed}}<br><small>Zuletzt {{backupTime(f.latest)}}</small></span><strong>{{f.sightings}}×</strong></div>
+      <h4>Zugeordnete Einzelfotos</h4>
+      <p ng-if="ui.portraits && !ui.portraits.length">Für dieses Tier gibt es noch keinen zugeordneten Ausschnitt.</p>
+      <div class="individual-grid">
+        <article ng-repeat="p in ui.portraits">
+          <div class="individual-crop" ng-style="p.cropStyle"><button type="button" class="sheep-expand" ng-click="fullImage($event)" aria-label="Bild im Vollbild öffnen">⛶ Vollbild</button><button type="button" class="sheep-name" ng-if="animalById(ui.animalId).name" ng-click="showAnimal($event,ui.animalId)">{{animalById(ui.animalId).name}}</button><img loading="lazy" ng-src="{{stallImage(p.frame)}}" ng-style="p.imageStyle" alt="Zugeordneter Ausschnitt {{p.slot}}"><time class="sheep-stamp">{{photoStamp(p)}}</time></div>
+          <strong>{{photoStamp(p)}}</strong> · Bild-Nr. {{p.slot}}
+          <p>{{p.sourceLabel}} · {{p.pixels}}</p>
+          <button type="button" ng-click="savePortrait($event,p)">Einzelfoto speichern</button>
+          <p ng-if="p.description">{{p.description}}</p><p ng-if="p.appearance">{{p.appearance}}</p>
+        </article>
+      </div>
+      <p class="sheep-hint">Jeder Wert zählt bestätigte Einzelbilder. Daraus allein lässt sich die aufgenommene Futtermenge nicht bestimmen.</p></div>
+  </div>
+  <div ng-if="state && ui.page==='Prognosen'">
+    <h3>Wie lange reichen die Vorräte?</h3>
+    <article ng-repeat="k in supplies">
+      <h4>{{state.kinds[k][0]}}</h4>
+      <p ng-if="!state[k].rate">Für eine Prognose braucht es zwei Bestandsmessungen an verschiedenen Tagen und einen messbaren Verbrauch. Nachgefüllte Mengen bitte ebenfalls erfassen.</p>
+      <div ng-if="state[k].rate">
+        <p class="sheep-total">{{fmt(state[k].daysLeft)}} Tage</p>
+        <p>Geschätzter Vorrat heute {{fmt(state[k].estimate)}} {{state.kinds[k][1]}}.</p>
+        <p>Ø {{fmt(state[k].rate)}} {{state.kinds[k][1]}} pro Tag aus den Messungen vom {{dateText(state[k].from)}} und {{dateText(state[k].day)}}. Erfasste Nachfüllungen sind eingerechnet.</p>
+      </div>
+      <button type="button" ng-click="start(k)">{{state.kinds[k][0]}} erfassen</button>
+    </article>
+  </div>
+  <div ng-if="state && ui.page==='Verlauf'">
+    <h3>Herdenbuch</h3>
+    <label>Einträge filtern<select ng-model="ui.filter" ng-options="k as (k ? state.kinds[k][0] : 'Alle Einträge') for k in filters" ng-change="loadHistory(0)"></select></label>
+    <p ng-if="ui.history && !ui.history.rows.length">Für diese Auswahl gibt es noch keine Einträge.</p>
+    <article ng-repeat="e in ui.history.rows track by e.id">
+      <h4>{{state.kinds[e.kind][0]}} <small>{{dateText(e.day)}}</small></h4>
+      <p ng-if="e.amount!==null"><strong>{{fmt(e.amount)}} {{state.kinds[e.kind][1]}}</strong></p>
+      <p ng-if="e.subject">{{e.subject}}</p><p ng-if="e.behavior">{{e.behavior}} <span ng-if="e.clock">· {{e.clock}} Uhr</span></p><p class="sheep-note" ng-if="e.note">{{e.note}}</p>
+      <details ng-if="e.hasPhoto"><summary>Foto ansehen</summary><a ng-href="{{photoUrl(e.id)}}" target="_blank" rel="noopener"><span class="stamp-wrap"><img loading="lazy" ng-src="{{photoUrl(e.id)}}" alt="Foto zum Herdenbucheintrag"><time class="sheep-stamp">Eintrag · {{dateText(e.day)}} {{e.clock}}</time></span></a></details>
+    </article>
+    <div class="sheep-pager"><button ng-if="ui.pageNumber>0" ng-click="loadHistory(ui.pageNumber-1)">Neuere Einträge</button><button ng-if="ui.history.more" ng-click="loadHistory(ui.pageNumber+1)">Ältere Einträge</button></div>
+  </div>
+  <div ng-if="state && ui.page==='Tierfotos'">
+    <h3>Tierfotos und Verhalten</h3>
+    <button type="button" ng-click="startObservation()">Beobachtung erfassen</button>
+    <p ng-if="ui.knownSubjects && !ui.knownSubjects.length">Erfasse dasselbe Tier oder dieselbe Gruppe unter einer festen Kennung. So lassen sich Fotos und Beobachtungen über mehrere Tage vergleichen.</p>
+    <label ng-if="ui.knownSubjects.length">Tier oder Gruppe auswählen<select ng-model="ui.subjectKey" ng-options="s.key as s.name for s in ui.knownSubjects" ng-change="loadObservations(0)"><option value="">Bitte wählen</option></select></label>
+    <div ng-if="ui.observations.patterns.length">
+      <h4>Beobachtetes Verhalten</h4>
+      <p>Jeder Eintrag zählt als eine Beobachtung. Mehrere Einträge am selben Datum zählen als ein Beobachtungstag.</p>
+      <div class="sheep-row" ng-repeat="b in ui.observations.patterns">
+        <span>{{b.behavior}}<br><small>{{dateText(b.firstDay)}} – {{dateText(b.lastDay)}}</small></span>
+        <strong>{{b.records}}× an {{b.days}} {{b.days===1?'Tag':'Tagen'}}</strong>
+      </div>
+      <h4>Beobachtungen im Zeitverlauf</h4>
+      <article ng-repeat="e in ui.observations.rows track by e.id">
+        <h4>{{e.behavior}} <small>{{dateText(e.day)}} <span ng-if="e.clock">· {{e.clock}} Uhr</span></small></h4>
+        <p class="sheep-note" ng-if="e.note">{{e.note}}</p>
+        <a ng-if="e.hasPhoto" ng-href="{{photoUrl(e.id)}}" target="_blank" rel="noopener"><span class="stamp-wrap"><img loading="lazy" ng-src="{{photoUrl(e.id)}}" alt="Beobachtungsfoto von {{e.subject}}"><time class="sheep-stamp">Eintrag · {{dateText(e.day)}} {{e.clock}}</time></span></a>
+      </article>
+      <div class="sheep-pager"><button ng-if="ui.observationPage>0" ng-click="loadObservations(ui.observationPage-1)">Neuere Beobachtungen</button><button ng-if="ui.observations.more" ng-click="loadObservations(ui.observationPage+1)">Ältere Beobachtungen</button></div>
+    </div>
+  </div>
+  <div ng-if="state && ui.page==='Statistik'">
+    <h3>Letzte 30 Tage</h3>
+    <p ng-if="!state.stats.length">In diesem Zeitraum wurden noch keine Einträge erfasst.</p>
+    <div class="sheep-row" ng-repeat="s in state.stats"><span>{{state.kinds[s.kind][0]}}</span><strong>{{s.records}} {{s.records===1?'Eintrag':'Einträge'}}<span ng-if="summable(s.kind)"> · {{fmt(s.amount)}} {{state.kinds[s.kind][1]}}</span></strong></div>
+  </div>
+</section>
+<style>
+html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-id="sheep_group"].visible){box-sizing:border-box;width:100%!important;max-width:48rem;margin:auto;padding:8px 12px 24px;height:auto!important;min-height:0!important}
+#nr-dashboard ui-card-panel[node-id="sheep_group"].visible,#nr-dashboard ui-card-panel[node-id="sheep_group"] .nr-dashboard-cardpanel,#nr-dashboard ui-card-panel[node-id="sheep_group"] .nr-dashboard-cardcontainer,#nr-dashboard md-card[node-id="sheep_panel"]{position:relative!important;inset:auto!important;transform:none!important;box-sizing:border-box;width:100%!important;max-width:100%!important;height:auto!important;margin:0!important}
+#nr-dashboard md-card[node-id="sheep_panel"]{display:block;padding:0;overflow:visible}
+.gh-sheep {
+  padding:clamp(12px,2.4vw,24px);
+  font:400 18px/1.5 system-ui,sans-serif;
+  color:var(--gh-text);
+  overflow-wrap:anywhere;
+}
+.gh-sheep nav,.gh-sheep .sheep-pager {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+@media(min-width:700px) {
+  .gh-sheep nav {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.gh-sheep h3 {margin:24px 0 8px;font-size:1.35em;line-height:1.2}
+.gh-sheep h4,.gh-sheep p {margin:8px 0}
+.gh-sheep .sheep-total {font-size:1.8em;font-weight:700}
+.gh-sheep small,.gh-sheep .sheep-hint {font-size:16px}
+.gh-sheep article,.gh-sheep .sheep-row {border-bottom:1px solid var(--gh-border);padding:14px 0}
+.gh-sheep .sheep-row,.gh-sheep h4 {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.gh-sheep label {display:grid;gap:6px;margin:18px 0 6px;font-weight:650}
+.gh-sheep fieldset {margin:0;padding:0;border:0;min-width:0}
+/* The phone dashboard has its own minimum sizes. Keep stall controls large in both layouts. */
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep :is(button,input,select,textarea,summary),
+.gh-sheep .sheep-file-button {
+  box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:64px;
+  border:2px solid var(--gh-border);border-radius:10px;padding:12px;
+  background:var(--gh-control);color:var(--gh-text);font:inherit;
+}
+.gh-sheep :is(button,summary,.sheep-file-button) {cursor:pointer;font-weight:650!important;touch-action:manipulation}
+.gh-sheep button:active,.gh-sheep .sheep-file-button:active {filter:brightness(.85)}
+.gh-sheep :is(button,input,select,textarea,summary,a):focus-visible,.gh-sheep .sheep-file-button:focus-within {outline:3px solid var(--gh-text);outline-offset:2px}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep nav .selected {border-color:var(--gh-text);box-shadow:inset 0 -4px var(--gh-text)}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .sheep-save {margin-top:18px;min-height:72px;background:var(--gh-text);color:var(--gh-page);border-color:var(--gh-text)}
+.gh-sheep .sheep-file-button {position:relative;display:grid;place-items:center}
+.gh-sheep .sheep-photo,.gh-sheep .ear-tag-photo {position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+.gh-sheep input,.gh-sheep select,.gh-sheep textarea {font-weight:400}
+.gh-sheep summary {line-height:36px}
+.gh-sheep details,.gh-sheep .sheep-confirm,.gh-sheep .sheep-results {margin:12px 0}
+.gh-sheep .sheep-results {max-height:18rem;overflow:auto}
+.gh-sheep .sheep-results button,.gh-sheep .sheep-confirm {overflow-wrap:anywhere}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep button.sheep-danger {background:#a32222;color:white}
+.gh-sheep button:disabled {opacity:.65}
+.gh-sheep article a {display:inline-flex;min-width:64px;min-height:64px;max-width:100%;align-items:center;justify-content:center}
+.gh-sheep .sheep-pager {margin-top:14px}
+.gh-sheep img {display:block;max-width:100%;max-height:24rem}
+.gh-sheep .sheep-note {white-space:pre-wrap}
+.gh-sheep .stall-photo {position:relative;width:fit-content;max-width:100%;margin:34px auto 12px}
+.gh-sheep .individual-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:12px}
+.gh-sheep .individual-grid article {min-width:0;overflow-wrap:anywhere}
+.gh-sheep .individual-crop {position:relative;overflow:hidden;width:min(100%,20rem);margin:.5rem 0}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .individual-crop img {position:absolute;max-width:none;max-height:none}
+.gh-sheep video {display:block;width:100%;max-height:65vh}
+.gh-sheep .stall-photo img {width:auto;height:auto;max-height:70vh}
+.gh-sheep .stall-photo span {position:absolute;box-sizing:border-box;border:2px solid #ffdc50;color:#131313;pointer-events:none}
+.gh-sheep .camera-dot {display:inline-block;width:.75em;height:.75em;margin-right:.5em;border-radius:50%;background:#777}
+.gh-sheep .camera-dot.online {background:#238447}
+.gh-sheep .camera-dot.denied {background:#b94a20}
+.gh-sheep .learning-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0}
+.gh-sheep .learning-grid img {width:100%;height:90px;object-fit:contain}
+.gh-sheep .learning-grid [aria-pressed="true"] {outline:2px solid currentColor}
+.gh-sheep .water-alert {color:#b51c10}
+.gh-sheep .stall-photo span.water-region {border:3px dashed #35c5eb}
+.gh-sheep .stall-photo .landmark {z-index:1;border:1px solid #fff9}
+.gh-sheep .stall-photo span.landmark b {position:absolute;bottom:100%;right:0;font:500 10px/14px sans-serif;white-space:nowrap;color:white;background:#102127b8;border-radius:2px}
+.gh-sheep .stall-photo span.fragment {border:1px dashed white}
+.gh-sheep .stall-photo span.head-only {border-color:#39e3dc}
+.gh-sheep .stall-photo span.head-only b {background:#39e3dc}
+.gh-sheep .stall-photo .landmark b {background:#a1e9fa}
+.gh-sheep .stall-photo .feed-region {border-color:#f18a30}
+.gh-sheep .stall-photo .feed-region b {background:#ffc185}
+.gh-sheep .stall-photo .draft-region {z-index:2;border:3px dashed #21bade}
+.gh-sheep .stall-photo span.horn-region {border:3px dashed white}
+.gh-sheep .stall-photo b {vertical-align:top;display:inline-block;background:#ffdc50;padding:0 2px;font:600 11px/14px sans-serif;white-space:nowrap}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .stall-photo button.sheep-expand {top:-19px;background:#253339}
+.gh-sheep .stall-photo span:not(.landmark) {line-height:14px}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep button.sheep-expand {position:absolute;z-index:4;top:0;left:0;width:100%;min-height:0;height:19px;line-height:19px;border:0;border-radius:0;font-size:11px;color:white;background:#13252a82;margin:0;padding:0}
+dialog.sheep-full {position:fixed;inset:0;border:0;margin:0;background:#101517;color:white;max-width:none;max-height:none;width:100vw;height:100dvh;padding:0}
+dialog.sheep-full[open] {display:flex;flex-direction:column}
+.sheep-full button {background:#24373e;border:0;color:white;margin:3px;padding:8px;font:14px sans-serif;min-height:38px;cursor:pointer}
+.sheep-scroll {overflow:auto;flex:1;min-height:0;overscroll-behavior:contain}
+.sheep-scroll>div {position:relative;overflow:hidden;margin:auto}
+.sheep-scroll img {position:absolute;display:block;max-height:none;max-width:none;width:100%;height:100%}
+.sheep-scroll span {position:absolute;box-sizing:border-box;border:2px solid #ffdc50}
+.sheep-scroll span b {background:#ffdc50;color:#131313;font:14px sans-serif;white-space:nowrap}
+.sheep-scroll span.landmark {border:1px solid #fffb}
+.sheep-scroll span.landmark b {position:absolute;bottom:100%;right:0;font:11px sans-serif;background:#102127b8;color:white}
+.sheep-scroll span.head-only {border-color:#39e3dc}
+.sheep-scroll span.fragment {border:1px dashed white}
+.sheep-scroll .hide-labels span {display:none}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep button.sheep-name,.sheep-scroll button.sheep-name {position:absolute;z-index:3;left:50%;top:94%;transform:translate(-50%,-100%);border:none;min-height:0;width:max-content;min-width:0;max-width:95%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:500 11px/17px sans-serif;background:#515458dc;color:white;border-radius:4px;padding:1px 5px;margin:0;cursor:pointer}
+.sheep-scroll .hide-labels button.sheep-name {display:none}
+dialog.sheep-info {box-sizing:border-box;width:min(90vw,23rem);border:none;border-radius:12px;padding:18px;color:#21332d;background:white;overflow-wrap:anywhere}
+dialog.sheep-info::backdrop {background:#08181688}
+dialog.sheep-info button {padding:10px;margin:4px;cursor:pointer}
+.gh-sheep .monitor-head,.gh-sheep .level-result,.gh-sheep .level-key,.gh-sheep .level-key div {display:flex;align-items:center;gap:8px}
+.gh-sheep .monitor-head {justify-content:space-between}
+.gh-sheep .monitor-head h3 {margin:0}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .monitor-head button {width:auto;min-height:42px;padding:5px 9px;font-size:14px}
+.gh-sheep .monitor-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gh-sheep .monitor-grid article {min-width:0;padding:4px 0 12px;overflow-wrap:break-word}
+.gh-sheep .monitor-grid h4 {font-size:17px;margin:6px 0 9px}
+.gh-sheep .monitor-grid small {display:block}
+.gh-sheep .monitor-grid .individual-crop {margin:0 auto 10px}
+.gh-sheep .monitor-caption,.gh-sheep .monitor-age,.gh-sheep .monitor-grid small {font-size:14px;line-height:1.35}
+.gh-sheep .monitor-alert {font-size:15px;line-height:1.35;border-left:4px solid #efae4b;padding:6px 10px;background:#d4982519}
+.gh-sheep .level-result {font-size:16px;line-height:1.25}
+.gh-sheep .level-key {gap:14px;flex-wrap:wrap;font-size:14px;margin:12px 0}
+.gh-sheep .level-icon {position:relative;display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;box-sizing:border-box;width:22px;height:24px;flex:none;border:2px solid currentColor;border-radius:3px 3px 6px 6px;font:bold 14px/1 sans-serif;overflow:hidden}
+.gh-sheep .level-icon:before {content:"";position:absolute;inset:auto 2px 2px;border-radius:1px 1px 3px 3px}
+.gh-sheep .level-icon.full:before {height:16px;background:#3db985}
+.gh-sheep .level-icon.half:before {height:8px;background:#e8ab32}
+.gh-sheep .level-icon.empty {color:#dc6846}
+.gh-sheep .level-icon.low:after {content:"!";color:#dc6846}
+.gh-sheep .level-icon.unknown:after {content:"?"}
+.gh-sheep .level-icon.wet:after {content:"≈";color:#409cd8;font-size:22px}
+.gh-sheep .level-icon.partial:after {content:"~"}
+.gh-sheep .historical .level-icon {filter:grayscale(1)}
+.gh-sheep .stamp-wrap {display:block;position:relative;width:fit-content;max-width:100%}
+.gh-sheep .sheep-stamp,.sheep-full .sheep-stamp {position:absolute;z-index:5;pointer-events:none;bottom:2px;right:2px;box-sizing:border-box;border-radius:3px;padding:2px 4px;max-width:calc(100% - 4px);color:#fff;background:#12181be0;font:500 10px/13px sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:normal;overflow-wrap:normal}
+.gh-sheep .individual-crop {container-type:inline-size}
+.gh-sheep .individual-crop .sheep-stamp {font-size:clamp(9px,6cqw,12px);line-height:1.1}
+.sheep-full .sheep-stamp {font-size:13px;line-height:1.25;bottom:6px;right:6px}
+.gh-sheep .individual-crop .sheep-name,.sheep-full .sheep-scroll .crop-panel button.sheep-name {bottom:23px;top:auto;transform:translateX(-50%)}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .individual-crop button.sheep-name {bottom:23px;top:auto;transform:translateX(-50%)}
+dialog.sheep-info input {box-sizing:border-box;width:100%;margin:6px 0 12px;border:1px solid #70817f;border-radius:6px;padding:8px 10px;font:16px sans-serif;color:#142520;background:white}
+dialog.sheep-info form button {color:white;background:#23584c;border-radius:6px;border:0}
+.gh-sheep .level-buttons {display:grid;gap:6px}
+.gh-sheep .level-buttons i {margin-right:8px}
+.gh-sheep .level-learning {margin-top:16px;border-top:1px solid var(--gh-border);font-size:16px}
+.gh-sheep .learning-count {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0}
+.gh-sheep .learning-count strong {margin-left:auto;font-variant-numeric:tabular-nums}
+.gh-sheep .learning-count small {flex-basis:100%;padding-left:30px}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .level-buttons button.selected {border-color:var(--gh-text);box-shadow:inset 4px 0 var(--gh-text)}
+.sheep-full .sheep-stage {position:relative;min-height:0;flex:1}
+.sheep-full .sheep-stage>.sheep-scroll {position:absolute;inset:0}
+.gh-sheep .learning-grid .stamp-wrap {width:100%}
+.gh-sheep .learning-grid .sheep-stamp {font-size:9px}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep nav button {min-height:48px;padding:8px;font-size:16px}
+.gh-sheep nav {gap:7px}
+.gh-sheep .herd-total,.gh-sheep .herd-caption,.gh-sheep .herd-live h3 {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gh-sheep .herd-total {border-left:4px solid #42ab8d;padding:4px 12px;line-height:1.35}
+.gh-sheep .herd-search {border:1px solid var(--gh-border);border-radius:12px;padding:8px 12px;font-size:15px;line-height:1.4}
+.gh-sheep .herd-search summary {line-height:1.55}
+.gh-sheep .herd-search summary span {float:right;font-weight:500;font-size:14px}
+.gh-sheep .herd-search summary small {display:block;clear:both;font-weight:450;margin-top:3px}
+.gh-sheep .herd-search p {margin:8px 0}
+.gh-sheep .stall-photo span.temporal.search,.sheep-scroll span.temporal.search {border-style:dashed}
+.gh-sheep .herd-total strong {font-size:clamp(28px,6vw,36px);letter-spacing:-.03em}
+.gh-sheep .herd-total span {font-size:15px;text-align:right}
+.gh-sheep .herd-intro small {display:block;margin:10px 0 0}
+.gh-sheep .herd-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .herd-tabs button {font-size:14px;padding:4px;min-height:44px}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .herd-tabs button[aria-pressed=true] {color:var(--gh-page);background:var(--gh-text);border-color:var(--gh-text)}
+.gh-sheep .herd-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(44%,148px),1fr));gap:10px}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep button.herd-card {position:relative;display:block;isolation:isolate;overflow:hidden;padding:0;aspect-ratio:1;border:0;border-radius:15px;color:white;text-align:left;background:linear-gradient(140deg,#577372,#294542);box-shadow:0 2px 6px #0002}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep button.herd-card img {position:absolute;max-height:none;max-width:none;z-index:-1}
+.gh-sheep .herd-overlay {position:absolute;inset:auto 0 0;padding:28px 10px 9px;background:linear-gradient(transparent,#071110da 67%,#071110e8);line-height:1.25}
+.gh-sheep .herd-overlay strong,.gh-sheep .herd-overlay small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gh-sheep .herd-overlay strong {font-size:16px}
+.gh-sheep .herd-overlay small {font-size:12px;font-weight:450;margin-top:3px}
+.gh-sheep .herd-badge,.gh-sheep .live-stage strong {position:absolute;top:8px;left:8px;padding:4px 8px;border-radius:20px;font-size:12px;line-height:1.2;color:#fff4d8;background:#3d301ce8}
+.gh-sheep .known .herd-badge,.gh-sheep .live-stage strong {background:#155948ed;color:#eefff6}
+.gh-sheep .herd-dialog {box-sizing:border-box;width:min(94vw,420px);max-height:90dvh;padding:14px;border:1px solid var(--gh-border);border-radius:16px;background:var(--gh-page);color:var(--gh-text);font:inherit}
+.gh-sheep .herd-dialog::backdrop {background:#091515ad}
+.gh-sheep .herd-dialog .individual-crop {margin:12px auto;border-radius:10px}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .herd-caption button {width:44px;min-height:44px;flex-shrink:0;font-size:26px;padding:0}
+.gh-sheep .herd-live h3 small {padding:4px 10px;border-radius:18px;border:1px solid var(--gh-border)}
+.gh-sheep .live-stage {position:relative;aspect-ratio:1.71;background:#0d191b;display:grid;place-items:center;color:white;text-align:center;overflow:hidden;border-radius:14px}
+.gh-sheep .live-stage>div {padding:16px}
+.gh-sheep .live-stage strong.paused {background:#754806;color:white}
+.gh-sheep .live-stage time {position:absolute;bottom:6px;right:6px;background:#091517df;color:white;font:600 clamp(12px,2vw,16px)/1.4 system-ui;padding:3px 7px;border-radius:6px;font-variant-numeric:tabular-nums}
+.gh-sheep .live-stage img {width:100%;height:100%;max-height:none;object-fit:contain}
+/* Keep the timestamp clear of the dashboard's fixed warning at the bottom. */
+.gh-sheep .live-stage:is(.expanded,:fullscreen) time {top:max(8px,env(safe-area-inset-top));bottom:auto;right:max(8px,env(safe-area-inset-right));max-width:calc(100% - 114px)}
+.gh-sheep .live-stage:is(.expanded,:fullscreen) strong {top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left))}
+.gh-sheep .live-stage.expanded,.gh-sheep .live-stage:fullscreen {position:fixed;inset:0;width:100vw;height:100dvh;border-radius:0;z-index:10000}
+.gh-sheep .level-prognosis {margin:10px 0;border-radius:4px 12px 12px 4px;border-left:4px solid #329981;padding:10px 12px;background:var(--gh-control);font-size:16px}
+.gh-sheep .level-prognosis h4 {margin:0 0 10px}
+.gh-sheep .level-prognosis small {display:block;margin-top:8px}
+.gh-sheep .stall-photo span.temporal,.sheep-scroll span.temporal {border-color:#65d7ff}
+.gh-sheep .stall-photo span.temporal b,.sheep-scroll span.temporal b {background:#65d7ff}
+.gh-sheep .archive-menu summary {line-height:1.35}
+.gh-sheep .archive-menu a {display:inline-block;padding:8px 0}
+.gh-sheep .herd-count {display:grid;grid-template-columns:1.05fr 1fr;gap:8px;align-items:end;margin-top:12px}
+.gh-sheep .herd-count label {margin:0;min-width:0}
+.gh-sheep .herd-count label span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .herd-count :is(select,button) {min-height:48px;margin:0;padding:6px;font-size:15px}
+.gh-sheep .herd-intro small,.gh-sheep .herd-gallery .sheep-hint {font-size:14px;line-height:1.35}
+.gh-sheep .herd-intro h3,.gh-sheep .herd-gallery h3 {margin-top:16px;font-size:21px}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .level-prognosis button {font-size:15px;margin-top:8px;min-height:44px;padding:4px}
+.gh-sheep .level-day {margin:16px 0;padding:14px 0;border-top:1px solid var(--gh-border);font-size:15px;line-height:1.35;font-variant-numeric:tabular-nums}
+.gh-sheep .level-day h3 {margin:0 0 12px}
+.gh-sheep .level-review,.gh-sheep .day-label {scroll-margin-top:135px}
+.gh-sheep .day-controls,.gh-sheep .day-slider,.gh-sheep .day-switch,.gh-sheep .day-pair {display:grid;grid-template-columns:42px minmax(0,1fr) 42px auto;align-items:center;gap:6px;margin:6px 0}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .level-day :is(input,button) {min-height:44px;margin:0;padding:6px;font-size:15px;line-height:1.25}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .level-day input[type=range] {padding:0;cursor:ew-resize;accent-color:#249a83;touch-action:pan-y;border:none;background:transparent}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .day-switch button[aria-pressed=true] {border-color:var(--gh-text);box-shadow:inset 0 -3px #389e89}
+.gh-sheep .day-switch {grid-template-columns:1fr 1fr}
+.gh-sheep .day-pair {grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);align-items:start;gap:10px}
+.gh-sheep .day-pair>div {min-width:0}
+.gh-sheep .day-crop {display:grid;place-items:center;overflow:hidden;background:#101b1e;color:white;border-radius:8px;height:clamp(84px,21vw,155px);margin:4px 0}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .day-crop :is(img,canvas) {width:100%;height:100%;max-height:100%;object-fit:contain;min-height:0;min-width:0}
+.gh-sheep .day-label,.gh-sheep .day-axis,.gh-sheep .day-key,.gh-sheep .day-line {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.gh-sheep .day-label {margin:16px 0 8px;font-weight:650}
+.gh-sheep .day-slider {grid-template-columns:42px minmax(0,1fr) 42px}
+.gh-sheep .day-axis {margin:0 48px 6px;font-size:13px}
+.gh-sheep .day-line {display:block;position:relative;margin:3px 0 8px;font-size:13px}
+.gh-sheep .day-rail {position:relative;height:10px;background:var(--gh-control);border-radius:4px;margin:4px 55px;border:1px solid var(--gh-border)}
+.gh-sheep .day-line>span {display:block;text-align:center}
+.gh-sheep .day-rail i,.gh-sheep .day-rail b {position:absolute;height:100%;min-width:3px;background:var(--level-color);border-radius:2px;transform:translateX(-1px)}
+.gh-sheep .day-rail b {background:var(--gh-text);width:2px;min-width:2px;top:-3px;height:16px}
+.gh-sheep .level-day .full {--level-color:#2aa578}
+.gh-sheep .level-day .half {--level-color:#dda72c}
+.gh-sheep .level-day .empty {--level-color:#dd6848}
+.gh-sheep .level-day .similar {--level-color:#558eda}
+.gh-sheep .day-key {justify-content:center;flex-wrap:wrap;font-size:13px;gap:10px;margin:12px 0}
+.gh-sheep .day-key span:before {content:'';display:inline-block;width:9px;height:9px;margin-right:4px;border-radius:3px;background:var(--level-color)}
+.gh-sheep .level-day h4 {font-size:17px;margin:16px 0 6px}
+.gh-sheep .level-day small,.gh-sheep .day-note {font-size:13px}
+.gh-sheep .level-day .day-periods {padding:0 0 12px}
+#nr-dashboard md-card[node-id="sheep_panel"] .gh-sheep .day-periods button {display:grid;grid-template-columns:1fr auto;text-align:left;gap:2px 6px;margin:4px 0;border:0;border-left:4px solid var(--level-color,var(--gh-border));border-radius:3px 8px 8px 3px;padding:7px 10px}
+.gh-sheep .day-periods small {grid-column:1/-1;font-weight:400}
+</style>
+<script>
+(function(scope){
+    const newAnimalKey=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,'0')).join('');
+    const base='/home-automation/schafzucht';
+    const ui=scope.ui={page:'Übersicht',filter:'',pageNumber:0};
+    const draft=scope.draft={kind:'census'};
+    const number=new Intl.NumberFormat('de-AT',{maximumFractionDigits:2});
+    const timestamp=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
+    let stateVersion=0, historyVersion=0, observationVersion=0;
+    scope.pages=['Übersicht','LiveAnsicht','Füllstände','Tierkartei','Stall'];
+    scope.otherPages=['Krippe & Tränker','Tagesverlauf','Einzelbilder','Schafe erkennen','Tränker lernen','Erfassen','Verlauf','Prognosen','Tierfotos','Statistik'];
+    scope.feedIntervals=Array.from({length:21},(_,i)=>i+4);
+    scope.supplies=['feed','water'];
+    scope.fmt=value=>number.format(value);
+    scope.dateText=day=>day && day.split('-').reverse().join('.');
+    const searchDate=new Intl.DateTimeFormat('de-AT',{day:'2-digit',month:'2-digit',timeZone:'Europe/Vienna'});
+    const searchTime=new Intl.DateTimeFormat('de-AT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Vienna'});
+    scope.shortDay=value=>value && searchDate.format(new Date(value));
+    scope.shortTime=value=>value && searchTime.format(new Date(value));
+    scope.searchResult=period=>{
+        if(!period || period.count===null)return 'keine sichere Zahl';
+        const result=period.count+' von '+period.target;
+        if(!period.supported)return result+' · Einzelbild';
+        if(period.gap<0)return period.count+' statt '+period.target+' · prüfen';
+        if(period.gap>0)return result+' · '+period.gap+' offen';
+        return result;
+    };
+    scope.backupTime=value=>timestamp.format(new Date(value));
+    scope.photoUrl=id=>base+'/foto/'+id;
+    scope.summable=k=>['birth','loss','arrival','departure','feedAdded','waterAdded'].includes(k);
+    scope.quantityStep=()=>['Tiere','Lämmer'].includes(scope.state.kinds[draft.kind][1])?'1':'any';
+    scope.quantityMin=()=>['feed','water','census'].includes(draft.kind)?0:(scope.quantityStep()==='1'?1:0);
+    scope.quantityLabel=()=>({census:'Gezählter Herdenstand',feed:'Gemessener Futtervorrat',water:'Gemessener Wasservorrat'}[draft.kind] || 'Menge')+' ('+scope.state.kinds[draft.kind][1]+')';
+    async function api(url, options, timeout){
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),timeout || (options?.method==='POST'?180000:25000));
+        try{
+            const res=await fetch(url,{...options,signal:controller.signal});
+            if (!res.ok) {
+                const body=await res.json().catch(()=>({}));
+                const error=Error(body.error || 'Anfrage fehlgeschlagen (HTTP '+res.status+').');
+                error.status=res.status;
+                throw error;
+            }
+            return await res.json();
+        }finally{clearTimeout(timer);}
+    }
+    // Both endpoints deduplicate repeated submissions if the acknowledgement was lost.
+    async function sendLearning(url,options){
+        try{return await api(url,options);}
+        catch(error){
+            if(error.status && ![408,502,503,504].includes(error.status))throw error;
+            scope.$evalAsync(()=>{ui.message='Übertragung unterbrochen. Zweiter Versuch folgt.';});
+            await new Promise(resolve=>setTimeout(resolve,4000));
+        }
+        try{return await api(url,options);}
+        catch(error){
+            if(error.status && ![408,502,503,504].includes(error.status))throw error;
+            throw Error('Empfang unbestätigt. Deine Auswahl bleibt in diesem geöffneten Reiter erhalten. Bitte erneut speichern.');
+        }
+    }
+    function failed(error){
+        scope.$evalAsync(()=>{ui.message=error.message;ui.failed=true;});
+    }
+    function refresh(){
+        const version=++stateVersion;
+        return api(base+(ui.page==='Übersicht'?'?gallery=1':'')).then(state=>scope.$evalAsync(()=>{
+            if(version!==stateVersion)return;
+            scope.state=state;
+            if(state.herd && !ui.card)buildHerd(state.herd);
+            scope.kinds=Object.keys(state.kinds);
+            scope.filters=['',...scope.kinds];
+            if(!draft.date)draft.date=new Date(state.today+'T12:00:00');
+        })).catch(failed);
+    }
+    scope.loadHistory=function(page){
+        const version=++historyVersion;
+        ui.history=null;
+        ui.pageNumber=page;
+        api(base+'/verlauf?page='+page+'&kind='+encodeURIComponent(ui.filter || '')).then(data=>scope.$evalAsync(()=>{
+            if(version===historyVersion)ui.history=data;
+        })).catch(failed);
+    };
+    scope.loadObservations=function(page){
+        const version=++observationVersion;
+        ui.observations=null;ui.observationPage=page;
+        api(base+'/beobachtungen?subject='+encodeURIComponent(ui.subjectKey || '')+'&page='+page).then(data=>scope.$evalAsync(()=>{
+            if(version!==observationVersion)return;
+            ui.knownSubjects=data.subjects;ui.observations=data;
+        })).catch(failed);
+    };
+    scope.startObservation=function(){
+        const selected=(ui.knownSubjects || []).find(s=>s.key===ui.subjectKey);
+        draft.subject=selected ? selected.name : '';
+        scope.start('observation');
+    };
+    let stallVersion=0, frameVersion=0;
+    ui.before=[];
+    scope.clipUrl=id=>base+'/stall/video/'+id;
+    scope.stallImage=id=>base+'/stall/bild/'+id;
+    scope.animalLabel=a=>[a.name,a.number && 'Nr. '+a.number,a.tag && 'Ohrmarke '+a.tag].filter(Boolean).join(' · ') || 'Name und Tiernummer offen';
+    scope.animalLabelById=id=>{
+        const a=scope.stall.animals.find(a=>a.id===id);
+        if(a)return scope.animalLabel(a);
+        const deleted=scope.stall.trash.find(a=>a.id===id);
+        return deleted?scope.animalLabel(deleted)+' (Papierkorb)':'Identität offen';
+    };
+    scope.availableDrink=v=>v!=='Trinken und Nachfluss im Video sichtbar' || Boolean(ui.frame?.clips.length);
+    const searchKey=value=>value.toUpperCase().replace(/\s+/g,'');
+    scope.matchesAnimal=a=>[a.number || '',a.name,a.tag].some(field=>searchKey(field).includes(searchKey(ui.animalSearch)));
+    scope.selectAnimal=function(id){
+        ui.animalSearch='';
+        ui.animalId=id;
+        scope.editAnimal();
+    };
+    scope.boxStyle=([left,top,right,bottom])=>({
+        left:100*left+'%',top:100*top+'%',width:100*(right-left)+'%',height:100*(bottom-top)+'%'
+    });
+    scope.slotLabel=n=>n===ui.slots.at(-1)?'Weiteres sichtbares Schaf':'Nr. '+n;
+    scope.focusAnimal=function(slot){
+        if(scope.reviewDraft.slot!==slot){scope.reviewDraft.slot=slot;scope.selectSlot();}
+        scope.$evalAsync(()=>document.querySelector('.gh-sheep .individual-review')?.scrollIntoView({block:'start'}));
+    };
+    function withCrop(item,width,height){
+        const [l,t,r,b]=item.box;
+        // Bound portrait height while preserving the original proportions.
+        const ratio=(r-l)*width/((b-t)*height);
+        return {...item,cropStyle:{'aspect-ratio':String(ratio),'max-width':Math.min(20,14*ratio)+'rem'},
+            imageStyle:{width:100/(r-l)+'%',height:100/(b-t)+'%',left:-100*l/(r-l)+'%',top:-100*t/(b-t)+'%'}};
+    }
+    function frameIndividuals(data){
+        const items=new Map(data.detections.map(d=>[d.slot,{...d}]));
+        for(const review of data.reviews){
+            const item=items.get(review.slot) || {slot:review.slot};
+            item.box=review.body_box || item.box || review.roi;
+            if(review.body_box)item.appearance=null;
+            item.review=review;
+            if(item.box)items.set(review.slot,item);
+        }
+        for(const label of data.labels || []){
+            if(label.example && items.has(label.slot))items.get(label.slot).example=label.example;
+        }
+        return Array.from(items.values(),item=>withCrop(item,data.width,data.height));
+    }
+    scope.selectSlot=function(){
+        const slot=scope.reviewDraft.slot, review=ui.frame.reviews.find(r=>r.slot===slot);
+        ui.focusDetection=ui.individuals.find(d=>d.slot===slot);
+        scope.reviewDraft={slot,animal:null,drink:'Unklar',feed:'Unklar',horns:'',description:'',verdict:'Schaf',...review,version:review?.id || 0};
+        ui.markStep=0;ui.bodyMark=false;
+    };
+    function waterRegion(frame,reference){
+        const fixed=frame.areas.find(area=>area.fixed && area.kind==='Tränker')?.roi;
+        if(!fixed)return reference;
+        if(reference && fixed[0]<=reference[0] && fixed[1]<=reference[1] &&
+            fixed[2]>=reference[2] && fixed[3]>=reference[3])return reference;
+        return fixed;
+    }
+    scope.distinctWaterRegion=frame=>{
+        const fixed=frame.areas.find(area=>area.fixed && area.kind==='Tränker')?.roi;
+        return ui.waterRoi && (!fixed || ui.waterRoi.some((value,i)=>value!==fixed[i]));
+    };
+    scope.showFrame=function(id){
+        const slot=ui.frame?.id===id ? scope.reviewDraft?.slot : 1;
+        const version=++frameVersion;
+        clearArea();ui.frame=null;ui.markStep=0;
+        if(!id)return;
+        api(base+'/stall/aufnahme/'+id).then(data=>scope.$evalAsync(()=>{
+            if(version!==frameVersion)return;
+            ui.frame=data;ui.individuals=frameIndividuals(data);ui.waterLevel=null;ui.waterMark=false;
+            ui.waterRoi=(data.water || ['Reolink','Videobild'].includes(data.source))?waterRegion(data,scope.stall.water.reference?.roi):null;
+            const max=Math.max(0,...data.detections.map(d=>d.slot),...data.reviews.map(r=>r.slot));
+            ui.slots=Array.from({length:max+1},(_,i)=>i+1);
+            scope.reviewDraft={slot:ui.slots.includes(slot)?slot:1};scope.selectSlot();
+        })).catch(failed);
+    };
+    function clearArea(){
+        ui.areaKind='';ui.areaDraft=null;ui.areaMessage='';
+    }
+    function areaFrame(){return ui.page==='Füllstände'?scope.levels.picture:ui.page==='Tränker lernen'?ui.selectedLearning:ui.frame;}
+    scope.chooseArea=function(){
+        ui.areaDraft=null;ui.corner=null;ui.markStep=0;
+        ui.areaMessage=['Reolink','Videobild'].includes(areaFrame()?.source)
+            ?'Zwei Ecken antippen, um die feste Position für die Stallkamera zu ändern.'
+            :'Zwei gegenüberliegende Ecken des Bereichs im Foto antippen.';
+    };
+    scope.saveArea=async function(){
+        if(ui.saving || !ui.areaDraft)return;
+        const frame=areaFrame(),kind=ui.areaKind,roi=ui.areaDraft;
+        const prior=frame.areas.find(a=>a.kind===kind);
+        const fixed=['Reolink','Videobild'].includes(frame.source);
+        ui.saving=true;
+        try{
+            const result=await sendLearning(base+'/stall/bildbereich',{method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({frame:frame.id,kind,roi,version:prior?.version || 0})});
+            scope.$evalAsync(()=>{
+                const area={kind,roi,version:result.id,fixed};
+                frame.areas=frame.areas.filter(a=>a.kind!==kind).concat(area);
+                if(fixed && kind==='Tränker' && areaFrame()===frame)ui.waterRoi=waterRegion(frame,ui.waterRoi);
+                if(ui.page==='Füllstände'){scope.loadLevels(frame.id);loadDay();}
+                if(fixed && ui.page==='Tränker lernen')loadLearning(frame.id);
+                if(areaFrame()===frame){ui.areaDraft=null;ui.corner=null;ui.areaMessage=fixed?'Feste Bildposition für die Stallkamera gespeichert.':kind+' gespeichert. Zum Ändern erneut zwei Ecken antippen.';}
+                refresh();
+            });
+        }catch(error){scope.$evalAsync(()=>{ui.areaMessage=error.message;});}
+        finally{ui.saving=false;scope.$evalAsync();}
+    };
+    scope.beginBodyBox=function(){
+        scope.beginHornBox();ui.bodyMark=true;
+    };
+    scope.beginWaterBox=function(){
+        scope.beginHornBox();ui.waterMark=true;
+    };
+    scope.saveWater=function(){
+        return stallSave('wasserreferenz',{frame:ui.frame.id,level:ui.waterLevel,roi:ui.waterRoi,
+            version:scope.stall.water.reference?.id || 0},()=>{ui.message='Tränkerreferenz gespeichert.';});
+    };
+    scope.beginHornBox=function(){
+        clearArea();ui.waterMark=false;ui.bodyMark=false;
+        ui.markStep=1;
+        document.querySelector('.gh-sheep .stall-photo')?.scrollIntoView({block:'center'});
+    };
+    scope.markHorn=function(event){
+        if(ui.saving || (!ui.markStep && !ui.areaKind))return;
+        const image=event.currentTarget.querySelector('img');
+        if(!image.complete || !image.naturalWidth)return;
+        const bounds=image.getBoundingClientRect();
+        const point=[(event.clientX-bounds.left)/bounds.width,(event.clientY-bounds.top)/bounds.height];
+        if(point.some(v=>!Number.isFinite(v) || v<0 || v>1))return;
+        if(ui.areaKind){
+            if(!ui.corner){ui.corner=point;ui.areaDraft=null;ui.areaMessage='Jetzt die gegenüberliegende Ecke antippen.';return;}
+            const [x,y]=ui.corner;ui.corner=null;
+            ui.areaDraft=[Math.min(x,point[0]),Math.min(y,point[1]),Math.max(x,point[0]),Math.max(y,point[1])];
+            if(Math.abs(x-point[0])*image.naturalWidth<4 || Math.abs(y-point[1])*image.naturalHeight<4){
+                ui.areaDraft=null;ui.areaMessage='Bereich zu klein. Bitte zwei Ecken erneut antippen.';return;
+            }
+            ui.areaMessage='Ausschnitt prüfen und Markierung speichern.';return;
+        }
+        if(ui.markStep===1){ui.corner=point;ui.markStep=2;return;}
+        if(point[0]<=ui.corner[0] || point[1]<=ui.corner[1]){ui.markStep=1;return;}
+        const region=[...ui.corner,...point];
+        if(ui.waterMark)ui.waterRoi=region;
+        else if(ui.bodyMark){
+            scope.reviewDraft.body_box=region;
+            ui.focusDetection=withCrop({slot:scope.reviewDraft.slot,box:region},ui.frame.width,ui.frame.height);
+        }else scope.reviewDraft.roi=region;
+        ui.markStep=0;
+    };
+    let learningVersion=0;
+    ui.learnBefore=[];ui.learnFilter='all';
+    function loadLearning(selectedId){
+        const version=++learningVersion;
+        const params=new URLSearchParams({references:ui.learnFilter==='references'?'1':'0'});
+        if(ui.learnBefore.length)params.set('before',ui.learnBefore.at(-1));
+        return api(base+'/stall/lernen?'+params).then(data=>scope.$evalAsync(()=>{
+            if(ui.page!=='Tränker lernen' || version!==learningVersion)return;
+            scope.learn=data;
+            if(selectedId){
+                const row=data.images.find(im=>im.id===selectedId);
+                if(row)scope.selectLearning(row);
+            }
+        })).catch(error=>scope.$evalAsync(()=>{
+            if(ui.page!=='Tränker lernen' || version!==learningVersion)return;
+            const checked=scope.learn?.camera?.checked;
+            scope.learn={...scope.learn,camera:{state:'unknown',label:'Verbindung zu Node-RED unterbrochen',checked,
+                detail:'Die letzte geladene Bildauswahl bleibt sichtbar.'}};
+        }));
+    }
+    scope.selectLearning=function(im){
+        clearArea();ui.corner=null;ui.selectedLearning=im;ui.markStep=0;ui.waterMark=true;ui.fixedView=false;
+        ui.waterLevel=im.level || '';ui.waterRoi=waterRegion(im,im.roi || (im.uploaded?null:scope.learn.reference?.roi));
+        ui.learningRevision=scope.learn.reference?.id || 0;
+    };
+    scope.changeLearningFilter=function(){
+        ui.learnBefore=[];ui.selectedLearning=null;loadLearning();
+    };
+    scope.learningPage=function(direction){
+        if(direction<0)ui.learnBefore.pop();else ui.learnBefore.push(scope.learn.images.at(-1).id);
+        ui.selectedLearning=null;loadLearning();
+    };
+    scope.uploadLearning=async function(){
+        if(ui.saving)return;
+        const input=document.querySelector('.gh-sheep .learning-upload'), file=input?.files[0];
+        if(!file || file.size>8*1024*1024){ui.message='Bitte JPEG oder PNG bis 8 MiB wählen.';return;}
+        ui.saving=true;
+        try{
+            const data=await sendLearning(base+'/stall/lernbild',{method:'POST',headers:{'Content-Type':file.type,
+                'X-Stall-Observed':ui.learningTime.toISOString()},body:file});
+            scope.$evalAsync(()=>{
+                input.value='';ui.learnFilter='all';ui.learnBefore=[];ui.selectedLearning=null;
+                ui.message='Lernbild gespeichert.';loadLearning(data.id);refresh();
+            });
+        }catch(error){scope.$evalAsync(()=>{ui.message=error.message;});}
+        finally{ui.saving=false;scope.$evalAsync();}
+    };
+    scope.confirmLearning=async function(){
+        if(ui.saving || !ui.selectedLearning)return;
+        ui.saving=true;
+        const frame=ui.selectedLearning.id;
+        try{
+            await sendLearning(base+'/stall/wasserreferenz',{method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({frame,level:ui.waterLevel,roi:ui.waterRoi,version:ui.learningRevision,fixedView:ui.fixedView})});
+            scope.$evalAsync(()=>{ui.message='Referenz gespeichert.';loadLearning(frame);refresh();});
+        }catch(error){scope.$evalAsync(()=>{ui.message=error.message;if(error.status===409){ui.selectedLearning=null;loadLearning();}});}
+        finally{ui.saving=false;scope.$evalAsync();}
+    };
+    let tagRead = 0;
+    function clearTagPhoto(){
+        tagRead++;
+        ui.tagSuggestion=null;
+        ui.tagMessage='';
+    }
+    scope.editAnimal=function(){
+        clearTagPhoto();
+        const current=scope.stall.animals.find(a=>a.id===ui.animalId);
+        if(!current)ui.animalId=null;
+        ui.confirmDelete=false;
+        ui.mothers=scope.stall.animals.filter(a=>a.id!==ui.animalId);
+        const mother=scope.stall.trash.find(a=>a.id===current?.mother_id);
+        if(mother)ui.mothers.push({...mother,name:(mother.name+' (Papierkorb)').trim()});
+        ui.feedRows=null;ui.portraits=null;
+        if(current)api(base+'/stall/tier/'+current.id+'/sichtungen').then(rows=>scope.$evalAsync(()=>{
+            if(ui.animalId===current.id)ui.portraits=rows.map(portrait);
+        })).catch(failed);
+        if(current)api(base+'/stall/tier/'+current.id+'/futter').then(rows=>scope.$evalAsync(()=>{
+            if(ui.animalId===current.id)ui.feedRows=rows;
+        })).catch(failed);
+        scope.animalDraft=current?{...current,watchFeed:Boolean(current.feed_hours),birthDate:current.born?new Date(current.born+'T12:00:00'):null}:{
+            public_id:newAnimalKey(),
+            name:'',tag:'',horns:'',born:'',mother_id:null,version:0
+        };
+    };
+    scope.refreshStall=function(){
+        const version=++stallVersion;
+        if(ui.page==='Tierkartei')ui.animalLoading=true;
+        api(base+'/stall'+(ui.before.length?'?before='+ui.before.at(-1):'')).then(data=>scope.$evalAsync(()=>{
+            if(version!==stallVersion)return;
+            ui.moreFrames=data.frames.length>20;data.frames=data.frames.slice(0,20);
+            ui.stallDisconnected=false;scope.stall=data;
+            focusSuggestion();
+            ui.animalLoading=false;
+            if(ui.page==='Tierkartei')scope.editAnimal();
+            if(ui.page==='Stall' || ui.page==='Schafe erkennen'){
+                if(!data.frames.some(f=>f.id===ui.frameId)){
+                    const first=ui.page==='Schafe erkennen' && data.frames.find(f=>f.detected>0);
+                    ui.frameId=(first || data.frames[0])?.id;
+                }
+                scope.showFrame(ui.frameId);
+            }
+        })).catch(failed);
+    };
+    scope.pageFrames=function(direction){
+        if(direction<0)ui.before.pop();else ui.before.push(scope.stall.frames.at(-1).id);
+        ui.frameId=null;scope.refreshStall();
+    };
+    async function stallSave(endpoint,payload,done){
+        if(ui.saving)return;
+        ui.saving=true;ui.message='';
+        try{
+            const result=await api(base+'/stall/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+            scope.$evalAsync(()=>{
+                clearCount();
+                done(result.id);scope.refreshStall();refresh();
+            });
+        }catch(error){scope.$evalAsync(()=>{ui.message=error.message;});}
+        finally{ui.saving=false;scope.$evalAsync();}
+    }
+    scope.importStallImage=async function(){
+        if(ui.saving)return;
+        const file=document.querySelector('.gh-sheep input.stall-import')?.files[0];
+        const video=file && (file.type==='video/mp4' || /\.mp4$/i.test(file.name));
+        if(!file || file.size>(video?32:8)*1024*1024){ui.message='Bitte ein JPEG bis 8 MiB oder MP4 bis 32 MiB wählen.';return;}
+        ui.saving=true;ui.message='';
+        try{
+            const data=await api(base+(video?'/stall/handyvideo':'/stall/handybild'),{method:'POST',headers:{'Content-Type':video?'video/mp4':'image/jpeg',
+                'X-Stall-Observed':ui.observed.toISOString()},body:file});
+            scope.$evalAsync(()=>{ui.before=[];ui.frameId=data.id;ui.message=video?'Video und ausgewertete Bilder gespeichert.':'Stallfoto gespeichert.';scope.refreshStall();refresh();});
+        }catch(error){scope.$evalAsync(()=>{ui.message=error.message;});}
+        finally{ui.saving=false;scope.$evalAsync();}
+    };
+    scope.changeStatus=function(animal,action){
+        if(ui.animalLoading || (action==='delete' && !ui.confirmDelete))return;
+        return stallSave('tier/status',{public_id:animal.public_id,version:animal.version,action},id=>{
+            const removing=action==='delete';
+            ui.confirmDelete=false;ui.animalSearch='';
+            ui.animalId=removing?null:id;
+            if(removing && ui.refTarget===id){ui.refTarget=null;scope.chooseReferenceAnimal();}
+            ui.message='Tier'+(removing?' liegt im Papierkorb.':' wurde wiederhergestellt.');
+        });
+    };
+    scope.saveAnimal=function(next){
+        if(ui.animalLoading)return;
+        const d=scope.animalDraft;
+        return stallSave('tier',{...d,born:d.birthDate?new Intl.DateTimeFormat('sv-SE').format(d.birthDate):''},id=>{
+            ui.animalId=next?null:id;ui.animalSearch='';
+            ui.message='Tier'+' gespeichert.';
+        });
+    };
+    scope.saveReview=function(){
+        const d=scope.reviewDraft;
+        const payload={...d,frame:ui.frame.id};
+        if(d.createAnimal && d.verdict==='Schaf'){
+            d.newAnimalKey ||= newAnimalKey();
+            payload.newAnimalKey=d.newAnimalKey;
+            payload.exampleName=ui.focusDetection?.example?.name;
+        }else delete payload.newAnimalKey;
+        if(d.verdict==='Fehlalarm')Object.assign(payload,{animal:null,feed:'Unklar',drink:'Unklar',horns:'',roi:null});
+        return stallSave('sichtung',payload,()=>{ui.message='Sichtung gespeichert.';});
+    };
+    let countRequest=0;
+    ui.countMinutes='60';
+    ui.countTo=new Date(Math.floor(Date.now()/60000)*60000);
+    ui.countFrom=new Date(ui.countTo.getTime()-3600000);
+    scope.clearCount=clearCount;
+    function clearCount(){
+        countRequest++;
+        ui.control=null;ui.counting=false;ui.countResult=null;ui.countError='';
+    }
+    scope.editControl=function(row){
+        countRequest++;
+        ui.counting=false;ui.countError='';
+        ui.control={from:row.from,to:row.to,version:row.version ?? row.referenceVersion,
+            actual:row.actual,existing:row.actual!==null};
+    };
+    scope.validControl=()=>Number.isInteger(ui.control?.actual) && ui.control.actual>=0 && ui.control.actual<=1000;
+    scope.saveControl=async function(withdraw){
+        if(ui.saving || !ui.control || (!withdraw && !scope.validControl()))return;
+        const {from,to,version,actual}=ui.control;
+        ui.saving=true;ui.countError='';
+        try{
+            await api(base+'/stall/kontrollzaehlung',{method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({from,to,version,actual:withdraw?null:actual})});
+            scope.$evalAsync(()=>{
+                ui.control=null;ui.saving=false;
+                ui.message=withdraw?'Kontrollzählung zurückgenommen.':'Kontrollzählung gespeichert.';
+                refresh();scope.autoCount(true);
+            });
+        }catch(error){scope.$evalAsync(()=>{ui.saving=false;ui.countError=error.message;});}
+    };
+    scope.autoCount=async function(background=false){
+        if(ui.counting || ui.saving || ui.control)return;
+        let query='minutes='+ui.countMinutes;
+        if(ui.countMinutes==='custom'){
+            if(!ui.countFrom || !ui.countTo || ui.countFrom>=ui.countTo){
+                clearCount();ui.countError='Bitte einen Beginn vor dem Ende auswählen.';return;
+            }
+            query=new URLSearchParams({from:ui.countFrom.toISOString(),to:ui.countTo.toISOString()});
+        }
+        const request=++countRequest;
+        ui.counting=true;ui.countError='';
+        if(!background)ui.countResult=null;
+        try{
+            const result=await api(base+'/stall/autozaehlung?'+query);
+            scope.$evalAsync(()=>{
+                if(request!==countRequest)return;
+                ui.countResult=result;ui.counting=false;
+            });
+        }catch{
+            scope.$evalAsync(()=>{
+                if(request!==countRequest)return;
+                ui.counting=false;ui.countResult=null;ui.countError='Zählung nicht verfügbar. Bitte erneut versuchen.';
+            });
+        }
+    };
+    function portrait(item){
+        const {box,width,height}=item;
+        const [x,y,right,bottom]=box.map((n,i)=>Math.round(n*(i%2?height:width)));
+        const w=Math.max(1,right-x),h=Math.max(1,bottom-y);
+        const sourceLabel=width>=3840 && height>=2160?'4K-Quelle':
+            width>=1920 && height>=1080?'HD-Quelle':'Quelle '+width+' × '+height;
+        return {...withCrop(item,width,height),sourceLabel,x,y,w,h,pixels:w+' × '+h+' px'};
+    }
+    scope.savePortrait=function(event,shot){
+        const image=event.currentTarget.closest('article').querySelector('.individual-crop img');
+        if(!image?.complete || !image.naturalWidth || image.currentSrc!==new URL(scope.stallImage(shot.frame),location.href).href){
+            ui.message='Das Bild ist noch nicht geladen. Bitte erneut versuchen.';
+            return;
+        }
+        // Export only this animal at native resolution, without the dashboard overlays.
+        const {x,y,w,h,frame}=shot;
+        const canvas=document.createElement('canvas');
+        canvas.width=w;canvas.height=h;
+        canvas.getContext('2d').drawImage(image,x,y,w,h,0,0,w,h);
+        canvas.toBlob(blob=>{
+            if(!blob){failed(Error('Das Einzelfoto konnte nicht gespeichert werden.'));return;}
+            const link=document.createElement('a');
+            link.download='Stall-'+frame+'-'+x+'-'+y+'.png';
+            link.href=URL.createObjectURL(blob);
+            link.click();
+            setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+        },'image/png');
+    };
+    let galleryRequest=0,levelRequest=0;
+    const followGallery=()=>ui.page==='Einzelbilder' && !document.hidden && !ui.fixedSeries &&
+        !ui.chosen && !ui.saving && !viewer && !infoDialog;
+    scope.latestGallery=function(){
+        ui.series=null;ui.fixedSeries=false;
+        scope.loadGallery();
+    };
+    scope.loadGallery=function(automatic=false){
+        const request=++galleryRequest;
+        if(!automatic)ui.chosen=null;
+        const series=automatic?null:ui.series;
+        api(base+'/stall/einzelbilder'+(series?'?series='+series:'')).then(data=>scope.$evalAsync(()=>{
+            if(request!==galleryRequest || ui.page!=='Einzelbilder' || (automatic && !followGallery()))return;
+            scope.profiles=Object.fromEntries(data.profiles.map(p=>[p.animal,portrait(p)]));
+            data.separateCount=data.groups.filter(g=>g.separate).length;
+            for(const g of data.groups){
+                g.shots=g.shots.map(portrait);
+                g.index=0;g.photo=g.shots[0];
+            }
+            ui.series=data.selected;scope.gallery=data;focusSuggestion();
+        })).catch(failed);
+    };
+    scope.openAnimal=a=>{ui.animalId=a.id;ui.animalSearch='';scope.open('Tierkartei');};
+    scope.nextShot=g=>{ui.fixedSeries=true;g.index=(g.index+1)%g.shots.length;g.photo=g.shots[g.index];};
+    scope.chooseShot=g=>{ui.chosen=g;ui.target=g.animal;scope.targetAnimal();};
+    scope.targetAnimal=function(){
+        const a=scope.stall.animals.find(row=>row.id===ui.target);
+        ui.assignment=a?{name:a.name,number:a.number,animal:a.id,version:a.version}
+            :{public_id:newAnimalKey(),name:ui.chosen.example?.name || '',number:''};
+    };
+    scope.saveShot=function(g){
+        const {frame,box,revision}=g.photo;
+        return stallSave('einzelbild',{...ui.assignment,frame,box,revision,series:ui.series},()=>{
+            ui.message='Einzelbild und Tierdaten gespeichert.';scope.loadGallery();
+        });
+    };
+    const pictureClock=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',year:'numeric',
+        month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+    const stampCache=new Map();
+    scope.stamp=value=>{
+        if(!value)return 'Zeit unbekannt';
+        if(!stampCache.has(value)){
+            if(stampCache.size>=256)stampCache.clear();
+            const time=Date.parse(value);
+            stampCache.set(value,Number.isFinite(time)?pictureClock.format(time).replace(',',''):'Zeit unbekannt');
+        }
+        return stampCache.get(value);
+    };
+    scope.photoStamp=picture=>{
+        if(!picture)return '';
+        const value=picture.observed || picture.seen || picture.received;
+        const reception=picture.receivedOnly || (!picture.observed && picture.received && (!picture.seen || picture.seen===picture.received));
+        return (reception?'Empfang ':'')+scope.stamp(value);
+    };
+    const symbols={'Leer':'empty','Halbvoll':'half','Voll':'full','Wasser sichtbar':'wet','Niedrig oder leer':'low','Teilweise gefüllt':'partial'};
+    scope.levelIcon=level=>symbols[level] || 'unknown';
+    // Age uses the PC's observation time, independent of the handset's clock and time zone.
+    let serverOffset=0,monitorRequest=0;
+    ui.clock=Date.now();
+    function syncClock(data){
+        serverOffset=Date.parse(data.checkedAt)-Date.now();
+        ui.clock=Date.now()+serverOffset;
+    }
+    scope.expired=item=>{
+        const age=ui.clock-Date.parse(item?.seen);
+        return item?.receivedOnly || !(age>=0 && age<item.maxAgeMinutes*60000);
+    };
+    scope.photoAge=item=>{
+        if(!item || item.receivedOnly)return 'Aufnahmealter unbekannt';
+        const age=Math.floor((ui.clock-Date.parse(item.seen))/60000);
+        if(!Number.isFinite(age) || age<0)return 'Aufnahmezeit prüfen';
+        if(age===0)return 'Vor weniger als 1 Min.';
+        return 'Vor '+(age>=1440?Math.floor(age/1440)+' T. ':'')+
+            (age>=60?Math.floor(age/60)%24+' Std. ':'')+age%60+' Min.';
+    };
+    function levelCrops(pic,compact=false){
+        if(!pic)return;
+        pic.areas=pic.levels.map(a=>({roi:a.box,kind:a.kind,version:a.areaVersion,fixed:true}));
+        pic.levels=pic.levels.map(item=>{
+            // Add context to very wide or tall crops without stretching or changing the measured area.
+            const [x,y,r,b]=item.box;
+            const ratio=(compact?1.6:1.9)*pic.height/pic.width;
+            const width=Math.max((r-x)*1.44,(b-y)*1.86*ratio);
+            const height=width/ratio;
+            const padX=(width-r+x)/2,padY=(height-b+y)/2;
+            const box=[Math.max(0,x-padX),Math.max(0,y-padY),Math.min(1,r+padX),Math.min(1,b+padY)];
+            return withCrop({...item,box},pic.width,pic.height);
+        });
+    }
+    scope.loadMonitor=function(){
+        const request=++monitorRequest;
+        return api(base+'/stall/versorgung').then(data=>scope.$evalAsync(()=>{
+            if(request!==monitorRequest || ui.page!=='Krippe & Tränker')return;
+            syncClock(data);
+            levelCrops(data.picture,true);levelCrops(data.recent,true);
+            scope.monitor=data;ui.monitorError=false;
+        })).catch(()=>scope.$evalAsync(()=>{if(request===monitorRequest)ui.monitorError=true;}));
+    };
+    // Keep the selected frame when late clips are inserted into the day.
+    // Only the right edge follows new observations.
+    let dayRequest=0,dayChoice,paintFrame,paintVersion=0,dayImages=new Map();
+    const localDate=day=>new Date(day+'T12:00:00');
+    const dayPicker=new Intl.DateTimeFormat('sv-SE');
+    const dateKey=date=>dayPicker.format(date);
+    const timeLabel=iso=>scope.stamp(iso).split(' ').at(-1);
+    const dayPages=['Krippe & Tränker','LiveAnsicht','Füllstände','Tagesverlauf'];
+    scope.showDay=()=>dayPages.includes(ui.page);
+    const stateLabel=item=>item.source==='Ähnlichkeit'?'Ähnelt „Voll“':item.hint?'Vermutlich '+item.hint:item.level;
+    const sourceLabel=item=>item.source==='Ähnlichkeit'?'Füllstand unklar':item.source;
+    function prepareDay(data){
+        const points=data.points;
+        if(!points.length)return;
+        const start=Date.parse(points[0].seen),end=Date.parse(points.at(-1).seen);
+        const position=stamp=>Math.round(100000*(Date.parse(stamp)-start)/Math.max(1,end-start));
+        data.first=scope.shortTime(points[0].seen);
+        data.middle=points.length>1?scope.shortTime((start+end)/2):'';
+        data.last=points.length>1?scope.shortTime(points.at(-1).seen):'';
+        for(const point of points){
+            point.position=position(point.seen);
+            point.time=timeLabel(point.seen);
+            point.stamp=scope.stamp(point.seen);
+            for(const {field} of data.tracks){
+                const item=point[field];
+                if(!item)continue;
+                item.text=stateLabel(item);
+                item.url=data.images?.[point.id]?.[field];
+            }
+        }
+        for(const track of data.tracks){
+            for(const period of track.periods){
+                period.style={left:position(period.from)/1000+'%',
+                    width:(position(period.to)-position(period.from))/1000+'%'};
+                period.color=period.source==='Ähnlichkeit'?'similar':scope.levelIcon(period.level);
+                period.times=timeLabel(period.from)+(period.frames>1?' – '+timeLabel(period.to):'');
+                period.label=stateLabel(period);
+                period.detail=sourceLabel(period)+' · '+(period.frames===1?'Einzelbild':period.frames+' Aufnahmen');
+                period.text=period.times+' · '+period.label+' · '+period.detail;
+            }
+        }
+    }
+    function decodedCrop(url){
+        if(!dayImages.has(url)){
+            const image=new Image();
+            image.src=url;
+            dayImages.set(url,image.decode().then(()=>image).catch(()=>null));
+        }
+        return dayImages.get(url);
+    }
+    function paintOverlays(){
+        const version=++paintVersion;
+        cancelAnimationFrame(paintFrame);
+        paintFrame=requestAnimationFrame(async()=>{
+            const data=scope.day;
+            if(!data?.points.length || !scope.showDay())return;
+            const selected=data.points.slice(0,ui.pointIndex+1);
+            const counts={};
+            for(const {field} of data.tracks){
+                const urls=selected.map(p=>p[field]?.url).filter(Boolean);
+                const pictures=await Promise.all(urls.map(decodedCrop));
+                if(version!==paintVersion)return;
+                const canvas=document.querySelector('[data-level-overlay="'+field+'"]');
+                if(!canvas)continue;
+                const first=pictures.find(Boolean);
+                canvas.width=first?.naturalWidth || 1;
+                canvas.height=first?.naturalHeight || 1;
+                const context=canvas.getContext('2d');
+                let n=0;
+                for(const picture of pictures){
+                    if(!picture)continue;
+                    // The running mean weights each burst once, independent of clip length.
+                    context.globalAlpha=1/(++n);
+                    context.drawImage(picture,0,0,canvas.width,canvas.height);
+                }
+                counts[field]=n;
+            }
+            scope.$evalAsync(()=>{if(version===paintVersion)ui.overlayCount=counts;});
+        });
+    }
+    scope.selectPoint=function(index){
+        const data=scope.day,point=data?.points[index];
+        if(!point)return;
+        ui.pointIndex=index;
+        ui.point=point;
+        ui.followDay=index===data.points.length-1;
+        ui.dayPosition=point.position;
+        ui.cursor={left:point.position/1000+'%'};
+        paintOverlays();
+    };
+    scope.stepDay=function(event){
+        const step={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[event.key];
+        if(!step)return;
+        event.preventDefault();
+        scope.selectPoint(ui.pointIndex+step);
+    };
+    scope.scrubDay=function(){
+        const points=scope.day.points;
+        const distance=p=>Math.abs(p.position-ui.dayPosition);
+        const closest=points.reduce((best,p)=>distance(p)<distance(best)?p:best);
+        if(closest!==ui.point)scope.selectPoint(points.indexOf(closest));
+        else ui.dayPosition=closest.position;
+    };
+    scope.jumpPeriod=function(period){
+        scope.selectPoint(scope.day.points.findIndex(p=>p.seen===period.from));
+        document.querySelector('.gh-sheep .day-label')?.scrollIntoView({block:'start'});
+    };
+    function loadDay(){
+        if(!scope.showDay())return;
+        const request=++dayRequest;
+        const previous=scope.day;
+        const params=new URLSearchParams();
+        if(dayChoice)params.set('day',dayChoice);
+        if(!ui.night)params.set('morning','1');
+        if(previous?.key)params.set('known',previous.key);
+        ui.dayBusy=true;
+        api(base+'/stall/tagesverlauf?'+params).then(data=>scope.$evalAsync(()=>{
+            if(request!==dayRequest)return;
+            ui.dayBusy=false;ui.dayError='';
+            if(!scope.showDay())return;
+            if(data.key && data.key===previous?.key)data.images=previous.images;
+            else dayImages.clear();
+            prepareDay(data);
+            scope.day=data;
+            ui.beforeMorning=!ui.night && data.day===data.today && scope.shortTime(data.from)==='00:00';
+            if(!ui.dayDate || dateKey(ui.dayDate)!==data.day)ui.dayDate=localDate(data.day);
+            if(!data.points.length){ui.point=null;return;}
+            const fixed=!ui.followDay && ui.point && previous?.day===data.day;
+            let index=fixed?data.points.findIndex(p=>p.id===ui.point.id):-1;
+            if(fixed && index<0){
+                const time=Date.parse(ui.point.seen);
+                const nearest=data.points.reduce((best,p)=>Math.abs(Date.parse(p.seen)-time)<Math.abs(Date.parse(best.seen)-time)?p:best);
+                index=data.points.indexOf(nearest);
+            }
+            const same=index>=0 || ui.point?.id===data.points.at(-1).id;
+            if(same && previous?.key===data.key){
+                ui.point=data.points[ui.pointIndex];
+            }else{
+                scope.selectPoint(index>=0?index:data.points.length-1);
+            }
+        })).catch(error=>scope.$evalAsync(()=>{
+            if(request!==dayRequest)return;
+            ui.dayBusy=false;
+            ui.dayError='Verlauf konnte nicht aktualisiert werden. '+error.message;
+            if(previous)ui.dayDate=localDate(previous.day);
+        }));
+    }
+    function changeDay(day){
+        dayChoice=day;
+        ui.followDay=true;
+        loadDay();
+    }
+    scope.chooseDay=()=>{
+        if(ui.dayDate){
+            const selected=dateKey(ui.dayDate);
+            changeDay(selected===scope.day?.today?undefined:selected);
+        }
+    };
+    scope.shiftDay=step=>{
+        const date=localDate(scope.day.day);
+        date.setDate(date.getDate()+step);
+        const selected=dateKey(date);
+        changeDay(selected===scope.day.today?undefined:selected);
+    };
+    scope.setNight=value=>{ui.night=value;changeDay(dayChoice);};
+    scope.todayLevels=()=>changeDay();
+    scope.refreshSupply=()=>{scope.loadMonitor();loadDay();};
+    scope.inspectPoint=function(){
+        if(!ui.point)return;
+        scope.open('Füllstände',ui.point.id);
+        requestAnimationFrame(()=>document.querySelector('.gh-sheep .level-review')?.scrollIntoView({block:'start'}));
+    };
+    scope.$on('$destroy',()=>{
+        dayRequest++;paintVersion++;
+        cancelAnimationFrame(paintFrame);
+        dayImages.clear();
+    });
+    function updateClock(){
+        if(!document.hidden && scope.showDay() && !ui.dayBusy)loadDay();
+        if(document.hidden || !['Krippe & Tränker','Füllstände'].includes(ui.page))return;
+        scope.$evalAsync(()=>{ui.clock=Date.now()+serverOffset;});
+        if(ui.page==='Krippe & Tränker')scope.loadMonitor();
+    }
+    document.addEventListener('visibilitychange',updateClock);
+    scope.$on('$destroy',()=>document.removeEventListener('visibilitychange',updateClock));
+    scope.loadLevels=function(id){
+        const request=++levelRequest;
+        api(base+'/stall/fuellstand'+(id?'?frame='+id:'')).then(data=>scope.$evalAsync(()=>{
+            if(request!==levelRequest || ui.page!=='Füllstände')return;
+            syncClock(data);
+            const pic=data.picture;
+            if(pic){
+                pic.source='Videobild';levelCrops(pic);
+                for(const item of pic.levels){
+                    const key=item.kind==='Tränker'?'water':'feed';
+                    item.supplyKey=key;item.unit=key==='water'?'l':'kg';
+                    if(item.empty?.until)item.empty.past=Date.parse(item.empty.until)<ui.clock;
+                }
+            }
+            clearArea();ui.levelImage=pic?.id;scope.levels=data;
+        })).catch(failed);
+    };
+    scope.markLevel=function(item,level){
+        const frame=item.frame;
+        return stallSave('fuellstand',{frame,level,kind:item.kind,areaVersion:item.areaVersion,version:item.version},()=>{
+            ui.message=item.kind+' · '+(level==='Unklar'?'Aus dem Lernvergleich genommen':level+' als Lernbild gespeichert')+' · '+scope.photoStamp(item);
+            scope.loadLevels(frame);loadDay();
+            window.dispatchEvent(new Event('gh-sheep-refresh'));
+        });
+    };
+    scope.testSheepTone=()=>window.dispatchEvent(new Event('gh-sheep-test'));
+    scope.checkPeriod=function(c){
+        ui.countMinutes='custom';ui.countFrom=new Date(c.from);ui.countTo=new Date(c.to);
+        clearCount();scope.autoCount();
+    };
+    scope.animalById=id=>scope.stall?.animals.find(a=>a.id===id);
+    scope.nameStyle=([l,t,r,b])=>({left:Math.min(90,Math.max(10,50*(r+l)))+'%',top:Math.min(91,Math.max(10,100*b))+'%'});
+    let infoDialog;
+    scope.showAnimal=async function(event,id,example){
+        event.stopPropagation();
+        const data=example?null:scope.stall || await api(base+'/stall').catch(()=>null);
+        const animal=example || data?.animals.find(a=>a.id===id);
+        if(!animal){scope.$evalAsync(()=>{ui.message='Tierdaten nicht verfügbar.';});return;}
+        infoDialog?.close();
+        const dialog=infoDialog=document.createElement('dialog');
+        dialog.className='sheep-info';
+        const add=(tag,text,parent=dialog)=>{
+            const element=document.createElement(tag);element.textContent=text;parent.append(element);return element;
+        };
+        add('h3',animal.name || 'Tierdaten');
+        if(example)add('p','Beispielname für diesen Bildvorschlag. Die Zuordnung zu einer Tierkarte ist noch offen.');
+        else{
+            add('p','Tiernummer · '+(animal.number || 'offen'));
+            add('p','Ohrmarke · '+(animal.tag || 'offen'));
+            add('p','Geschlecht · offen');
+            add('p','Geboren · '+(scope.dateText(animal.born) || 'offen'));
+            const mother=data.animals.find(a=>a.id===animal.mother_id);
+            add('p','Muttertier · '+(mother?scope.animalLabel(mother):'offen'));
+            add('p','Hörner · '+(animal.horns || 'nicht beschrieben'));
+            if(animal.feed_hours)add('p','Futterkontrolle · '+animal.feed_hours+' Stunden');
+        }
+        const form=add('form',''),label=add('label','Name',form);
+        const input=add('input','',label);
+        input.value=animal.name;input.maxLength=100;input.required=true;
+        const save=add('button','Name speichern',form);
+        const error=add('p','',form);
+        error.setAttribute('role','alert');
+        form.onsubmit=async e=>{
+            e.preventDefault();
+            const name=input.value.trim();
+            if(!name){error.textContent='Bitte einen Namen eingeben.';return;}
+            if(save.disabled)return;
+            save.disabled=true;
+            try{
+                const result=await api(base+'/stall/'+(example?'beispielname':'tier'),{
+                    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...animal,name})});
+                dialog.close();viewer?.close();
+                scope.$evalAsync(()=>{
+                    if(example){
+                        if(ui.chosen?.example===example && !ui.target)ui.assignment.name=name;
+                        Object.assign(example,{name,version:result.id});
+                    }else{
+                        scope.refreshStall();
+                        if(ui.page==='Einzelbilder')scope.loadGallery();
+                        if(ui.page==='Füllstände')scope.loadLevels(ui.levelImage);
+                        if(ui.page==='Tränker lernen')loadLearning(ui.selectedLearning?.id);
+                    }
+                    if(ui.countResult)scope.autoCount(true);
+                    ui.message='Name gespeichert · '+name;
+                });
+            }catch(err){error.textContent=err.message;save.disabled=false;}
+        };
+        if(!example)add('button','Tierkarte öffnen').onclick=()=>{
+            dialog.close();viewer?.close();scope.$evalAsync(()=>scope.openAnimal(animal));
+        };
+        add('button','Schließen').onclick=()=>dialog.close();
+        dialog.onclose=()=>{dialog.remove();if(infoDialog===dialog)infoDialog=null;};
+        document.body.append(dialog);dialog.showModal();
+    };
+    scope.$on('$destroy',()=>infoDialog?.close());
+    // Reserve the first few pixels for the viewer except when selecting a region.
+    function upperEdge(event){
+        const image=event.target;
+        if(!image.matches?.('.gh-sheep .stall-photo > img') || ui.areaKind || ui.markStep || ui.refPreview===image.src)return;
+        if(event.clientY-image.getBoundingClientRect().top>7)return;
+        event.stopPropagation();
+        image.parentElement.querySelector('.sheep-expand')?.click();
+    }
+    document.addEventListener('click',upperEdge,true);
+    scope.$on('$destroy',()=>document.removeEventListener('click',upperEdge,true));
+    let viewer;
+    scope.fullImage=function(event){
+        event.stopPropagation();
+        const original=event.currentTarget.parentElement.querySelector('img');
+        if(!original?.naturalWidth)return;
+        const source=original.parentElement,crop=source.classList.contains('individual-crop');
+        const dialog=document.createElement('dialog');
+        viewer=dialog;
+        dialog.className='sheep-full';
+        const bar=document.createElement('div'),scroll=document.createElement('div'),panel=document.createElement('div');
+        scroll.className='sheep-scroll';
+        const photo=original.cloneNode();
+        photo.removeAttribute('loading');
+        const stage=document.createElement('div');
+        stage.className='sheep-stage';
+        if(crop)panel.classList.add('crop-panel');
+        panel.append(photo);scroll.append(panel);stage.append(scroll);dialog.append(bar,stage);
+        const stamp=source.querySelector('time.sheep-stamp')?.cloneNode(true);
+        if(stamp)stage.append(stamp);
+        document.body.append(dialog);
+        const ratio=crop?source.offsetWidth/source.offsetHeight:original.naturalWidth/original.naturalHeight;
+        for(const label of source.querySelectorAll('span'))panel.append(label.cloneNode(true));
+        for(const label of source.querySelectorAll('button.sheep-name')){
+            const copy=label.cloneNode(true);
+            copy.onclick=()=>label.click();
+            panel.append(copy);
+        }
+        function button(label,click){
+            const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=click;bar.append(b);
+        }
+        let zoom=1;
+        function fit(value){
+            const u=(scroll.scrollLeft+scroll.clientWidth/2)/scroll.scrollWidth;
+            const v=(scroll.scrollTop+scroll.clientHeight/2)/scroll.scrollHeight;
+            zoom=Math.min(12,Math.max(1,value));
+            const width=Math.min(scroll.clientWidth,scroll.clientHeight*ratio)*zoom;
+            panel.style.width=width+'px';panel.style.height=width/ratio+'px';
+            const inset=Math.max(0,(scroll.clientHeight-width/ratio)/2);
+            panel.style.marginTop=inset+'px';
+            if(stamp){
+                stamp.style.right=Math.max(6,(scroll.clientWidth-width)/2+6)+'px';
+                stamp.style.bottom=inset+6+'px';
+            }
+            scroll.scrollLeft=u*scroll.scrollWidth-scroll.clientWidth/2;
+            scroll.scrollTop=v*scroll.scrollHeight-scroll.clientHeight/2;
+        }
+        button('−',()=>fit(zoom/1.5));button('+',()=>fit(zoom*1.5));button('Einpassen',()=>fit(1));
+        if(!crop)button('Markierungen',()=>panel.classList.toggle('hide-labels'));
+        button('Schließen',()=>dialog.close());
+        let dragging;
+        scroll.onpointerdown=e=>{
+            if(e.pointerType!=='mouse' || e.button!==0 || e.target.closest('button'))return;
+            e.preventDefault();
+            dragging=[scroll.scrollLeft+e.clientX,scroll.scrollTop+e.clientY];
+            scroll.setPointerCapture(e.pointerId);
+        };
+        scroll.onpointermove=e=>{
+            if(dragging)scroll.scrollTo(dragging[0]-e.clientX,dragging[1]-e.clientY);
+        };
+        scroll.onlostpointercapture=()=>{dragging=null;};
+        const resize=new ResizeObserver(()=>fit(zoom));
+        dialog.onclose=()=>{resize.disconnect();dialog.remove();viewer=null;};
+        dialog.showModal();resize.observe(scroll);fit(1);
+
+    };
+    scope.$on('$destroy',()=>viewer?.close());
+    // Keep a single connection for the visible player. Opening a hidden
+    // dashboard tab must not occupy the hub in the background.
+    let stream,liveTimer,retryAt=0,lastImage=0,lastPacket=0,pendingImage;
+    const liveTarget=()=>document.querySelector('.gh-sheep .live-stage img');
+    function disconnectLive(){
+        stream?.close();
+        stream=null;
+        pendingImage=null;
+        lastImage=0;
+        ui.streaming=false;
+    }
+    function stopLive(){
+        clearInterval(liveTimer);
+        disconnectLive();
+        document.removeEventListener('visibilitychange',checkLive);
+    }
+    function checkLive(){
+        if(ui.page!=='LiveAnsicht')return;
+        const image=liveTarget();
+        if(document.hidden || !image?.parentElement.getClientRects().length){
+            if(stream)scope.$evalAsync(disconnectLive);
+            return;
+        }
+        const now=Date.now();
+        if(stream && ((lastImage && now-lastImage>6500) || now-lastPacket>20000)){
+            disconnectLive();
+            ui.liveStatus='Bild steht. Verbinde erneut …';
+            scope.$evalAsync();
+        }
+        if(stream || now<retryAt)return;
+        const source=stream=new EventSource(base+'/stall/live');
+        lastPacket=now;
+        source.addEventListener('heartbeat',()=>{if(source===stream)lastPacket=Date.now();});
+        source.addEventListener('status',event=>{
+            if(source!==stream)return;
+            lastPacket=Date.now();lastImage=0;
+            if(pendingImage?.live)pendingImage=null;
+            scope.$evalAsync(()=>{
+                if(source===stream){ui.streaming=false;ui.liveStatus=event.data;}
+            });
+        });
+        // Only a decoded replacement may take the place of the displayed frame.
+        // Reconnecting, hidden tabs and broken packets leave its time unchanged.
+        function present(url,seen,label,live){
+            if(source!==stream || !Number.isFinite(seen) || seen<=ui.liveTime)return;
+            const candidate=new Image();
+            pendingImage=candidate;
+            candidate.live=live;
+            candidate.onload=()=>{
+                if(candidate!==pendingImage || source!==stream)return;
+                image.src=url;
+                pendingImage=null;
+                if(live)lastImage=lastPacket=Date.now();
+                ui.liveTime=seen;
+                const stamp=scope.stamp(new Date(seen).toISOString());
+                if(!ui.liveStamp || ui.streaming!==live || ui.liveStamp!==stamp)scope.$evalAsync(()=>{
+                    ui.liveLabel=label;
+                    ui.liveStamp=stamp;
+                    ui.streaming=live && source===stream && !!lastImage;
+                });
+            };
+            candidate.src=url;
+        }
+        source.addEventListener('archive',event=>{
+            const photo=JSON.parse(event.data);
+            present(scope.stallImage(photo.id),Date.parse(photo.seen),photo.receivedOnly?'Empfang':'Archivzeit',false);
+        });
+        for(const type of ['still','image'])source.addEventListener(type,event=>{
+            if(!event.data.startsWith('/9j/'))return;
+            present('data:image/jpeg;base64,'+event.data,Number(event.lastEventId),'Empfang',type==='image');
+        });
+        source.onerror=()=>{
+            if(source!==stream)return;
+            disconnectLive();
+            retryAt=Date.now()+2500;
+            scope.$evalAsync(()=>{ui.liveStatus='Verbindung unterbrochen. Versuche es erneut …';});
+        };
+    }
+    function startLive(){
+        retryAt=ui.liveTime=0;
+        ui.liveStamp='';
+        ui.liveStatus='Verbindung zum Stall wird aufgebaut …';
+        liveTimer=setInterval(checkLive,1500);
+        document.addEventListener('visibilitychange',checkLive);
+        requestAnimationFrame(checkLive);
+    }
+    scope.liveFullscreen=function(){
+        const stage=liveTarget()?.parentElement;
+        if(!stage)return;
+        if(stage.requestFullscreen)stage.requestFullscreen().catch(()=>stage.classList.toggle('expanded'));
+        else stage.classList.toggle('expanded');
+    };
+    scope.$on('$destroy',stopLive);
+
+    const portraitDate=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    function herdCard(row){
+        const {animal,example}=row;
+        const photo=row.photo && portrait(row.photo);
+        const title=animal?(animal.name || animal.number || 'Tierkarte '+animal.id):'~ '+example.name;
+        const badge=animal?'Tierkarte':!photo?'Offen':photo.clipped?'Bildrand':photo.overlap?'Prüfen':'Vorschlag';
+        const subtitle=animal?.number?'Nr. '+animal.number:animal?.tag?'Ohrmarke '+animal.tag:
+            photo?portraitDate.format(new Date(photo.seen)):'Noch kein Bild';
+        const card={...row,photo,title,badge,subtitle,type:animal?'known':'open',
+            key:animal?'animal'+animal.id:'shot'+example.frame+example.token};
+        if(!photo)return card;
+        // A square centred on the crop, with a little breathing room for the name.
+        const side=Math.min(Math.max(photo.w,photo.h)*1.12,photo.width,photo.height);
+        const left=Math.max(0,Math.min(photo.width-side,photo.x+(photo.w-side)/2));
+        const top=Math.max(0,Math.min(photo.height-side,photo.y+photo.h/2-side*.45));
+        card.style={width:100*photo.width/side+'%',height:100*photo.height/side+'%',
+            left:-100*left/side+'%',top:-100*top/side+'%'};
+        return card;
+    }
+    scope.moreCards=function(){
+        const end=ui.cards.length+Math.min(60,ui.remainingCards);
+        while(ui.cards.length<end){
+            const n=ui.cards.length+1;
+            ui.cards.push({key:'empty'+n,type:'open',title:'Platz '+n,badge:'Offen',subtitle:'Tier erfassen'});
+            ui.remainingCards--;
+        }
+    };
+    function buildHerd(data){
+        ui.cards=data.animals.map(animal=>herdCard({animal,photo:animal.photo})).concat(data.suggestions.map(herdCard));
+        ui.remainingCards=data.open-data.suggestions.length;
+        scope.moreCards();
+        ui.cardFilters=[{id:'',label:'Alle',total:data.animals.length+data.open},
+            {id:'known',label:'Karten',total:data.animals.length},{id:'open',label:'Offen',total:data.open}];
+        if(!ui.cardFilter || !ui.cards.some(c=>c.type===ui.cardFilter))ui.cardFilter='';
+    }
+    let cardDialog;
+    scope.openCard=card=>{
+        cardDialog=document.querySelector('.gh-sheep .herd-dialog');
+        ui.card=card;
+        cardDialog.onclose=()=>scope.$evalAsync(()=>{ui.card=null;cardDialog=null;});
+        cardDialog.showModal();
+    };
+    scope.stepCard=direction=>{
+        const cards=ui.cards.filter(c=>!ui.cardFilter || c.type===ui.cardFilter);
+        ui.card=cards[(cards.indexOf(ui.card)+direction+cards.length)%cards.length];
+    };
+    scope.closeCard=()=>cardDialog?.close();
+    scope.$on('$destroy',scope.closeCard);
+    scope.followCard=function(){
+        const card=ui.card;
+        scope.closeCard();
+        if(card.animal)scope.openAnimal(card.animal);
+        else if(card.photo)scope.open('Einzelbilder',card);
+        else{ui.animalId=null;scope.open('Tierkartei');}
+    };
+    function focusSuggestion(){
+        const card=ui.focusCard;
+        if(!card || ui.page!=='Einzelbilder' || !scope.stall || !scope.gallery)return;
+        ui.focusCard=null;
+        const group=scope.gallery.groups.find(g=>g.example?.token===card.example.token &&
+            g.example.frame===card.example.frame);
+        const index=group?.shots.findIndex(p=>p.frame===card.photo.frame &&
+            JSON.stringify(p.box)===JSON.stringify(card.photo.box));
+        if(!group || index<0){ui.message='Bildvorschlag geändert. Bitte erneut auswählen.';return;}
+        group.index=index;
+        group.photo=group.shots[index];
+        ui.allShots=true;
+        scope.chooseShot(group);
+        requestAnimationFrame(()=>document.querySelector('.gh-sheep .individual-grid fieldset')?.closest('article')?.scrollIntoView({block:'start'}));
+    }
+    scope.exitLiveFullscreen=event=>{
+        if(document.fullscreenElement)document.exitFullscreen();
+        else event.currentTarget.classList.remove('expanded');
+    };
+    scope.open=function(page,card){
+        if(ui.saving || (page==='LiveAnsicht' && ui.page===page))return;
+        clearCount();
+        if(ui.page==='LiveAnsicht')stopLive();
+        ui.more=scope.otherPages.includes(page);ui.focusCard=null;
+        clearArea();clearTagPhoto();ui.corner=null;ui.page=page;ui.message='';ui.failed=false;
+        refresh();
+        ui.markStep=0;ui.selectedLearning=null;
+        if(page==='LiveAnsicht')startLive();
+        if(scope.showDay()){
+            if(scope.day?.points.length)paintOverlays();
+            loadDay();
+        }
+        if(page==='Einzelbilder'){
+            scope.gallery=null;scope.stall=null;ui.focusCard=card;
+            scope.refreshStall();
+            if(card){ui.series=card.series;ui.fixedSeries=true;scope.loadGallery();}
+            else scope.latestGallery();
+        }
+        if(page==='Krippe & Tränker'){scope.monitor=null;ui.monitorError=false;scope.loadMonitor();}
+        if(page==='Füllstände'){scope.levels=null;scope.loadLevels(card);}
+        if(page==='Tränker lernen')loadLearning();
+        if(page==='Schafe erkennen'){scope.chooseReferenceAnimal();}
+        if(page==='Stall' || page==='Tierkartei' || page==='Schafe erkennen')scope.refreshStall();
+        if(page==='Verlauf')scope.loadHistory(0);
+        if(page==='Tierfotos' || page==='Erfassen')scope.loadObservations(0);
+    };
+    scope.start=function(kind){draft.kind=kind;draft.amount=null;scope.open('Erfassen');};
+    let referenceFile=null, referenceRead=0;
+    scope.chooseReferenceAnimal=function(){
+        ui.refKey=newAnimalKey();
+        const id=ui.refTarget;ui.referenceGallery=null;
+        if(id)api(base+'/stall/vergleichsfotos?animal='+id).then(rows=>scope.$evalAsync(()=>{
+            if(ui.refTarget===id)ui.referenceGallery=rows;
+        })).catch(failed);
+    };
+    scope.markReference=function(event){
+        const image=event.currentTarget.querySelector('img');
+        if(!image.complete || !image.naturalWidth)return;
+        const rect=image.getBoundingClientRect();
+        const x=(event.clientX-rect.left)/rect.width,y=(event.clientY-rect.top)/rect.height;
+        if(x<0 || y<0 || x>1 || y>1)return;
+        if(!ui.refCorner){ui.refCorner=[x,y];ui.refRoi=null;return;}
+        const [l,t]=ui.refCorner;ui.refCorner=null;
+        ui.refRoi=[Math.min(l,x),Math.min(t,y),Math.max(l,x),Math.max(t,y)];
+    };
+    scope.saveReferencePhoto=async function(){
+        if(ui.saving || !referenceFile || !ui.refRoi)return;
+        ui.saving=true;
+        try{
+            const data=await sendLearning(base+'/stall/vergleichsfoto',{method:'POST',headers:{'Content-Type':referenceFile.type,
+                'X-Stall-Observed':ui.refReceived,'X-Stall-Reference':JSON.stringify({animal:ui.refTarget || null,key:ui.refKey,roi:ui.refRoi})},body:referenceFile});
+            scope.$evalAsync(()=>{
+                ui.refTarget=data.animal;ui.refPreview=null;ui.refRoi=null;referenceFile=null;
+                const input=document.querySelector('.gh-sheep .identity-upload');if(input)input.value='';
+                ui.message='Vergleichsfoto gespeichert.';
+                scope.refreshStall();scope.chooseReferenceAnimal();refresh();
+            });
+        }catch(e){failed(e);}finally{ui.saving=false;scope.$evalAsync();}
+    };
+    scope.confirmRoster=()=>stallSave('bestand',{animals:scope.stall.training.roster},()=>{ui.message='Gesamter Bestand bestätigt.';});
+    function readReference(file){
+        const version=++referenceRead;referenceFile=null;
+        scope.$evalAsync(()=>{ui.refPreview=null;ui.refRoi=null;ui.refCorner=null;});
+        if(!file)return;
+        if(!['image/jpeg','image/png'].includes(file.type) || file.size>8*1024*1024){failed(Error('Bitte JPEG oder PNG bis 8 MiB wählen.'));return;}
+        const reader=new FileReader();
+        reader.onload=()=>scope.$evalAsync(()=>{
+            if(version!==referenceRead)return;
+            referenceFile=file;ui.refPreview=reader.result;ui.refReceived=new Date().toISOString();
+        });
+        reader.onerror=()=>failed(Error('Foto konnte nicht geöffnet werden.'));
+        reader.readAsDataURL(file);
+    }
+    async function tagJpeg(file){
+        const url=URL.createObjectURL(file);
+        try{
+            const photo=new Image();
+            photo.src=url;
+            await photo.decode().catch(()=>{throw Error('Dieses Foto lässt sich nicht öffnen. Bitte ein JPEG aufnehmen oder auswählen.');});
+            const scale=Math.min(1,2200/Math.max(photo.naturalWidth,photo.naturalHeight));
+            const canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(photo.naturalWidth*scale));
+            canvas.height=Math.max(1,Math.round(photo.naturalHeight*scale));
+            const context=canvas.getContext('2d');
+            context.fillStyle='white';
+            context.fillRect(0,0,canvas.width,canvas.height);
+            context.drawImage(photo,0,0,canvas.width,canvas.height);
+            const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.92));
+            if(!jpeg)throw Error('Das Foto konnte nicht vorbereitet werden.');
+            return jpeg;
+        }finally{URL.revokeObjectURL(url);}
+    }
+    async function readTag(file){
+        if(!file)return;
+        clearTagPhoto();
+        const version=tagRead;
+        ui.tagMessage='Ohrmarke wird gelesen …';
+        scope.$evalAsync();
+        try{
+            const jpeg=await tagJpeg(file);
+            if(version!==tagRead)return;
+            const result=await api(base+'/stall/ohrmarke',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:jpeg},30000);
+            scope.$evalAsync(()=>{
+                if(version!==tagRead)return;
+                ui.tagSuggestion=result.tag;
+                ui.tagMessage=result.tag?'Erkannte Nummer mit der Ohrmarke vergleichen.':'Keine eindeutige Nummer erkannt. Bitte näher fotografieren oder die Nummer eintippen.';
+            });
+        }catch(error){scope.$evalAsync(()=>{
+            if(version===tagRead)ui.tagMessage=error.name==='AbortError'?'Zeitüberschreitung. Bitte das Foto erneut auswählen.':error.message;
+        });}
+    }
+    scope.applyTagSuggestion=function(){
+        if(!ui.tagSuggestion)return;
+        scope.animalDraft.tag=ui.tagSuggestion;
+        clearTagPhoto();
+    };
+    function choosePhoto(event){
+        if(event.target.matches('.gh-sheep input.ear-tag-photo')){
+            const file=event.target.files[0];
+            event.target.value='';
+            readTag(file);
+            return;
+        }
+        if(event.target.matches('.gh-sheep input.identity-upload')){readReference(event.target.files[0]);return;}
+        if(!event.target.matches('.gh-sheep input.sheep-photo'))return;
+        const file=event.target.files[0];
+        scope.$evalAsync(()=>{ui.file=file;});
+    }
+    const waterTimer=setInterval(()=>{
+        updateClock();
+        if(followGallery())scope.loadGallery(true);
+        if(ui.countResult && !document.hidden && !ui.saving && !ui.counting)scope.autoCount(true);
+        if(['Schafe erkennen','Tierkartei','Übersicht'].includes(ui.page) && !document.hidden && !ui.saving && !ui.card)refresh();
+        if(ui.page==='Tränker lernen' && !document.hidden && !ui.saving)loadLearning();
+        if(ui.page==='Füllstände' && !document.hidden && !ui.saving && !ui.areaKind && !viewer)
+            scope.loadLevels(ui.levelImage===scope.levels?.images[0]?.id?null:ui.levelImage);
+        if(ui.page==='Stall' && scope.stall && !document.hidden && !ui.saving)api(base+'/stall'+(ui.before.length?'?before='+ui.before.at(-1):'')).then(data=>scope.$evalAsync(()=>{
+            if(ui.page!=='Stall' || !scope.stall)return;
+            ui.moreFrames=data.frames.length>20;data.frames=data.frames.slice(0,20);
+            ui.stallDisconnected=false;scope.stall=data;
+            if(!ui.frameId && data.frames.length){ui.frameId=data.frames[0].id;scope.showFrame(ui.frameId);}
+        })).catch(()=>scope.$evalAsync(()=>{ui.stallDisconnected=true;if(scope.stall?.water){scope.stall.water.stale=true;scope.stall.water.supply={warning:true,text:'Verbindung zur Auswertung unterbrochen. Bitte vor Ort prüfen.'};}}));
+    },30000);
+    scope.$on('$destroy',()=>clearInterval(waterTimer));
+    document.addEventListener('change',choosePhoto);
+    scope.$on('$destroy',()=>{clearTagPhoto();document.removeEventListener('change',choosePhoto);});
+    function readImage(file){
+        if(!file)return Promise.resolve(null);
+        if(file.size>10*1024*1024)throw Error('Das Foto darf bis zu 10 MB groß sein.');
+        return new Promise((resolve,reject)=>{
+            const reader=new FileReader();
+            reader.onload=()=>resolve(reader.result);
+            reader.onerror=()=>reject(Error('Foto konnte nicht gelesen werden.'));
+            reader.readAsDataURL(file);
+        });
+    }
+    scope.submit=async function(){
+        if(ui.saving)return;
+        ui.saving=true;ui.message='';ui.failed=false;
+        try{
+            const day=new Intl.DateTimeFormat('sv-SE').format(draft.date);
+            // Keep the request ID across a network retry, also on HTTP-only phones.
+            draft.request ||= newAnimalKey();
+            const payload={kind:draft.kind,day,amount:draft.amount,subject:draft.subject,note:draft.note,request:draft.request,photo:await readImage(ui.file)};
+            if(draft.kind==='observation'){
+                payload.behavior=draft.behavior;
+                payload.clock=draft.clock ? [draft.clock.getHours(),draft.clock.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':') : '';
+            }
+            await api(base+'/eintrag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+            scope.$evalAsync(()=>{
+                const wasObservation=draft.kind==='observation';
+                if(wasObservation)ui.subjectKey=draft.subject.trim().normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('de-AT');
+                Object.assign(draft,{request:null,amount:null,subject:'',note:'',behavior:null,clock:null});ui.file=null;ui.filter='';
+                scope.open(wasObservation?'Tierfotos':'Verlauf');ui.message='Eintrag gespeichert.';
+            });
+        } catch(error){scope.$evalAsync(()=>{if(error.status===409)draft.request=null;ui.message=error.message;});}
+        finally{ui.saving=false;scope.$evalAsync();}
+    };
+    const section=new URLSearchParams(location.search).get('ansicht');
+    if(section==='live')scope.open('LiveAnsicht');
+    else if(section==='tagesverlauf')scope.open('Tagesverlauf');
+    else if(section==='versorgung')scope.open('Krippe & Tränker');
+    else if(section==='fuellstand')scope.open('Füllstände');
+    else if(section==='einzelbilder')scope.open('Einzelbilder');
+    else refresh();
+})(scope);
+</script>

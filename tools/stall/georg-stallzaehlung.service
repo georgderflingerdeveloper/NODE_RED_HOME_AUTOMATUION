@@ -1,0 +1,12 @@
+[Unit]
+Description=Stallbelegung lokal aus gespeicherten Kamerabildern schätzen
+
+[Service]
+Type=oneshot
+UMask=0077
+Nice=10
+CPUQuota=190%
+TimeoutStartSec=90
+WorkingDirectory=%h/Projekte/NODE_RED_HOME_AUTOMATUION
+ExecStart=%h/.local/share/georg-stallkamera/venv/bin/python nodes/sheep_occupancy.py %h/.node-red-instances/1880/schafzucht --batch
+ExecStart=%h/.local/bin/node nodes/sheep-occupancy.cjs %h/.node-red-instances/1880/schafzucht

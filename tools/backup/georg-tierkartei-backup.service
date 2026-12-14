@@ -1,0 +1,9 @@
+[Unit]
+Description=Tierkartei unabhängig vom Kameraarchiv auf Google Drive sichern und zurücklesen
+
+[Service]
+Type=oneshot
+TimeoutStartSec=4min
+UMask=0077
+Environment=SCHAFZUCHT_DRIVE_ORDNER=1Y1W3RsoX1JjPcD7v0wklb9Frya3Onbob
+ExecStart=/usr/bin/python3 %h/Projekte/NODE_RED_HOME_AUTOMATUION/tools/backup/sheep-backup.py --tierkartei

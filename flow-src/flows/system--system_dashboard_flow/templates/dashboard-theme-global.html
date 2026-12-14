@@ -156,6 +156,12 @@ html:not(.gh-mobile) #home-automation-project-info-panel .ha-mobile-deploy { dis
 <style>
  md-sidenav ui-icon[icon="girl"] > * {display:none}
  md-sidenav ui-icon[icon="girl"]::before {content:"👧";font:22px/1 "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
+ md-sidenav ui-icon[icon="🐑"] > * {display:none}
+ md-sidenav ui-icon[icon="🐑"]::before {content:"🐑";font:26px/1 "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
+ body.nr-dashboard-theme md-sidenav md-list-item:has(ui-icon[icon="🐑"]) .md-button {min-height:64px}
+ body.nr-dashboard-theme md-sidenav md-list-item:has(ui-icon[icon="🐑"]) p {font-size:18px;font-weight:650}
+ html.gh-mobile #nr-dashboard md-sidenav:has(.nr-menu-item-active ui-icon[icon="🐑"]) #gh-mobile-pages {min-height:64px;font-size:18px}
+ html.gh-mobile #nr-dashboard md-sidenav:has(.nr-menu-item-active ui-icon[icon="🐑"]) #gh-mobile-pages::before {content:"🐑";font:26px/1 "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
  dialog.gh-restart {
    width:min(390px,calc(100vw - 32px));box-sizing:border-box;padding:24px;
    border:1px solid var(--gh-border,#636363);border-radius:18px;

@@ -1,0 +1,10 @@
+[Unit]
+Description=Geändertes Herdenbuch alle fünf Minuten sichern
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

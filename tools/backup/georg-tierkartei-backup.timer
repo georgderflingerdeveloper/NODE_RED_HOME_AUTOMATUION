@@ -1,0 +1,10 @@
+[Unit]
+Description=Geänderte Tierkartei alle fünf Minuten sichern
+
+[Timer]
+OnCalendar=*:02/5
+Persistent=true
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

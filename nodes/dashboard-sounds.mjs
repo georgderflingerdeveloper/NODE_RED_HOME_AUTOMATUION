@@ -2,16 +2,17 @@ const key = 'georgshome.dashboard.';
 const labels = {
     popup:'Ton bei Pop-ups',
     light:'Vorwarnton beim Lichttimer',
+    stall:'Warnton bei Wasser und Futter im Stall',
     scheduler:'Ton bei Scheduler-Start und -Stopp',
     program:'Erwartetes Geräteende als Pop-up melden'
 };
-const events = {light:'Lichtvorwarnung',popup:'Pop-up', start:'Scheduler-Start', stop:'Scheduler-Stopp', end:'Geräteende'};
+const events = {stall:'Stallwarnung',light:'Lichtvorwarnung',popup:'Pop-up', start:'Scheduler-Start', stop:'Scheduler-Stopp', end:'Geräteende'};
 const sounds = {
     bright:'Heller Zweiklang', rising:'Aufsteigend', falling:'Absteigend',
     triad:'Dreiklang', bell:'Sanfter Gong', wood:'Holzklang', evening:'Sanfter Abendklang'
 };
 const soundUrl = sound => '/home-automation/dashboard-tones/'+sound+'.wav';
-const defaults = {gong:'bell', light:'evening', popup:'bright', start:'rising', stop:'falling', end:'triad'};
+const defaults = {stall:'triad',gong:'bell', light:'evening', popup:'bright', start:'rising', stop:'falling', end:'triad'};
 function savedSound(kind) {
     try {
         const value=localStorage.getItem(key+'tone.'+kind);
@@ -21,7 +22,7 @@ function savedSound(kind) {
 }
 const selected = Object.fromEntries(Object.keys(defaults).map(kind=>[kind,savedSound(kind)]));
 function load(name) {
-    const defaultOn = ['gong','light'].includes(name);
+    const defaultOn = ['stall','gong','light'].includes(name);
     try {
         const value=localStorage.getItem(key+name);
         return defaultOn ? value!=='false' : value==='true';
@@ -39,7 +40,7 @@ function play(sound) {
     return player.play().then(()=>{primed=true;});
 }
 function prime() {
-    if (primed || priming || !player.paused || (!enabled.popup && !enabled.scheduler && !enabled.gong && !enabled.light)) return;
+    if (primed || priming || !player.paused || (!enabled.popup && !enabled.scheduler && !enabled.gong && !enabled.stall && !enabled.light)) return;
     // Reuse this same element for later notifications after the first gesture.
     player.src='data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
     priming=true;
@@ -194,7 +195,8 @@ export function soundOptions() {
         box.addEventListener('change',()=>{
             update(name,box.checked);
             try {localStorage.setItem(key+name,String(box.checked));} catch {}
-            if(name==='light' && box.checked)chime('light');
+            if(name==='stall' && box.checked)stallChime();
+            else if(name==='light' && box.checked)chime('light');
             else if (box.checked && name!=='program') chime(name==='scheduler'?'start':'popup');
         });
         label.append(box,document.createTextNode(caption));
@@ -247,3 +249,67 @@ class GongOptions extends HTMLElement {
     }
 }
 customElements.define('gh-gong-options',GongOptions);
+
+// The stall watchdog is independent of the currently selected dashboard tab.
+let stallBanner,stallTimer,readingStall=false,pendingChime=false;
+const announced=new Map();
+const stallResult=text=>document.querySelectorAll('[data-sheep-tone]').forEach(el=>{el.textContent=text;});
+async function stallChime(){
+    if(!enabled.stall){
+        stallResult('Stallton ist auf diesem Gerät ausgeschaltet. Einstellungen unter TroubleShoot.');
+        return;
+    }
+    try{
+        await play(selected.stall);
+        pendingChime=false;
+        stallResult('Warnton gestartet. Ton nur bei geöffnetem Dashboard und erlaubter Wiedergabe.');
+    }catch{
+        pendingChime=true;
+        stallResult('Ton blockiert. Zum Freigeben „Warnton testen“ antippen.');
+    }
+}
+function showStallAlerts(alerts){
+    for(const id of announced.keys())if(!alerts.some(item=>item.key===id))announced.delete(id);
+    const now=Date.now();
+    const due=alerts.filter(item=>now-(announced.get(item.key) || 0)>=(item.key==='feed-empty'?120:20)*60000);
+    if(!alerts.length || due.length){
+        stallBanner?.remove();
+        pendingChime=false;
+    }
+    if(!due.length)return;
+    for(const item of due)announced.set(item.key,now);
+    stallBanner=document.createElement('aside');
+    stallBanner.setAttribute('role','alert');
+    stallBanner.style.cssText='position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:10000;width:min(92vw,480px);box-sizing:border-box;padding:12px 14px;background:#fff2df;color:#682418;border:1px solid #af4326;border-radius:8px;box-shadow:0 3px 15px #0003;font:15px/1.35 sans-serif';
+    const close=document.createElement('button');
+    close.textContent='Gelesen';
+    close.style.cssText='margin-top:8px;padding:7px;cursor:pointer';
+    close.onclick=()=>{stallBanner.remove();pendingChime=false;};
+    stallBanner.append('Stall · '+alerts.map(item=>item.text).join(' '),document.createElement('br'),close);
+    document.body.append(stallBanner);
+    stallChime();
+}
+async function checkStall(){
+    if(document.hidden || readingStall)return;
+    readingStall=true;
+    try{
+        const response=await fetch('/home-automation/schafzucht/stall/meldungen',{cache:'no-store',signal:AbortSignal.timeout(10000)});
+        if(response.status===404)return;
+        if(!response.ok)throw Error();
+        const alerts=await response.json();
+        if(!document.hidden)showStallAlerts(alerts);
+    }catch{
+        if(!document.hidden)showStallAlerts([{key:'offline',text:'Füllstandsmeldungen nicht erreichbar. Wasser vor Ort prüfen.'}]);
+    }finally{readingStall=false;}
+}
+function followStall(){
+    clearInterval(stallTimer);
+    if(document.hidden)return;
+    checkStall();
+    stallTimer=setInterval(checkStall,60000);
+}
+document.addEventListener('visibilitychange',followStall);
+document.addEventListener('click',()=>{if(pendingChime && !document.hidden)stallChime();},true);
+window.addEventListener('gh-sheep-test',stallChime);
+window.addEventListener('gh-sheep-refresh',checkStall);
+followStall();

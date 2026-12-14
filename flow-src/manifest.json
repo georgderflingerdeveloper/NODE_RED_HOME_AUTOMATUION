@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "flowFile": "flows.json",
-  "flowSha256": "8181e0a4e0112058c3e3d44ea1d28339533257349bdda574387fdcc43e465fc3",
+  "flowSha256": "4f82415e4666e6d4a6862e0ea1f2df2d5d5487c4cd8b3712e2b2c9433363f56f",
   "formatting": {
     "indent": 4,
     "trailingNewline": false
@@ -832,7 +832,12 @@
     "wallbox_toast",
     "hmip_restart_ui",
     "hmip_restart_action",
-    "hmip_restart_state"
+    "hmip_restart_state",
+    "sheep_flow",
+    "sheep_tab",
+    "sheep_group",
+    "sheep_ledger",
+    "sheep_panel"
   ],
   "nodeFiles": {
     "7fa0f8f.5a71708": "configuration/nodes.json",
@@ -1013,6 +1018,9 @@
     "tv_control_flow": "configuration/nodes.json",
     "tv_control_tab": "configuration/nodes.json",
     "tv_control_group": "configuration/nodes.json",
+    "sheep_flow": "configuration/nodes.json",
+    "sheep_tab": "configuration/nodes.json",
+    "sheep_group": "configuration/nodes.json",
     "alexa_bridge": "flows/alexa-control--alexa_control_flow/nodes.json",
     "alexa_control_panel": "flows/alexa-control--alexa_control_flow/nodes.json",
     "956c65fc.759a28": "flows/anteroom-gallery-up--732a823b.6349dc/nodes.json",
@@ -1382,6 +1390,8 @@
     "33f201d7.d8ec1e": "flows/scenarios--77dda60a.d7efe8/nodes.json",
     "878f556e.dc77d8": "flows/scenarios--77dda60a.d7efe8/nodes.json",
     "34d1e102.250d5e": "flows/scenarios--77dda60a.d7efe8/nodes.json",
+    "sheep_ledger": "flows/schafzucht--sheep_flow/nodes.json",
+    "sheep_panel": "flows/schafzucht--sheep_flow/nodes.json",
     "scheduler_engine": "flows/schedulers--schedulers_flow/nodes.json",
     "scheduler_cron": "flows/schedulers--schedulers_flow/nodes.json",
     "scheduler_start": "flows/schedulers--schedulers_flow/nodes.json",
@@ -1764,7 +1774,7 @@
     "wetter/wetterubersicht-nach-verbindung-aktualisieren.js": "1e3c1f44ce967ff2c27085e22af79286e12f3c5f98c9d4a1d28efb35bb05eb7c"
   },
   "generatedFiles": {
-    "configuration/nodes.json": "6840f714ef1684238b4825c1d58e5c02ce13b3a15c80bcd3adc720cea956b62d",
+    "configuration/nodes.json": "d6e1c4f818c626c7b565cf503e9fd48263a6ea95cb6c552c1ca52795a4e382b7",
     "flows/alexa-control--alexa_control_flow/nodes.json": "7859ea5f3d4e7fcf4b82d798142fed00922835693e78d116e79ec1b07fe05b69",
     "flows/alexa-control--alexa_control_flow/templates/alexa.html": "153c80a6b853862ce5c3492f5d46a8376321fba97d857b68d0038ec2b2a2c91d",
     "flows/anteroom-gallery-up--732a823b.6349dc/functions/light-command-anteroom-gallery-up.js": "03d90c9ae5768b658098191616709be92526b284990751e5981337f637889ab7",
@@ -1915,6 +1925,8 @@
     "flows/scenarios--77dda60a.d7efe8/functions/make-adventure.js": "8f0bf09640d018ba9ac3e3d341526667fa9a8add762639a1f91056265625cabd",
     "flows/scenarios--77dda60a.d7efe8/functions/make-dimm.js": "7c3a09f59f959190433f3541814115ff3621b0ca40862d0392f9e871a40daaf7",
     "flows/scenarios--77dda60a.d7efe8/nodes.json": "e1a4e737392ccfc880da3893b927b51ab7af3b20acfcb69ccea78be8865d8001",
+    "flows/schafzucht--sheep_flow/nodes.json": "465a9f89f779732e1c2bdc985be85291b9787ac543c60201926f4f2278794ef2",
+    "flows/schafzucht--sheep_flow/templates/schafzucht.html": "073f0a971a02ab83d7e859fe0fbdd80f4ecd4381ae183592a54ac84f9912be91",
     "flows/schedulers--schedulers_flow/nodes.json": "840720871402214d40a491407b55787cac7ceebc051d2a20147dff7dc62e4a50",
     "flows/schedulers--schedulers_flow/templates/raummanager.html": "a8d21e7223c4b97a9a002423fadd54642e9359813a7c318395580daa6b4aa4a1",
     "flows/schedulers--schedulers_flow/templates/raumnamen-navigation.html": "2401807aafa21561183f00b85bdfdd0f30586781c2048cc3700f77552de3d94d",
@@ -1972,7 +1984,7 @@
     "flows/system--system_dashboard_flow/nodes.json": "9b7573bb37145857c2b66f8649975bee76695181b7b0b0cf3c502137d4ff2e5d",
     "flows/system--system_dashboard_flow/templates/dashboard-menusuche.html": "5f1db5e48009127d675d837a1f75194dcacca385f0e71e7e92d7413cd585317d",
     "flows/system--system_dashboard_flow/templates/dashboard-mobile.html": "73df9f56fa4710083b54d97544f8165494798425feece084714f5352bfe0cb35",
-    "flows/system--system_dashboard_flow/templates/dashboard-theme-global.html": "bbb4c256bbc986d4d3fe78c8592efd70518b4355db74b6a52901cb4f692e7232",
+    "flows/system--system_dashboard_flow/templates/dashboard-theme-global.html": "daa2bb4cde081ba9e33ba80a378295b8ac25a620711b45df138d6d62d1af7b10",
     "flows/system--system_dashboard_flow/templates/dashboard-theme-picker.html": "34e79f754c5b9675232e7115e62a0dceef30a7128c823e68d03e7b117ca70755",
     "flows/system--system_dashboard_flow/templates/node-red-neu-starten.html": "bec4f1b60dc7dc4e63e6ab0839da0aea62448e0c27ae8acb8469f4108f7bd3a6",
     "flows/system--system_dashboard_flow/templates/phidgets-hardware-und-verbindungen.html": "17283d04af8f43cef790e7c5614cccd72581eefd9c2bf31ed6d1eea49d33e28a",
