@@ -1,0 +1,129 @@
+--- a/light/ROOMS/EAST/livingroom_east.cs
++++ b/light/ROOMS/EAST/livingroom_east.cs
+@@ -23,6 +23,8 @@
+         string pressSource;
+         bool holdApplied;
+         bool upperGroupSelected;
++        int lowerHoldEpoch = -1;
++        public event Action LowerGroupHeld;
+         int usbEpoch, pressEpoch, upperStep;
+         const int UpperStepMilliseconds = 500;
+         readonly System.Diagnostics.Stopwatch upperStepClock = new System.Diagnostics.Stopwatch();
+@@ -118,6 +120,19 @@
+             }
+         }
+ 
++        public void SetLowerSpots(bool on)
++        {
++            lock (cardLock)
++            {
++                if (!lowerCard || buttonClosed || !Connected) return;
++                // Eine neue Gruppenwahl ersetzt den vorherigen Langdruck.
++                lowerHoldEpoch = -1;
++                WriteOutput(EastSideIOAssignment.indDigitalOutput_SpotFrontSide_1_4, on);
++                WriteOutput(EastSideIOAssignment.indDigitalOutput_SpotFrontSide_5_8, on);
++                WriteOutput(EastSideIOAssignment.indDigitalOutput_SpotBackSide_1_3, on);
++            }
++        }
++
+         public void LowerActivity(bool value)
+         {
+             lock (cardLock) AutomaticOff(value);
+@@ -211,7 +226,15 @@
+             holdApplied = true;
+             if (pressEpoch != ConnectionGeneration) return;
+             if (lowerCard)
++            {
++                StopAutomaticOfftimer();
++                LowerGroupHeld?.Invoke();
++                SetLowerSpots(true);
++                if (pressEpoch != ConnectionGeneration) return;
+                 AllLightsOn(EastSideIOAssignment.indWindowBesideDoorRight, EastSideIOAssignment.indWindowLEDEastUpside);
++                lowerHoldEpoch = pressEpoch;
++                Console.WriteLine("Decke unten " + pressSource + ": Langdruck " + pressClock.ElapsedMilliseconds + " ms, Gruppe Ein");
++            }
+             else
+             {
+                 bool on = !upperGroupSelected;
+@@ -316,8 +339,14 @@
+             const int window = EastSideIOAssignment.indWindowBesideDoorRight;
+             const int ceiling = EastSideIOAssignment.indWindowLEDEastUpside;
+             const int spots = EastSideIOAssignment.indDigitalOutput_SpotBackSide_1_3;
+-            // Nach Langdruck oder Gruppen-Ein beendet ein kurzer Druck die Folge.
+-            // DO8 bis DO13 sind eigenständige Leuchten und liegen außerhalb der Folge.
++            // Nur nach dem eigenen Langdruck gehören auch DO0 und DO1 zum kurzen Aus.
++            // Die Einzelschritte lassen unabhängig eingeschaltete Spotkreise in Ruhe.
++            if (lowerHoldEpoch == ConnectionGeneration)
++            {
++                SetLowerSpots(false);
++                TurnAllLightsOff(window, ceiling);
++                return;
++            }
+             bool windowOn = ReadOutput(window);
+             bool ceilingOn = ReadOutput(ceiling);
+             if (ReadOutput(spots) || (windowOn && ceilingOn))
+@@ -432,6 +461,7 @@
+                     EastSideIOAssignment.indWindowBesideDoorRight, EastSideIOAssignment.indWindowLEDEastUpside,
+                     ref lower.outputs, lowerCard: true);
+                 lowerControl.BindConnection(lower);
++                lowerControl.LowerGroupHeld += () => StopGalleryEffect(IOCardID.ID_1);
+                 LightControlMulti[IOCardID.ID_1] = lowerControl;
+ 
+                 if (BuildingMultiCard.Length > IOCardID.ID_2)
+@@ -443,7 +473,7 @@
+                         EastSideIOAssignment.indSpotGalleryFloor_1_18, EastSideIOAssignment.indBarGallery1_4,
+                         ref upper.outputs);
+                     upperControl.BindConnection(upper);
+-                    upperControl.UpperButtonPressed += StopGalleryEffect;
++                    upperControl.UpperButtonPressed += () => StopGalleryEffect(IOCardID.ID_2);
+                     LightControlMulti[IOCardID.ID_2] = upperControl;
+                 }
+ 
+@@ -532,15 +562,13 @@
+         #region HELPERFUNCTIONS
+         void TurnCeilingGalleryDownside( bool command )
+         {
+-            LightControlMulti[IOCardID.ID_1]?.TurnSingleLight( EastSideIOAssignment.indDigitalOutput_SpotFrontSide_1_4, command );
+-            LightControlMulti[IOCardID.ID_1]?.TurnSingleLight( EastSideIOAssignment.indDigitalOutput_SpotFrontSide_5_8, command );
+-            LightControlMulti[IOCardID.ID_1]?.TurnSingleLight( EastSideIOAssignment.indDigitalOutput_SpotBackSide_1_3,  command );
++            LightControlMulti[IOCardID.ID_1]?.SetLowerSpots(command);
+         }
+ 
+-        int effectStopPending;
+-        void StopGalleryEffect()
++        readonly int[] effectStopPending = new int[2];
++        void StopGalleryEffect(int card)
+         {
+-            if (System.Threading.Interlocked.Exchange(ref effectStopPending, 1) != 0) return;
++            if (System.Threading.Interlocked.Exchange(ref effectStopPending[card], 1) != 0) return;
+             System.Threading.ThreadPool.QueueUserWorkItem(delegate
+             {
+                 try
+@@ -551,13 +579,14 @@
+                     request.Method = "POST";
+                     request.ContentType = "application/json";
+                     request.Timeout = request.ReadWriteTimeout = 1200;
+-                    byte[] data = System.Text.Encoding.UTF8.GetBytes("{\"action\":\"manual-override\"}");
++                    string action = card == IOCardID.ID_1 ? "lower-hold" : "manual-override";
++                    byte[] data = System.Text.Encoding.UTF8.GetBytes("{\"action\":\"" + action + "\"}");
+                     request.ContentLength = data.Length;
+                     using (var stream = request.GetRequestStream()) stream.Write(data, 0, data.Length);
+                     using (var response = request.GetResponse()) { }
+                 }
+                 catch (Exception error) { Console.WriteLine("Galerie-Effektstopp: " + error.Message); }
+-                finally { System.Threading.Interlocked.Exchange(ref effectStopPending, 0); }
++                finally { System.Threading.Interlocked.Exchange(ref effectStopPending[card], 0); }
+             });
+         }
+ 
+--- a/light/Properties/AssemblyInfo.cs
++++ b/light/Properties/AssemblyInfo.cs
+@@ -30,6 +30,6 @@
+ //      Buildnummer
+ //      Revision
+ //
+-[assembly: AssemblyVersion( "0.0.0.26" )]
+-[assembly: AssemblyFileVersion( "0.0.0.26" )]
++[assembly: AssemblyVersion( "0.0.0.27" )]
++[assembly: AssemblyFileVersion( "0.0.0.27" )]
+ [assembly: NeutralResourcesLanguageAttribute("en")]

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import io from '../nodes/living-room-io.cjs';
 
 test('Galerie-Gruppen spiegeln die Ausgänge der installierten Controller', () => {
@@ -14,17 +15,74 @@ test('Galerie-Gruppen spiegeln die Ausgänge der installierten Controller', () =
     assert.equal(view(2048).wall, 'unknown');
 });
 
+test('Galerie unten umfasst die drei Spotkreise und die Decke am Fernseher', async () => {
+    const groupState = outputs => io.status({[io.first]:{outputs, until:100}}, 50).find(row => row.id === 'down').state;
+    const spots = 1 << 14;
+    for (const [mask, state] of [[0, 'off'], [64 | 256, 'off'], [128, 'mixed'], [3, 'mixed'],
+        [131, 'mixed'], [spots, 'mixed'], [spots | 3, 'mixed'], [spots | 131, 'on'], [spots | 195 | 32768, 'on']])
+        assert.equal(groupState(mask), state);
+    for (const on of [true, false]) {
+        const sent = [];
+        await io.switchLight('down', on, (...args) => sent.push(args));
+        const suffix = on ? 'ON' : 'OFF';
+        assert.deepEqual(sent, ['LIGHT-WINDOW-SOUTHEAST-UPSIDE', 'GALLERY-DOWN'].map(command =>
+            ['192.168.0.104', 10000, 'TURN-' + command + '-' + suffix]));
+    }
+});
+
 test('Schalter senden ausschließlich die benannten Lichtbefehle an ihren jeweiligen Pi', async () => {
     const sent = [];
     const capture = (...args) => sent.push(args);
     for (const lamp of io.lights) for (const on of [true, false])
         await io.switchLight(lamp.id, on, capture);
-    assert.equal(new Set(sent.map(row=>row.join(' '))).size, 50);
+    assert.equal(new Set(sent.map(row=>row.join(' '))).size, 56);
     assert.ok(sent.every(([ip, port, text]) => ['192.168.0.104','192.168.0.105'].includes(ip) && port===10000 && /^TURN-[A-Z0-9-]+-(ON|OFF)$/.test(text)));
     assert.deepEqual(sent[0], ['192.168.0.105',10000,'TURN-LIGHTS-WALL-WEST-ON']);
-    assert.deepEqual(sent.at(-1), ['192.168.0.104',10000,'TURN-GALLERY-UP11-OFF']);
+    assert.deepEqual(sent.at(-1), ['192.168.0.104',10000,'TURN-PIEAST-LED-14-OFF']);
     await assert.rejects(io.switchLight('heater', true, capture));
-    await assert.rejects(io.switchLight('door', 'OFF', capture));
+    await assert.rejects(io.switchLight('wall', 'OFF', capture));
+});
+
+test('Unten 3 belegt DO14 genau einmal, beide Dashboard-Schalter erhalten die Rückmeldung', () => {
+    const gallery=io.status({[io.first]:{outputs:1<<14,ledControls:true,until:100}},50)
+        .filter(l=>l.section==='Galerie einzeln');
+    assert.deepEqual(gallery.slice(0,4).map(l=>l.id),['down-1','down-2','led-14','up-1']);
+    assert.equal(gallery[2].name,'Unten 3 · 3 Spots zum Fenster');
+    assert.equal(gallery[2].state,'on');
+    assert.equal(io.lights.filter(l=>l.serial===io.first && l.channels.length===1 && l.channels[0]===14).length,1);
+    assert.deepEqual(io.galleryLights.slice(0,3).map(l=>l.channels[0]),[0,1,14]);
+    assert.ok(io.galleryLights[3].retired);
+    assert.equal(io.galleryLights[4].id,'up-1');
+    const flow=new Map(JSON.parse(readFileSync('flows.json')).map(n=>[n.id,n]));
+    const outputs=flow.get('wz_room_io').wires.slice(1).map(([id])=>flow.get(id));
+    const ids=['down','down-1','down-2','led-14','up',...io.upperSingles.map(l=>l.id)];
+    assert.deepEqual(outputs.map(n=>n.topic),ids.map(id=>'living-room/switch/'+id));
+    assert.equal(outputs[3].passthru,false);
+    assert.equal(outputs[3].order,3);
+    assert.deepEqual(outputs[3].wires,[['wz_room_io']]);
+});
+
+test('DO8 bis DO14 verwenden die untere Karte und die bestätigte LED-Steuerung', async () => {
+    const channels = [8, 9, 10, 11, 12, 13, 14];
+    const ceiling = io.lights.find(l => l.name === 'Decke unten Vorderseite bei Fernseher');
+    assert.deepEqual([ceiling.id, ceiling.serial, ceiling.channels], ['window', '345764', [7]]);
+    const bar = io.lights.find(l => l.name === 'Dreieckfenster West Balken 2');
+    assert.deepEqual([bar.id, bar.serial, bar.channels], ['led-8', '345764', [8]]);
+    assert.deepEqual(io.lights.filter(l => l.section === 'LEDs unten').map(l => l.channels[0]), channels.slice(0,-1));
+    assert.ok(io.lights.filter(l => l.serial === io.first).every(l => l.channels.every(ch => ch < 2 || ch > 5)));
+    for (const channel of channels) {
+        const id = 'led-' + channel;
+        const state = ledControls => io.status({
+            [io.first]: {outputs:1 << channel, until:100, ledControls},
+            [io.second]: {outputs:65535, until:100}
+        }, 50).filter(l => l.id.startsWith('led-'));
+        assert.deepEqual(state(true).filter(l => l.state === 'on').map(l => l.id), [id]);
+        assert.ok(state(false).every(l => l.state === 'unknown'));
+        for (const on of [true, false]) {
+            await io.switchLight(id, on, (...args) => assert.deepEqual(args,
+                ['192.168.0.104', 10000, 'TURN-PIEAST-LED-' + channel + (on ? '-ON' : '-OFF')]));
+        }
+    }
 });
 
 test('Kontaktzustände berücksichtigen Raum, Kanal, Erreichbarkeit, Alter und Quelle', () => {

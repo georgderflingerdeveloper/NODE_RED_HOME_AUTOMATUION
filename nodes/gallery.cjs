@@ -4,8 +4,8 @@ const io=require('./living-room-io.cjs');
 const lights=io.galleryLights;
 const allCircuits=lights.map((_,i)=>i).filter(i=>!lights[i].retired);
 const areas=new Map([
- ['oben',allCircuits.filter(i=>lights[i].id.startsWith('up-'))],
- ['unten',allCircuits.filter(i=>lights[i].id.startsWith('down-'))],
+ ['oben',allCircuits.filter(i=>lights[i].serial===io.second)],
+ ['unten',allCircuits.filter(i=>lights[i].serial===io.first)],
  ['gemeinsam',allCircuits]
 ]);
 const areaMasks=new Map([...areas].map(([name,circuits])=>[name,circuits.reduce((mask,i)=>mask|(1<<i),0)]));
@@ -70,7 +70,7 @@ function playbackSettings(mode,seconds,area){
 function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.now,random=Math.random,timers=true}={}){
  const online=new Map();
  const effectListeners=new Set();
- let starting='';
+ let starting='',startingArea='';
  let pendingWrite=null;
  let active='',teach=null,step=null,mask=null,issue='',serial=0,busy=false,next=0,index=0,target=null,closed=false,scheduledRun=false;
  db.prepare('UPDATE gallery_teach SET end=? WHERE end IS NULL').run(now());
@@ -138,7 +138,7 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
    selected=learnedMasks.all(b.learnedId).map(row=>row.mask);
    if(!selected.length)fail('Dieser Lernlauf enthält keine freigegebenen Lichtbilder.');
   }
-  const rev=++serial;busy=true;starting=type;issue='';
+  const rev=++serial;busy=true;starting=type;startingArea=requested?.area || '';issue='';
   try{const initial=await read();if(rev!==serial||closed)return;
    mask=initial;confirmedAt=now();learnedId=b.learnedId??null;scenes=selected;lastChange=null;
    if(requested)applyPlayback(requested);
@@ -150,7 +150,7 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
    }
    if(type==='effect' && !b.scheduled)db.prepare('UPDATE gallery_config SET manual_override=0 WHERE id=1 AND manual_override=1').run();
    scheduledRun=!!b.scheduled;next=now();setActive(type);
-  }finally{busy=false;starting='';}
+  }finally{busy=false;starting='';startingArea='';}
  }
  async function voiceGallery(on,selection=null){
   if(active==='teach'||starting==='teach')fail('Ein Galerie-Lernlauf ist aktiv.');
@@ -254,6 +254,13 @@ function create(db,{read=readMask,write=io.switchLight,temp=()=>null,now=Date.no
   resetSequence(c);
  }
  async function command(b){
+  if(b.action==='lower-hold'){
+   // Der Taster übernimmt nur einen laufenden Effekt mit unteren Spots.
+   // Zeitplan, Lernlauf und ein reiner Effekt oben bleiben erhalten.
+   if(active!=='effect' && starting!=='effect')return;
+   if((startingArea || config().area)==='oben')return;
+   return command({action:'stop'});
+  }
   if(b.action==='stop'||b.action==='manual-override'){
    if(b.action==='manual-override')db.prepare('UPDATE gallery_config SET manual_override=1 WHERE id=1 AND manual_override=0').run();
    const window=windowKey(now(),config());

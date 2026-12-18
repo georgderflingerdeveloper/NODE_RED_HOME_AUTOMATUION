@@ -1,6 +1,7 @@
 <script type="text/javascript">
 RED.nodes.registerType('home-automation-living-room', {
-    category:'function', color:'#99c7b3', defaults:{name:{value:''}}, inputs:1, outputs:1,
+    category:'function', color:'#99c7b3', defaults:{name:{value:''}}, inputs:1, outputs:17,
+    outputLabels:['Raumstatus','Galerie unten','Unten 1','Unten 2','Unten 3 · Spots zum Fenster','Galerie oben',...Array.from({length:11}, (_, i) => 'Oben '+(i+1))],
     icon:'light.svg', label:function(){return this.name || 'Wohnzimmer · Raumstatus';}
 });
 </script>

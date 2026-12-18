@@ -24,9 +24,12 @@ const definitions=[
 ];
 const targets=new Map(definitions);
 const circuits=new Map(inputs.map(c=>[c.key.replace('/','-'),c]));
+// Galerie unten enthält die Deckenleuchte am Fernseher bereits.
+const loungeCircuits=inputs.filter(c=>c.key.startsWith('living/') && c.key!=='living/window' &&
+    !/^living\/(up|down|led)-/.test(c.key));
 const groups={
     'living-top':['living-triangle-west','living-led-8'],
-    lounge: [...inputs.filter(c=>c.key.startsWith('living/')&&!/^living\/(up|down|led)-/.test(c.key)).map(c=>c.key.replace('/','-')),'living-up-11','eastledge'],
+    lounge: [...loungeCircuits.map(c=>c.key.replace('/','-')),'living-up-11','eastledge'],
     upper:['upper-0','upper-1']
 };
 async function route(id,on,deps,level) {
@@ -45,6 +48,12 @@ async function route(id,on,deps,level) {
             await route(member,on,deps);
             await new Promise(resolve=>setTimeout(resolve,35));
         }
+    } else if(id==='living-down') {
+        // Der obere Schalter kann bei einer USB-Störung ausfallen. Den letzten
+        // Effektschritt vor dem ersten Befehl für die untere Gruppe abwarten.
+        await node('datenbank_history_store').overrideGallery();
+        if(!allowed()) throw Error('Sprachbefehl wurde abgebrochen.');
+        await setCircuit(circuits.get(id),on);
     } else if(circuits.has(id)) await setCircuit(circuits.get(id),on);
     else if(legacy[id]) send(legacy[id][1],'alexa/light',on);
     else if(id==='house') send('house_light_memory','house/lights',on);

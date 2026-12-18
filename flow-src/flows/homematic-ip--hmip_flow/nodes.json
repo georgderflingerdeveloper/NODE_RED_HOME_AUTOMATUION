@@ -317,6 +317,54 @@
     "wires": [
       [
         "wz_room_ui"
+      ],
+      [
+        "f5edce8d.7058b"
+      ],
+      [
+        "d8bcccf0.10541"
+      ],
+      [
+        "47a69112.94d"
+      ],
+      [
+        "e8b24c7b.b1669"
+      ],
+      [
+        "d4205800.eafa98"
+      ],
+      [
+        "eae848c3.f33078"
+      ],
+      [
+        "22b82a20.270176"
+      ],
+      [
+        "cde32557.f86308"
+      ],
+      [
+        "6a660298.a819fc"
+      ],
+      [
+        "c1e9e872.58a348"
+      ],
+      [
+        "9bf8988d.9fd508"
+      ],
+      [
+        "24663af3.ee3a36"
+      ],
+      [
+        "9b7fb993.cf8aa8"
+      ],
+      [
+        "ac5d0ed5.a4698"
+      ],
+      [
+        "d3bc916.9bdf47"
+      ],
+      [
+        "d3c59bcd.8bf718"
       ]
     ]
   },
@@ -412,5 +460,501 @@
         "hmip_restart_ui"
       ]
     ]
+  },
+  {
+    "id": "f5edce8d.7058b",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY DOWN",
+    "label": "LEUCHTEN NACH UNTEN",
+    "group": "468e6c40.6e8c54",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/down",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 820,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "d8bcccf0.10541",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY DOWN 1",
+    "label": "LEUCHTEN UNTEN 1",
+    "group": "59870186.4c225",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/down-1",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 870,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "47a69112.94d",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY DOWN 2",
+    "label": "LEUCHTEN UNTEN 2",
+    "group": "59870186.4c225",
+    "order": 2,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/down-2",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 920,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "e8b24c7b.b1669",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY DOWN 3",
+    "label": "UNTEN 3 · 3 SPOTS ZUM FENSTER",
+    "group": "59870186.4c225",
+    "order": 3,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/led-14",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 960,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "d4205800.eafa98",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP",
+    "label": "LEUCHTEN NACH OBEN",
+    "group": "468e6c40.6e8c54",
+    "order": 2,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1020,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "eae848c3.f33078",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP 1",
+    "label": "LEUCHTEN OBEN 1",
+    "group": "ee7391e3.0774",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up-1",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1060,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "22b82a20.270176",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP 2",
+    "label": "LEUCHTEN OBEN 2",
+    "group": "ee7391e3.0774",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up-2",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1100,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "cde32557.f86308",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP 3",
+    "label": "LEUCHTEN OBEN  3",
+    "group": "ee7391e3.0774",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up-3",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1140,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "6a660298.a819fc",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP 4",
+    "label": "LEUCHTEN OBEN 4",
+    "group": "ee7391e3.0774",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up-4",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1180,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "c1e9e872.58a348",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP 5",
+    "label": "LEUCHTEN OBEN 5",
+    "group": "ee7391e3.0774",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up-5",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1220,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "9bf8988d.9fd508",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP 6",
+    "label": "LEUCHTEN OBEN 6",
+    "group": "ee7391e3.0774",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up-6",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1260,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "24663af3.ee3a36",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP 7",
+    "label": "LEUCHTEN OBEN 7",
+    "group": "ee7391e3.0774",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up-7",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1300,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "9b7fb993.cf8aa8",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP 8",
+    "label": "LEUCHTEN OBEN 8",
+    "group": "ee7391e3.0774",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up-8",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1340,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "ac5d0ed5.a4698",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP 9",
+    "label": "LEUCHTEN OBEN 9",
+    "group": "ee7391e3.0774",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up-9",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1380,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "d3bc916.9bdf47",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP 10",
+    "label": "LEUCHTEN OBEN 10",
+    "group": "ee7391e3.0774",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up-10",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1420,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
+  },
+  {
+    "id": "d3c59bcd.8bf718",
+    "type": "ui_switch",
+    "z": "hmip_flow",
+    "name": "GALLERY UP 11",
+    "label": "LEUCHTEN OBEN 11",
+    "group": "ee7391e3.0774",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "decouple": "true",
+    "topic": "living-room/switch/up-11",
+    "style": "",
+    "onvalue": "true",
+    "onvalueType": "bool",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "false",
+    "offvalueType": "bool",
+    "officon": "",
+    "offcolor": "",
+    "x": 1050,
+    "y": 1460,
+    "wires": [
+      [
+        "wz_room_io"
+      ]
+    ],
+    "topicType": "str"
   }
 ]

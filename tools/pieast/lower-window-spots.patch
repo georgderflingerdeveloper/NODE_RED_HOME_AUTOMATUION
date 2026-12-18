@@ -1,0 +1,69 @@
+--- a/light/HARDCONFIG/home_hardconfig.cs
++++ b/light/HARDCONFIG/home_hardconfig.cs
+@@ -984,7 +984,8 @@
+             public const int indTestButton = 0;
+             public const int indDigitalOutput_SpotFrontSide_1_4 = 0;
+             public const int indDigitalOutput_SpotFrontSide_5_8 = 1;
+-            public const int indDigitalOutput_SpotBackSide_1_3 = 2;
++            // Drei Deckenspots zum Fenster liegen über ein Relais auf DO14. DO2 bleibt gesperrt.
++            public const int indDigitalOutput_SpotBackSide_1_3 = 14;
+             public const int indDigitalOutput_SpotBackSide_4_8 = 3;
+             public const int indLightsTriangleGalleryBack = 4;
+             public const int indDoorEntry_Window_Right = 5;
+--- a/light/ROOMS/EAST/livingroom_east.cs
++++ b/light/ROOMS/EAST/livingroom_east.cs
+@@ -315,10 +315,22 @@
+         {
+             const int window = EastSideIOAssignment.indWindowBesideDoorRight;
+             const int ceiling = EastSideIOAssignment.indWindowLEDEastUpside;
+-            // Die USB-Zustände berücksichtigen auch Änderungen über das Dashboard.
+-            if (ReadOutput(ceiling))
++            const int spots = EastSideIOAssignment.indDigitalOutput_SpotBackSide_1_3;
++            // Nach Langdruck oder Gruppen-Ein beendet ein kurzer Druck die Folge.
++            // DO8 bis DO13 sind eigenständige Leuchten und liegen außerhalb der Folge.
++            bool windowOn = ReadOutput(window);
++            bool ceilingOn = ReadOutput(ceiling);
++            if (ReadOutput(spots) || (windowOn && ceilingOn))
++            {
+                 TurnAllLightsOff(window, ceiling);
+-            else if (ReadOutput(window))
++                WriteOutput(spots, false);
++            }
++            else if (ceilingOn)
++            {
++                WriteOutput(spots, true);
++                WriteOutput(ceiling, false);
++            }
++            else if (windowOn)
+             {
+                 WriteOutput(ceiling, true);
+                 WriteOutput(window, false);
+@@ -523,7 +535,6 @@
+             LightControlMulti[IOCardID.ID_1]?.TurnSingleLight( EastSideIOAssignment.indDigitalOutput_SpotFrontSide_1_4, command );
+             LightControlMulti[IOCardID.ID_1]?.TurnSingleLight( EastSideIOAssignment.indDigitalOutput_SpotFrontSide_5_8, command );
+             LightControlMulti[IOCardID.ID_1]?.TurnSingleLight( EastSideIOAssignment.indDigitalOutput_SpotBackSide_1_3,  command );
+-            LightControlMulti[IOCardID.ID_1]?.TurnSingleLight( EastSideIOAssignment.indDigitalOutput_SpotBackSide_4_8,  command );
+         }
+ 
+         int effectStopPending;
+@@ -595,7 +606,8 @@
+ 
+                 case ComandoString.TURN_ALL_LIGHTS_OFF:
+                      for (int i = FirstLedOutput; i <= LastLedOutput; i++)
+-                         LightControlMulti[IOCardID.ID_1]?.TurnSingleLight(i, false);
++                         if (i != EastSideIOAssignment.indDigitalOutput_SpotBackSide_1_3)
++                             LightControlMulti[IOCardID.ID_1]?.TurnSingleLight(i, false);
+                      TurnCeilingGalleryDownside( GeneralConstants.OFF );
+                      TurnGalleryUpSide( GeneralConstants.OFF );
+                      LightControlMulti[IOCardID.ID_1]?.TurnSingleLight( EastSideIOAssignment.indLightsTriangleGalleryBack, false );
+--- a/light/Properties/AssemblyInfo.cs
++++ b/light/Properties/AssemblyInfo.cs
+@@ -30,6 +30,6 @@
+ //      Buildnummer
+ //      Revision
+ //
+-[assembly: AssemblyVersion( "0.0.0.25" )]
+-[assembly: AssemblyFileVersion( "0.0.0.25" )]
++[assembly: AssemblyVersion( "0.0.0.26" )]
++[assembly: AssemblyFileVersion( "0.0.0.26" )]
+ [assembly: NeutralResourcesLanguageAttribute("en")]

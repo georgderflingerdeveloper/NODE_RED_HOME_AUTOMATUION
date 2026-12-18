@@ -11,6 +11,7 @@ test('Alle Alexa-Ziele nutzen vorhandene Steuerungen. Haus-Aus bleibt auch bei W
     const node=id=>{
         assert.ok(flow.has(id),id);
         return {receive:m=>calls.push([id,m]),operate:(...args)=>calls.push(['tv',args]),voiceGallery:(...args)=>calls.push(['effect',args]),
+            overrideGallery:()=>calls.push(['manual-override']),
             voiceTimer:(target,start)=>calls.push([id,target,start]),
             context:()=>({get:()=>({devices:{relay:'online'},lastUpdate:Date.now()})})};
     };
@@ -44,6 +45,23 @@ test('Alle Alexa-Ziele nutzen vorhandene Steuerungen. Haus-Aus bleibt auch bei W
     await assert.rejects(lights.route('house',false,deps),/ausgeschaltet/);
     await assert.rejects(lights.route('off-timer',true,deps),/ausgeschaltet/);
     assert.equal(calls.length,5);
+});
+test('Alexa wartet unten auf den letzten Effektschritt und verwirft inzwischen abgebrochene Aufträge',async()=>{
+    for (const cancel of [true,false]) {
+        let finish, enabled=true;
+        const sent=[];
+        const pending=lights.route('living-down',true,{
+            node:()=>({overrideGallery:()=>new Promise(resolve=>{finish=resolve;})}),
+            allowed:()=>enabled,
+            setCircuit:(c,on)=>sent.push([c.key,on])
+        });
+        assert.deepEqual(sent,[]);
+        enabled=!cancel;
+        finish();
+        if(cancel) await assert.rejects(pending,/abgebrochen/);
+        else await pending;
+        assert.deepEqual(sent,cancel?[]:[['living/down',true]]);
+    }
 });
 test('Licht Dreieck oben schaltet ausschließlich die beiden Balken im Westen',async()=>{
     const packets=[];

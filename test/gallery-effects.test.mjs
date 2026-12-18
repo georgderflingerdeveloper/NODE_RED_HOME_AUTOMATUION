@@ -3,12 +3,18 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import gallery from '../nodes/gallery.cjs';
+import io from '../nodes/living-room-io.cjs';
 import {route} from '../nodes/alexa-targets.cjs';
 function fixture(initial=0){
  const db=new DatabaseSync(':memory:');db.exec(readFileSync('nodes/home-automation-history.schema.sql','utf8'));let mask=initial,time=Date.now();
  const writes=[];
  const engine=gallery.create(db,{timers:false,now:()=>time,random:()=>0,read:async()=>mask,
-  write:async(id,on)=>{writes.push(id);const i=id.startsWith('down')?Number(id.slice(5))-1:Number(id.slice(3))+3;mask=on?mask|(1<<i):mask&~(1<<i);},
+  write:async(id,on)=>{
+   const i=io.galleryLights.findIndex(light=>light.id===id && !light.retired);
+   assert.ok(i>=0,id);
+   writes.push(id);
+   mask=on?mask|(1<<i):mask&~(1<<i);
+  },
   temp:()=>({value:21.3,observed_at:time-3000,device_name:'Wohnzimmer'})});
  return {engine,db,writes,time:()=>time,wait:n=>time+=n,close(){engine.close();db.close();}};
 }
@@ -32,6 +38,38 @@ test('Teach führt durch Stabilisierung, Handyverlust und Bewertung und archivie
  await e.command({action:'effect',area:'gemeinsam',learnedId:learned.id});await e.tick();assert.equal(e.state().mask,0);assert.equal(e.state().active,'');
  }finally{f.close();}
 });
+test('Langdruck unten stoppt nur Effekte mit unteren Spots und erhält den Zeitplan',async()=>{
+ for(const area of ['oben','unten','gemeinsam']){
+  const f=fixture(),e=f.engine;
+  try{
+   const initial=e.state().config;
+   await e.command({action:'lower-hold'});
+   assert.deepEqual(e.state().config,initial);
+   await e.command({action:'effect',area,mode:'sequenziell',seconds:2});
+   await e.tick();
+   await e.command({action:'lower-hold'});
+   f.wait(3000);await e.tick();
+   assert.equal(e.state().active,area==='oben'?'effect':'');
+   assert.deepEqual(f.writes,area==='oben'?['up-1','up-2']:['down-1']);
+   assert.equal(e.state().config.manual_override,0);
+  }finally{f.close();}
+ }
+});
+
+test('Langdruck unten hat auch während der ersten USB-Abfrage Vorrang',async()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec(readFileSync('nodes/home-automation-history.schema.sql','utf8'));
+ let finish;
+ const engine=gallery.create(db,{timers:false,read:()=>new Promise(resolve=>{finish=resolve;}),write:assert.fail});
+ try{
+  const start=engine.command({action:'effect',area:'unten',mode:'sequenziell',seconds:2});
+  await engine.command({action:'lower-hold'});
+  finish(0);
+  await start;
+  assert.equal(engine.state().active,'');
+ }finally{engine.close();db.close();}
+});
+
 test('Zeitfenster über Wiener Mitternacht behält denselben Abend',()=>{
  const c={scheduled:true,start_time:'20:00',end_time:'02:00'};
  assert.equal(gallery.windowKey(Date.parse('2026-11-24T23:54:00Z'),c),'2026-11-24');
@@ -81,7 +119,7 @@ test('Handy-Diagnose trennt Lichtquelle, Messzeitraum, Raumtemperatur und Gerät
 });
 
 for(const mode of ['sequenziell','zufall']){
- test('Fester Abendeffekt '+mode+' schaltet alle 13 verfügbaren Kreise einzeln weiter, auch mit nur einer gelernten Szene',async()=>{
+ test('Fester Abendeffekt '+mode+' schaltet alle 14 verfügbaren Kreise einzeln weiter, auch mit nur einer gelernten Szene',async()=>{
   const f=fixture();
   try{
    f.db.exec("INSERT INTO gallery_teach(start,end,place) VALUES(1,2,'Sofa'); INSERT INTO gallery_step(teach,at,mask,rating) VALUES(1,1,0,'angenehm')");
@@ -99,8 +137,8 @@ for(const mode of ['sequenziell','zufall']){
     previous=mask;
     f.wait(1999);await f.engine.tick();assert.equal(f.writes.length,step+1);f.wait(1);
    }
-   assert.equal(new Set(on).size,13);
-   if(mode==='sequenziell')assert.deepEqual(on.slice(0,6),['down-1','down-2','up-1','up-2','up-3','up-4']);
+   assert.equal(new Set(on).size,14);
+   if(mode==='sequenziell')assert.deepEqual(on.slice(0,6),['down-1','down-2','led-14','up-1','up-2','up-3']);
    else assert.notEqual(on[0],'down-1');
    await f.engine.command({action:'stop'});f.wait(10000);await f.engine.tick();assert.equal(f.writes.length,65);
   }finally{f.close();}
@@ -213,12 +251,14 @@ test('Oben ist vorausgewählt. Beide Modi respektieren den Bereich auch bei eine
     }
     const writes=f.writes.slice(start);
     assert.equal(writes.length,60);
-    assert.ok(writes.every(id=>id.startsWith(area==='oben'?'up-':'down-')));
-    assert.equal(new Set(writes).size,area==='oben'?11:2);
+    if(area==='oben'){
+     assert.ok(writes.every(id=>id.startsWith('up-')));
+     assert.equal(new Set(writes).size,11);
+    }else assert.deepEqual(new Set(writes),new Set(['down-1','down-2','led-14']));
    }
    await e.command({action:'stop'});
    await e.command({action:'effect',mode,seconds:2});
-   await e.tick();assert.match(f.writes.at(-1),/^down-/);
+   await e.tick();assert.ok(['down-1','down-2','led-14'].includes(f.writes.at(-1)));
   }finally{f.close();}
  }
 });
@@ -299,4 +339,37 @@ test('Effekt bestätigt den geschalteten Kreis auch bei verspäteter Rückmeldun
   assert.deepEqual(states,[false,true,false]);
   assert.deepEqual(writes,[['up-1',true],['up-3',true]]);
  }finally{engine.close();db.close();}
+});
+
+test('Alexa gibt der unteren Galerie Vorrang, auch wenn die obere Karte nicht antwortet', async () => {
+ const {default:lights}=await import('../nodes/alexa-targets.cjs');
+ for(const target of ['lounge','living-down']){
+  for(const on of [true,false]){
+   const f=fixture(on?3:0);
+   try {
+    await f.engine.command({action:'effect',area:'unten',mode:'sequenziell',seconds:2});
+    const commands=[];
+    const deps={
+     allowed:()=>true,
+     node(id){
+      if(id==='datenbank_history_store')return {overrideGallery:()=>f.engine.command({action:'manual-override'})};
+      // Die obere Karte liefert beim Schaltauftrag keine Rückmeldung.
+      return {receive(){}};
+     },
+     setCircuit(circuit,value){
+      return io.switchLight(circuit.key.split('/')[1],value,(_host,_port,command)=>commands.push(command));
+     }
+    };
+    await lights.route(target,on,deps);
+    f.wait(3000);
+    await f.engine.tick();
+    assert.deepEqual(f.writes,[],target+' darf nicht vom Effekt überschrieben werden');
+    assert.equal(f.engine.state().config.manual_override,1);
+    const suffix=on?'ON':'OFF';
+    const lower=commands.filter(command=>/GALLERY-DOWN|WINDOW-SOUTHEAST-UPSIDE|PIEAST-LED-14/.test(command));
+    assert.deepEqual(lower,['TURN-LIGHT-WINDOW-SOUTHEAST-UPSIDE-'+suffix,'TURN-GALLERY-DOWN-'+suffix]);
+    assert.deepEqual(io.lights.find(l=>l.id==='down').channels,[0,1,14,7]);
+   } finally {f.close();}
+  }
+ }
 });

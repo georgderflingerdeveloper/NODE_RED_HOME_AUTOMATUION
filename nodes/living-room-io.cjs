@@ -12,26 +12,40 @@ const upper = [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 function lamp(id, name, serial, channels, command, section = 'Raumlicht') {
     return { id, name, serial, channels, command, section };
 }
-// Die Positionen der alten Galeriekreise sind als Bits im Szenenarchiv gespeichert.
+// Die bestehende ID bleibt für Matter, Abwesenheitsregeln und gemerkte Lichter erhalten.
+const windowSpots = lamp('led-14', 'Unten 3 · 3 Spots zum Fenster', first, [14], 'PIEAST-LED-14', 'Galerie einzeln');
+const lowerSpots = [
+    lamp('down-1', 'Unten 1', first, [0], 'GALLERY-DOWN-1', 'Galerie einzeln'),
+    lamp('down-2', 'Unten 2', first, [1], 'GALLERY-DOWN-2', 'Galerie einzeln'),
+    windowSpots
+];
+const upperSingles = upper.map((ch, i) => lamp('up-' + (i+1), 'Oben ' + (i+1), second, [ch], 'GALLERY-UP' + (i+1), 'Galerie einzeln'));
+// Platz vier bleibt im Szenenarchiv reserviert, damit die oberen Kreise ihre Bits behalten.
 const galleryLights = [
-    ...[0, 1, 2, 3].map((ch, i) => lamp('down-' + (i+1), 'Unten ' + (i+1), first, [ch], 'GALLERY-DOWN-' + (i+1), 'Galerie einzeln')),
-    ...upper.map((ch, i) => lamp('up-' + (i+1), 'Oben ' + (i+1), second, [ch], 'GALLERY-UP' + (i+1), 'Galerie einzeln'))
-].map(light => ['down-3', 'down-4'].includes(light.id) ? {...light, retired:true} : light);
-const lights = [
+    ...lowerSpots,
+    {id:'down-4', name:'Unten 4', retired:true},
+    ...upperSingles
+];
+const lowerLedNames = new Map([[8, 'Dreieckfenster West Balken 2']]);
+const galleryWindow = lamp('window', 'Decke unten Vorderseite bei Fernseher', first, [7], 'LIGHT-WINDOW-SOUTHEAST-UPSIDE');
+const roomLights = [
     lamp('wall', 'Wandleuchte West', west, [14], 'LIGHTS-WALL-WEST'),
     lamp('ledge', 'Fensterbank West', west, [4, 5], 'WINDOW-LEDGE-WEST'),
-    lamp('window', 'Fenster oben Ost', first, [7], 'LIGHT-WINDOW-SOUTHEAST-UPSIDE'),
+    galleryWindow,
     lamp('left', 'Lichtbalken Tür links', west, [0], 'WINDOW-LIGHT-DOOR-ENTRY-LEFT'),
-    lamp('door', 'Licht über der Tür', first, [5], 'LIGHTBAR-OVER-DOOR-ENTRY'),
     lamp('right', 'Fenster rechts neben der Tür', first, [6], 'LIGHTBAR-OVER-RIGHTWINDOW-BESIDE-DOOR'),
     lamp('triangle-west', 'Dreieckfenster West', west, [6], 'LIGHT-TRIANGLE-SMALL-WEST'),
-    lamp('led-8', 'Dreieckfenster West Balken 2', first, [8], 'PIEAST-LED-8', 'LEDs unten'),
-    lamp('down', 'Galerie unten', first, [0, 1, 2, 3], 'GALLERY-DOWN'),
+    lamp('down', 'Galerie unten', first, [...lowerSpots.flatMap(light => light.channels), ...galleryWindow.channels], 'GALLERY-DOWN'),
     // The installed group command covers ten circuits. Upper 11 is a separate light bar.
-    lamp('up', 'Galerie oben · 1–10', second, upper.slice(0, 10), 'GALLERY-UP'),
-    ...galleryLights
+    lamp('up', 'Galerie oben · 1–10', second, upper.slice(0, 10), 'GALLERY-UP')
 ];
-const upperGroupChannels = lights.find(light => light.id === 'up').channels;
+const lowerLeds = [8, 9, 10, 11, 12, 13].map(channel =>
+    lamp('led-' + channel, lowerLedNames.get(channel) || 'LED · DO' + channel,
+        first, [channel], 'PIEAST-LED-' + channel, 'LEDs unten'));
+// Die Hauptbridge behält ihre Endpunktreihenfolge. Das Dashboard ordnet nach Schaltfolge.
+const lights = [...roomLights, ...lowerSpots.slice(0, 2), ...upperSingles, ...lowerLeds, windowSpots];
+const dashboardLights = [...roomLights, ...lowerLeds, ...lowerSpots, ...upperSingles];
+const upperGroupChannels = roomLights.find(light => light.id === 'up').channels;
 const upperMask = upperGroupChannels.reduce((mask, ch) => mask | (1 << ch), 0);
 const upperListeners = new Set();
 
@@ -98,11 +112,12 @@ async function readCards(side) {
 }
 
 function status(devices, now = Date.now()) {
-    return lights.map(({id, name, serial, channels, section}) => {
+    return dashboardLights.map(({id, name, serial, channels, section}) => {
         const card = devices[serial];
         const count = channels.filter(ch => card && (card.outputs & (1 << ch))).length;
         const state = !card || card.until <= now ? 'unknown' : count === channels.length ? 'on' : count ? 'mixed' : 'off';
-        return { id, name, section, state, until: card?.until || 0 };
+        const waiting = id.startsWith('led-') && !card?.ledControls;
+        return { id, name, section, state:waiting ? 'unknown' : state, until:card?.until || 0, waiting };
     });
 }
 
@@ -136,6 +151,8 @@ function contacts(hm, cards, now = Date.now(), windows = []) {
 async function switchLight(id, on, send = sendUdp) {
     const light = lights.find(item => item.id === id);
     if (!light || typeof on !== 'boolean') throw Error('Ungültiger Lichtbefehl');
+    // PIEAST schaltet die drei Spotkreise selbst. DO7 bleibt ein eigener Befehl.
+    if (id === 'down') await switchLight(galleryWindow.id, on, send);
     await send(hosts[light.serial === west ? 'west' : 'east'], 10000, 'TURN-' + light.command + (on ? '-ON' : '-OFF'));
 }
 
@@ -148,4 +165,4 @@ function sendUdp(host, port, text) {
         });
     });
 }
-module.exports = {observeUpperGroup, upperState, sampleController, sample, status, contacts, switchLight, lights, galleryLights, first, second, west};
+module.exports = {observeUpperGroup, upperState, sampleController, sample, status, contacts, switchLight, lights, galleryLights, lowerSpots, upperSingles, first, second, west};

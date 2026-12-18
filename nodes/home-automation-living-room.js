@@ -1,9 +1,10 @@
 'use strict';
-const {sample, status, contacts, switchLight, first, second, west} = require('./living-room-io.cjs');
+const {sample, status, contacts, switchLight, lights, lowerSpots, upperSingles, first, second, west} = require('./living-room-io.cjs');
 
 const windows = require('./living-room-windows.cjs');
 const path = require('node:path');
 module.exports = RED => {
+    const overrideGallery = () => RED.nodes.getNode('datenbank_history_store').overrideGallery();
     function LivingRoom(config) {
         RED.nodes.createNode(this, config);
         const node = this, cards = {}, jobs = {}, sampled = {};
@@ -38,13 +39,23 @@ module.exports = RED => {
             } catch(e) {session=null;reply('start',e.message?.startsWith('Command failed')?'Der Pi antwortet nicht. Bitte erneut beginnen.':e.message);}
             finally {sampling=false;}
         }
+        const gallerySwitches = ['down', ...lowerSpots.map(light => light.id), 'up', ...upperSingles.map(light => light.id)];
+        const reported = new Map();
         function publish(socketid) {
-            if (!closed) node.send({topic:'living-room/state', socketid,
-                payload:{lights:status(cards), contacts:contacts(hm, cards, Date.now(), saved)}});
+            if (closed) return;
+            const roomContacts=contacts(hm,cards,Date.now(),saved);
+            const rows = status(cards);
+            const feedback = gallerySwitches.map(id => {
+                const state = rows.find(row => row.id === id).state;
+                if (reported.get(id) === state) return null;
+                reported.set(id,state);
+                return {payload:state === 'on' || state === 'mixed', enabled:state !== 'unknown'};
+            });
+            node.send([{topic:'living-room/state',socketid,payload:{lights:rows,contacts:roomContacts}}, ...feedback]);
         }
-        function refresh(side) {
-            if (jobs[side] || Date.now() - (sampled[side] || 0) < 2200) return;
-            jobs[side] = sample(side).catch(() => ({})).then(readings => {
+        function refresh(side, force = false, requiredCards = []) {
+            if (closed || jobs[side] || (!force && Date.now() - (sampled[side] || 0) < 2200)) return jobs[side];
+            return jobs[side] = sample(side, force, requiredCards).catch(() => ({})).then(readings => {
                 for (const serial of side === 'east' ? [first, second] : [west]) delete cards[serial];
                 Object.assign(cards, readings);
                 sampled[side] = Date.now();
@@ -62,12 +73,28 @@ module.exports = RED => {
                 publish(msg.socketid);
                 refresh('east');
                 refresh('west');
-            } else if (msg.topic === 'living-room/set') {
-                const {id, on} = msg.payload || {};
-                const available = status(cards).find(row => row.id === id && row.state !== 'unknown');
+            } else if (msg.topic === 'living-room/set' || gallerySwitches.some(id => msg.topic === 'living-room/switch/'+id)) {
+                const {id, on} = msg.topic === 'living-room/set' ? msg.payload || {} :
+                    {id:msg.topic.slice('living-room/switch/'.length), on:msg.payload};
+                const light = lights.find(row => row.id === id);
                 try {
-                    if (!available) throw Error('Keine aktuelle Rückmeldung');
+                    if (!light) throw Error('Licht unbekannt');
+                    if (typeof on !== 'boolean') throw Error('Ungültiger Schaltzustand');
+                    if (on === true && msg.socketid) {
+                        RED.nodes.getNode('house_light_memory')?.noteRoomLight('Dashboard Wohnzimmer', true);
+                    }
+                    const side = light.serial === west ? 'west' : 'east';
+                    const available = () => status(cards).some(row => row.id === id && row.state !== 'unknown');
+                    if (!available()) {
+                        if (jobs[side]) await jobs[side];
+                        await refresh(side, true, [light.serial]);
+                        if (!available()) throw Error('Keine aktuelle Rückmeldung');
+                    }
+                    if (id === 'up' || id === 'down') await overrideGallery();
                     await switchLight(id, on);
+                    // Eine bereits laufende Abfrage kann vor dem Schalten begonnen haben.
+                    if (jobs[side]) await jobs[side];
+                    await refresh(side, true, [light.serial]);
                 } catch {
                     if (!closed) node.send({topic:'living-room/error', socketid:msg.socketid, payload:{id}});
                 }

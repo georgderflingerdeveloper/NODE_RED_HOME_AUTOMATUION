@@ -488,7 +488,7 @@
                 "y": 2542.7267780303955,
                 "wires": [
                     {
-                        "id": "d3c59bcd.8bf718"
+                        "id": "5698937a.c33e4c"
                     }
                 ]
             }
@@ -518,7 +518,7 @@
                 "y": 2487.7266550064087,
                 "wires": [
                     {
-                        "id": "d3bc916.9bdf47"
+                        "id": "3851963e.783a1a"
                     }
                 ]
             }
@@ -608,7 +608,7 @@
                 "y": 1559.7328147888184,
                 "wires": [
                     {
-                        "id": "f5edce8d.7058b"
+                        "id": "219271c2.3aeb5e"
                     }
                 ]
             }
@@ -638,7 +638,7 @@
                 "y": 2425.726776123047,
                 "wires": [
                     {
-                        "id": "ac5d0ed5.a4698"
+                        "id": "2bb209b5.9fdf76"
                     }
                 ]
             }
@@ -668,7 +668,7 @@
                 "y": 2363.726781845093,
                 "wires": [
                     {
-                        "id": "9b7fb993.cf8aa8"
+                        "id": "5d8ab761.552368"
                     }
                 ]
             }
@@ -698,7 +698,7 @@
                 "y": 1624.0112571716309,
                 "wires": [
                     {
-                        "id": "d4205800.eafa98"
+                        "id": "919e20c8.c749a"
                     }
                 ]
             }
@@ -758,7 +758,7 @@
                 "y": 2322.7264976501465,
                 "wires": [
                     {
-                        "id": "24663af3.ee3a36"
+                        "id": "76ac2f2a.44c4a"
                     }
                 ]
             }
@@ -878,7 +878,7 @@
                 "y": 1892.2264671325684,
                 "wires": [
                     {
-                        "id": "d8bcccf0.10541"
+                        "id": "17f40115.67571f"
                     }
                 ]
             }
@@ -908,7 +908,7 @@
                 "y": 2286.7265281677246,
                 "wires": [
                     {
-                        "id": "9bf8988d.9fd508"
+                        "id": "c617dc83.01e63"
                     }
                 ]
             }
@@ -938,7 +938,7 @@
                 "y": 2242.726587295532,
                 "wires": [
                     {
-                        "id": "c1e9e872.58a348"
+                        "id": "1c8cf8a0.b34597"
                     }
                 ]
             }
@@ -968,7 +968,7 @@
                 "y": 1951.4764671325684,
                 "wires": [
                     {
-                        "id": "47a69112.94d"
+                        "id": "92d9bb85.832db8"
                     }
                 ]
             }
@@ -998,7 +998,7 @@
                 "y": 2000.8097190856934,
                 "wires": [
                     {
-                        "id": "e8b24c7b.b1669"
+                        "id": "bed70e4.0186af"
                     }
                 ]
             }
@@ -1058,7 +1058,7 @@
                 "y": 80,
                 "wires": [
                     {
-                        "id": "eae848c3.f33078"
+                        "id": "c7f4a8b7.bef9f8"
                     }
                 ]
             }
@@ -1098,7 +1098,7 @@
                 "y": 100,
                 "wires": [
                     {
-                        "id": "22b82a20.270176"
+                        "id": "44b81f44.a5266"
                     }
                 ]
             }
@@ -1138,7 +1138,7 @@
                 "y": 2164.726493835449,
                 "wires": [
                     {
-                        "id": "cde32557.f86308"
+                        "id": "eb8c74c5.c28818"
                     }
                 ]
             }
@@ -1168,7 +1168,7 @@
                 "y": 2202.726583480835,
                 "wires": [
                     {
-                        "id": "6a660298.a819fc"
+                        "id": "9282d027.3f4a5"
                     }
                 ]
             }
@@ -3357,16 +3357,16 @@
     {
         "id": "d3c59bcd.8bf718",
         "type": "ui_switch",
-        "z": "6246a200.ac18dc",
+        "z": "hmip_flow",
         "name": "GALLERY UP 11",
         "label": "LEUCHTEN OBEN 11",
         "group": "ee7391e3.0774",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up-11",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -3376,13 +3376,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 800.0158004760742,
-        "y": 2542.7267780303955,
+        "x": 1050,
+        "y": 1460,
         "wires": [
             [
-                "5698937a.c33e4c"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "5698937a.c33e4c",
@@ -3401,16 +3402,16 @@
     {
         "id": "d3bc916.9bdf47",
         "type": "ui_switch",
-        "z": "fbecec3.074551",
+        "z": "hmip_flow",
         "name": "GALLERY UP 10",
         "label": "LEUCHTEN OBEN 10",
         "group": "ee7391e3.0774",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up-10",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -3420,13 +3421,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 953.0157699584961,
-        "y": 2487.7266550064087,
+        "x": 1050,
+        "y": 1420,
         "wires": [
             [
-                "3851963e.783a1a"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "3851963e.783a1a",
@@ -3533,16 +3535,16 @@
     {
         "id": "f5edce8d.7058b",
         "type": "ui_switch",
-        "z": "1976d7f.0dd9028",
+        "z": "hmip_flow",
         "name": "GALLERY DOWN",
         "label": "LEUCHTEN NACH UNTEN",
         "group": "468e6c40.6e8c54",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/down",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -3552,13 +3554,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 2724.014404296875,
-        "y": 1559.7328147888184,
+        "x": 1050,
+        "y": 820,
         "wires": [
             [
-                "219271c2.3aeb5e"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "219271c2.3aeb5e",
@@ -3577,16 +3580,16 @@
     {
         "id": "ac5d0ed5.a4698",
         "type": "ui_switch",
-        "z": "be228d90.8caef",
+        "z": "hmip_flow",
         "name": "GALLERY UP 9",
         "label": "LEUCHTEN OBEN 9",
         "group": "ee7391e3.0774",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up-9",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -3596,13 +3599,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 1066.0157165527344,
-        "y": 2425.726776123047,
+        "x": 1050,
+        "y": 1380,
         "wires": [
             [
-                "2bb209b5.9fdf76"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "2bb209b5.9fdf76",
@@ -3621,16 +3625,16 @@
     {
         "id": "9b7fb993.cf8aa8",
         "type": "ui_switch",
-        "z": "fb9db58e.530998",
+        "z": "hmip_flow",
         "name": "GALLERY UP 8",
         "label": "LEUCHTEN OBEN 8",
         "group": "ee7391e3.0774",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up-8",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -3640,13 +3644,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 1196.015640258789,
-        "y": 2363.726781845093,
+        "x": 1050,
+        "y": 1340,
         "wires": [
             [
-                "5d8ab761.552368"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "5d8ab761.552368",
@@ -3665,16 +3670,16 @@
     {
         "id": "d4205800.eafa98",
         "type": "ui_switch",
-        "z": "24a391fc.9c0f9e",
+        "z": "hmip_flow",
         "name": "GALLERY UP",
         "label": "LEUCHTEN NACH OBEN",
         "group": "468e6c40.6e8c54",
         "order": 2,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -3684,13 +3689,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 2662.028564453125,
-        "y": 1624.0112571716309,
+        "x": 1050,
+        "y": 1020,
         "wires": [
             [
-                "919e20c8.c749a"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "919e20c8.c749a",
@@ -3753,16 +3759,16 @@
     {
         "id": "24663af3.ee3a36",
         "type": "ui_switch",
-        "z": "6dbd2357.9181cc",
+        "z": "hmip_flow",
         "name": "GALLERY UP 7",
         "label": "LEUCHTEN OBEN 7",
         "group": "ee7391e3.0774",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up-7",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -3772,13 +3778,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 1298.0157012939453,
-        "y": 2322.7264976501465,
+        "x": 1050,
+        "y": 1300,
         "wires": [
             [
-                "76ac2f2a.44c4a"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "76ac2f2a.44c4a",
@@ -3929,16 +3936,16 @@
     {
         "id": "d8bcccf0.10541",
         "type": "ui_switch",
-        "z": "59dc7866.dede98",
+        "z": "hmip_flow",
         "name": "GALLERY DOWN 1",
         "label": "LEUCHTEN UNTEN 1",
         "group": "59870186.4c225",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/down-1",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -3948,13 +3955,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 2422.765625,
-        "y": 1892.2264671325684,
+        "x": 1050,
+        "y": 870,
         "wires": [
             [
-                "17f40115.67571f"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "17f40115.67571f",
@@ -3973,16 +3981,16 @@
     {
         "id": "9bf8988d.9fd508",
         "type": "ui_switch",
-        "z": "ea250672.3772b8",
+        "z": "hmip_flow",
         "name": "GALLERY UP 6",
         "label": "LEUCHTEN OBEN 6",
         "group": "ee7391e3.0774",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up-6",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -3992,13 +4000,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 1392.0158157348633,
-        "y": 2286.7265281677246,
+        "x": 1050,
+        "y": 1260,
         "wires": [
             [
-                "c617dc83.01e63"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "c617dc83.01e63",
@@ -4017,16 +4026,16 @@
     {
         "id": "c1e9e872.58a348",
         "type": "ui_switch",
-        "z": "bbbc4d26.67bb6",
+        "z": "hmip_flow",
         "name": "GALLERY UP 5",
         "label": "LEUCHTEN OBEN 5",
         "group": "ee7391e3.0774",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up-5",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -4036,13 +4045,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 1514.0156478881836,
-        "y": 2242.726587295532,
+        "x": 1050,
+        "y": 1220,
         "wires": [
             [
-                "1c8cf8a0.b34597"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "1c8cf8a0.b34597",
@@ -4061,16 +4071,16 @@
     {
         "id": "47a69112.94d",
         "type": "ui_switch",
-        "z": "71195148.90b36",
+        "z": "hmip_flow",
         "name": "GALLERY DOWN 2",
         "label": "LEUCHTEN UNTEN 2",
         "group": "59870186.4c225",
         "order": 2,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/down-2",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -4080,13 +4090,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 2425,
-        "y": 1951.4764671325684,
+        "x": 1050,
+        "y": 920,
         "wires": [
             [
-                "92d9bb85.832db8"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "92d9bb85.832db8",
@@ -4105,16 +4116,16 @@
     {
         "id": "e8b24c7b.b1669",
         "type": "ui_switch",
-        "z": "5adde79.cef0318",
+        "z": "hmip_flow",
         "name": "GALLERY DOWN 3",
-        "label": "LEUCHTEN UNTEN 3",
+        "label": "UNTEN 3 · 3 SPOTS ZUM FENSTER",
         "group": "59870186.4c225",
         "order": 3,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/led-14",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -4124,13 +4135,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 2430.333251953125,
-        "y": 2000.8097190856934,
+        "x": 1050,
+        "y": 960,
         "wires": [
             [
-                "bed70e4.0186af"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "bed70e4.0186af",
@@ -4193,16 +4205,16 @@
     {
         "id": "eae848c3.f33078",
         "type": "ui_switch",
-        "z": "920f6b4f.48eac8",
+        "z": "hmip_flow",
         "name": "GALLERY UP 1",
         "label": "LEUCHTEN OBEN 1",
         "group": "ee7391e3.0774",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up-1",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -4212,13 +4224,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 240,
-        "y": 80,
+        "x": 1050,
+        "y": 1060,
         "wires": [
             [
-                "c7f4a8b7.bef9f8"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "c7f4a8b7.bef9f8",
@@ -4237,16 +4250,16 @@
     {
         "id": "22b82a20.270176",
         "type": "ui_switch",
-        "z": "14763e8a.16f4e1",
+        "z": "hmip_flow",
         "name": "GALLERY UP 2",
         "label": "LEUCHTEN OBEN 2",
         "group": "ee7391e3.0774",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up-2",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -4256,13 +4269,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 220,
-        "y": 100,
+        "x": 1050,
+        "y": 1100,
         "wires": [
             [
-                "44b81f44.a5266"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "44b81f44.a5266",
@@ -4283,16 +4297,16 @@
     {
         "id": "cde32557.f86308",
         "type": "ui_switch",
-        "z": "6f1a9f64.905d8",
+        "z": "hmip_flow",
         "name": "GALLERY UP 3",
         "label": "LEUCHTEN OBEN  3",
         "group": "ee7391e3.0774",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up-3",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -4302,13 +4316,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 1893.015712738037,
-        "y": 2164.726493835449,
+        "x": 1050,
+        "y": 1140,
         "wires": [
             [
-                "eb8c74c5.c28818"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "eb8c74c5.c28818",
@@ -4327,16 +4342,16 @@
     {
         "id": "6a660298.a819fc",
         "type": "ui_switch",
-        "z": "9fee7c36.f7377",
+        "z": "hmip_flow",
         "name": "GALLERY UP 4",
         "label": "LEUCHTEN OBEN 4",
         "group": "ee7391e3.0774",
         "order": 1,
         "width": 0,
         "height": 0,
-        "passthru": true,
-        "decouple": "false",
-        "topic": "",
+        "passthru": false,
+        "decouple": "true",
+        "topic": "living-room/switch/up-4",
         "style": "",
         "onvalue": "true",
         "onvalueType": "bool",
@@ -4346,13 +4361,14 @@
         "offvalueType": "bool",
         "officon": "",
         "offcolor": "",
-        "x": 1728.0158309936523,
-        "y": 2202.726583480835,
+        "x": 1050,
+        "y": 1180,
         "wires": [
             [
-                "9282d027.3f4a5"
+                "wz_room_io"
             ]
-        ]
+        ],
+        "topicType": "str"
     },
     {
         "id": "9282d027.3f4a5",
@@ -14558,6 +14574,54 @@
         "wires": [
             [
                 "wz_room_ui"
+            ],
+            [
+                "f5edce8d.7058b"
+            ],
+            [
+                "d8bcccf0.10541"
+            ],
+            [
+                "47a69112.94d"
+            ],
+            [
+                "e8b24c7b.b1669"
+            ],
+            [
+                "d4205800.eafa98"
+            ],
+            [
+                "eae848c3.f33078"
+            ],
+            [
+                "22b82a20.270176"
+            ],
+            [
+                "cde32557.f86308"
+            ],
+            [
+                "6a660298.a819fc"
+            ],
+            [
+                "c1e9e872.58a348"
+            ],
+            [
+                "9bf8988d.9fd508"
+            ],
+            [
+                "24663af3.ee3a36"
+            ],
+            [
+                "9b7fb993.cf8aa8"
+            ],
+            [
+                "ac5d0ed5.a4698"
+            ],
+            [
+                "d3bc916.9bdf47"
+            ],
+            [
+                "d3c59bcd.8bf718"
             ]
         ]
     },

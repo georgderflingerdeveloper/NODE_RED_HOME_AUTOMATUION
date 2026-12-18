@@ -72,7 +72,7 @@ def snapshot(side):
                 if current.get(key) == addresses[key])
 
 
-def application(side):
+def application(side, reports):
     """Verify the room program owns the command socket and its USB devices."""
     name = "HomeControl.exe" if side == "ante" else "light.exe"
     with open("/proc/net/udp") as handle:
@@ -97,6 +97,14 @@ def application(side):
                     device = int(address.split(":")[2])
                     if "/dev/bus/usb/%03d/%03d" % (bus, device) in handles:
                         attached.append(serial)
+                if side == "east" and "345764" in attached:
+                    try:
+                        stat = value(proc, "stat").split()
+                        marker = value(proc, "cwd/pieast-led-v1.ready")
+                        if marker == stat[0] + " " + stat[21] and "345764" in reports:
+                            reports["345764"]["ledControls"] = True
+                    except (IOError, OSError, IndexError):
+                        pass
                 return {"listening": True, "attached": attached}
         except (IOError, OSError, ValueError):
             continue
@@ -106,5 +114,5 @@ def application(side):
 side = sys.argv[1]
 # Bestehende Leser greifen direkt per Seriennummer auf die Karten zu.
 result = snapshot(side)
-result["application"] = application(side)
+result["application"] = application(side, result)
 print(json.dumps(result))
