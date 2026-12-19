@@ -1,0 +1,15 @@
+<script type="text/javascript">
+RED.nodes.registerType("home-automation-io-tester", {
+    category: "GEORGSHOME", color: "#b1d6e4", inputs: 1, outputs: 1,
+    icon: "font-awesome/fa-usb", defaults: {name: {value: "IO Tester"}},
+    label: function() { return this.name || "IO Tester"; }
+});
+</script>
+<script type="text/html" data-template-name="home-automation-io-tester">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name"></div>
+</script>
+<script type="text/html" data-help-name="home-automation-io-tester">
+<p>USB-Gruppen des Eaton XN-312-GW-CAN am Home-PC oder per SSH am Laptop bzw. Raspberry Pi. Die Seite startet ohne USB-Zugriff. „Erkennen“ liest Istaufbau, Projekt, Parameter und Kanäle. Der Status kann bei sichtbarer Ansicht regelmäßig abgefragt werden.</p>
+<p>Im Node-RED-Benutzerordner liegen die Zuordnungen in io-tester-groups.json, benannte Stände und bis zu zehn Schnellsicherungen je Gruppe unter io-tester-config und zusätzliche Rechner optional in io-tester-hosts.json.</p>
+<p>Der Einzeltest erfordert eine Bestätigung innerhalb von 60 Sekunden. Software-Force setzt für 30 Sekunden einen separaten Testwert im anfragenden IO Tester. Der überwachte Handbetrieb ist ausschließlich bei eingerichteter io-tester-bench.json und bestätigtem, lastfreiem Prüfstand möglich. Ein bleibt bis Aus oder zum Ende der überwachten Verbindung erhalten. „Gateway-Übernahme prüfen“ liest den aktuellen Aufbau und den gespeicherten Sollaufbau. Kein Befehl überschreibt die Sollkonfiguration im Gateway. Anleitung in docs/EATON_XN300.md.</p>
+</script>

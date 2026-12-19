@@ -3122,5 +3122,31 @@
     "disp": true,
     "width": "8",
     "collapse": false
+  },
+  {
+    "id": "io_tester_flow",
+    "type": "tab",
+    "label": "IO Tester",
+    "disabled": false,
+    "info": "Manuelle USB-Diagnose am Home-PC. Keine Verbindung zu Lichtsteuerung oder Relais."
+  },
+  {
+    "id": "io_tester_tab",
+    "type": "ui_tab",
+    "name": "IO Tester",
+    "icon": "usb",
+    "order": 36,
+    "disabled": false,
+    "hidden": false
+  },
+  {
+    "id": "io_tester_group",
+    "type": "ui_group",
+    "name": "Eaton XN300",
+    "tab": "io_tester_tab",
+    "order": 1,
+    "disp": false,
+    "width": "8",
+    "collapse": false
   }
 ]

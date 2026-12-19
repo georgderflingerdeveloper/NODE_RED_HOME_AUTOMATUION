@@ -20,6 +20,7 @@ function roomSignal(checks, now) {
 }
 
 function register(RED, readRoom) {
+    const popups = require('./dashboard-popups.cjs').registerPopups(RED);
     let roomJob, nextRead = 0;
     function readRooms() {
         if (!roomJob || Date.now() >= nextRead) {
@@ -41,6 +42,12 @@ function register(RED, readRoom) {
             res.sendFile(path.join(__dirname,'dashboard-tones',tone+'.wav')));
     }
     RED.httpNode.get('/home-automation/troubleshoot/signals', async (_req, res) => {
+        res.set('Cache-Control','no-store');
+        if (!popups.enabled()) {
+            // Entfernt auch bestehende Warnfenster in älteren offenen Tabs.
+            const keys = [...Object.keys(rooms),'solar','homematic','wallbox'];
+            return res.json(keys.map(key=>({key,issue:null})));
+        }
         const signals = [...await readRooms()];
         const relay = RED.nodes.getNode('sissi_ewelink_control')?.context().get('room');
         const sissi = signals.find(signal => signal.key === 'sissi');
@@ -74,7 +81,7 @@ function register(RED, readRoom) {
             else boxIssue = false;
         }
         signals.push({key:'wallbox', name:'PCE-Wallbox', article:'wallbox', issue:boxIssue});
-        res.set('Cache-Control','no-store').json(signals);
+        res.json(signals);
     });
 }
 module.exports = {register,roomSignal};

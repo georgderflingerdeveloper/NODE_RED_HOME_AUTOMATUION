@@ -1,0 +1,39 @@
+[
+  {
+    "id": "io_tester_runner",
+    "type": "home-automation-io-tester",
+    "z": "io_tester_flow",
+    "name": "IO Tester",
+    "x": 450,
+    "y": 120,
+    "wires": [
+      [
+        "io_tester_panel"
+      ]
+    ]
+  },
+  {
+    "id": "io_tester_panel",
+    "type": "ui_template",
+    "z": "io_tester_flow",
+    "name": "IO Tester",
+    "group": "io_tester_group",
+    "order": 1,
+    "width": "8",
+    "height": "0",
+    "format": {
+      "$flowSource": "flows/io-tester--io_tester_flow/templates/io-tester.html"
+    },
+    "storeOutMessages": false,
+    "resendOnRefresh": false,
+    "fwdInMessages": false,
+    "templateScope": "local",
+    "x": 160,
+    "y": 120,
+    "wires": [
+      [
+        "io_tester_runner"
+      ]
+    ]
+  }
+]

@@ -181,12 +181,56 @@ function applySound(kind,value) {
         if (picker) setPreview(picker,value);
     });
 }
+const popupEndpoint = '/home-automation/troubleshoot/popups';
+let popupEnabled = false;
+function showPreference(value) {
+    popupEnabled = value;
+    document.querySelectorAll('[data-gh-warnings]').forEach(box=>{
+        box.disabled = false;
+        box.checked = value;
+    });
+    document.querySelectorAll('[data-fault-popups]').forEach(box=>{box.disabled=!value;});
+    if (!value) showStallAlerts([]);
+    window.dispatchEvent(new CustomEvent('gh-warning-preference',{detail:value}));
+}
+async function loadPreference() {
+    try {
+        const response = await fetch(popupEndpoint,{cache:'no-store'});
+        if (response.ok) showPreference((await response.json()).enabled===true);
+    } catch { /* Den letzten bekannten Wert beibehalten. */ }
+}
+function warningSettings() {
+    const row = document.createElement('label');
+    const box = document.createElement('input');
+    const status = document.createElement('small');
+    box.type = 'checkbox';
+    box.dataset.ghWarnings = '';
+    box.disabled = true;
+    box.addEventListener('change',async()=>{
+        box.disabled = true;
+        try {
+            const response = await fetch(popupEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({enabled:box.checked})});
+            if (!response.ok) throw Error();
+            showPreference((await response.json()).enabled===true);
+            status.textContent = 'Gespeichert.';
+            if (popupEnabled) checkStall();
+        } catch {
+            box.checked = popupEnabled;
+            box.disabled = false;
+            status.textContent = 'Speichern fehlgeschlagen.';
+        }
+    });
+    row.append(box,document.createTextNode(' Warn-Pop-ups auf allen Geräten (Räume und Stall)'),status);
+    loadPreference();
+    return row;
+}
 export function soundOptions() {
     subscribe();
     const panel=document.createElement('fieldset');
     const title=document.createElement('legend');
-    title.textContent='Meldungen auf diesem Gerät';
-    panel.append(title);
+    title.textContent='Meldungen';
+    panel.append(title,warningSettings(),document.createTextNode('Auf diesem Gerät'));
     for (const [name,caption] of Object.entries(labels)) {
         const label=document.createElement('label'), box=document.createElement('input');
         box.type='checkbox';
@@ -297,9 +341,11 @@ async function checkStall(){
         if(response.status===404)return;
         if(!response.ok)throw Error();
         const alerts=await response.json();
+        const pref=response.headers.get('X-GH-Popups');
+        if (pref!==null && (pref==='true')!==popupEnabled) showPreference(pref==='true');
         if(!document.hidden)showStallAlerts(alerts);
     }catch{
-        if(!document.hidden)showStallAlerts([{key:'offline',text:'Füllstandsmeldungen nicht erreichbar. Wasser vor Ort prüfen.'}]);
+        if(popupEnabled && !document.hidden)showStallAlerts([{key:'offline',text:'Füllstandsmeldungen nicht erreichbar. Wasser vor Ort prüfen.'}]);
     }finally{readingStall=false;}
 }
 function followStall(){

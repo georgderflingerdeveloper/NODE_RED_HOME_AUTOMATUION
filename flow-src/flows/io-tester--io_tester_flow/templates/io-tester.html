@@ -1,0 +1,939 @@
+<section class="gh-io" ng-attr-id="{{ioPanelId}}" aria-label="IO Tester">
+  <header>
+    <div><small>{{hostName(current.host)}} &nbsp; / &nbsp; MINI-USB</small><h2>Eaton XN300</h2></div>
+    <div class="io-rack" aria-hidden="true">
+      <b ng-repeat="label in rack track by $index">{{label}}</b>
+    </div>
+  </header>
+
+  <section class="io-manual" ng-if="manual">
+    <h3>USB-Handbetrieb · {{current.name}}</h3>
+    <p>Platz {{state.output.slot}} · {{state.output.serial}} · {{hostName(current.host)}}</p>
+    <p ng-if="manual.state!=='active'" role="status">Prüfe Aufbau und USB-Verbindung …</p>
+    <div ng-if="manual.state==='active'">
+      <div class="io-progress">
+        <strong>USB-Sollwerte</strong><span>Überwachung aktiv</span>
+      </div>
+      <div class="io-switches">
+        <button ng-repeat="c in state.output.channels track by c.label" role="switch" ng-attr-aria-label="{{c.label}}"
+                ng-attr-aria-checked="{{!!manual.states[$index]}}"
+                ng-class="{'io-selected':manual.states[$index]}"
+                ng-disabled="manual.ending || manual.busy" ng-click="toggleRelay($index+1)">
+          <strong>{{c.label}}</strong><span>{{manual.states[$index] ? 'Ein' : 'Aus'}}</span>
+        </button>
+      </div>
+      <button class="io-action" ng-click="endManual()" ng-disabled="manual.ending">{{manual.ending ? 'Beenden angefordert …' : 'Alle aus und beenden'}}</button>
+      <p class="io-channel-result" role="status">{{manual.confirmation || 'Bereit · Zum Umschalten antippen.'}}</p>
+      <small>Seite offen lassen · Aus nach 5 s ohne Verbindung angefordert</small>
+      <p>Rücklesung {{manual.checked | date:'HH:mm:ss'}} · Kontakt vor Ort prüfen.</p>
+      <details>
+        <summary>Eingänge · {{state.inputCount}} digital, {{manual.analog.length}} analog</summary>
+        <div class="io-line" ng-repeat="m in state.inputs track by m.slot">
+          <strong>Platz {{m.slot}} · {{m.type}}</strong>
+          <div class="io-lights">
+            <span ng-repeat="c in m.channels track by c.label" ng-class="{'io-selected':manual.io.inputs[$parent.$index].values[$index]}">
+              {{c.label}} · {{manual.io.inputs[$parent.$index].values[$index] ? '1' : '0'}}
+            </span>
+          </div>
+        </div>
+        <div class="io-line" ng-repeat="v in manual.io.analog.channels track by $index">
+          AI{{$index+1}} · {{v.wireBreak ? 'Drahtbruch' : v.raw}}
+        </div>
+      </details>
+    </div>
+  </section>
+  <div ng-show="!manual">
+    <div class="io-feedback io-end" ng-if="manualNotice" role="status" ng-class="manualNotice.ok ? 'io-success' : 'io-failure'">
+      <strong>{{manualNotice.ok ? 'USB-Handbetrieb beendet' : 'USB-Handbetrieb · nicht bestätigt'}}</strong>
+      <p>{{manualNotice.text}}</p>
+      <small ng-if="!manualNotice.ok && manualNotice.checked">Letzte gültige Rücklesung um {{manualNotice.checked | date:'HH:mm:ss'}}. Aktuellen Zustand vor Ort prüfen.</small>
+    </div>
+  <div class="io-tabs" role="group" aria-label="Schnittstellengruppen">
+    <button ng-repeat="g in groups track by g.id" ng-click="selectGroup(g.id)" ng-disabled="busy"
+            ng-attr-aria-pressed="{{current.id===g.id}}">
+      <strong>{{g.name}}</strong><small>{{hostName(g.host)+(g.location ? ' · '+g.location : ' · frei')}}</small>
+    </button>
+  </div>
+  <div ng-if="!current && busy" role="status">Gruppen werden geladen …</div>
+  <div class="io-edit io-source" ng-if="current && !draft">
+    <label>USB-Rechner für {{current.name}}
+      <select ng-model="options.host" ng-options="h.id as h.name for h in hosts"
+              ng-change="editSource()" ng-disabled="busy"></select>
+    </label>
+    <small>{{current.location ? 'USB '+current.location : 'Noch keine Buchse gewählt'}} ·
+      Die Auswahl gilt je Gruppe.</small>
+  </div>
+  <div class="io-tools" ng-if="current && !draft">
+    <button ng-click="editGroup(false)" ng-disabled="busy">Gruppe bearbeiten</button>
+    <button ng-click="editGroup(true)" ng-disabled="busy">+ Gruppe</button>
+  </div>
+  <div ng-if="draft" class="io-edit">
+    <h3>{{draft.add ? 'Neue Gruppe' : 'Gruppe bearbeiten'}}</h3>
+    <label>Gruppenname<input type="text" maxlength="48" ng-model="draft.name" ng-disabled="busy" autocomplete="off"></label>
+    <label>USB-Rechner
+      <select ng-model="draft.host" ng-options="h.id as h.name for h in hosts" ng-change="chooseHost()" ng-disabled="busy"></select>
+    </label>
+    <button ng-click="discover()" ng-disabled="busy">{{busy ? 'Suche läuft …' : 'USB suchen'}}</button>
+    <label>USB-Anschluss
+      <select ng-model="draft.location" ng-options="p.value as p.name for p in choices" ng-disabled="busy"></select>
+    </label>
+    <p ng-if="choices.length===1">Nach dem Anschließen mit „USB suchen“ die freien Buchsen ermitteln.</p>
+    <p ng-if="draft.location">Die Zuordnung gilt für die USB-Buchse an {{hostName(draft.host)}}. Beim Umstecken die Zuordnung prüfen.</p>
+    <div class="io-row">
+      <button ng-click="cancelEdit()" ng-disabled="busy">Abbrechen</button>
+      <button class="io-main" ng-click="saveGroup()" ng-disabled="busy || !draft.name.trim()">Speichern</button>
+    </div>
+    <details ng-if="!draft.add && groups.length>1">
+      <summary>Gruppe entfernen</summary>
+      <p>Nur „{{current.name}}“ und die Zuordnung im IO Tester entfernen?</p>
+      <button ng-click="removeGroup()" ng-disabled="busy">Gruppe wirklich entfernen</button>
+      <button ng-click="cancelEdit()" ng-disabled="busy">Gruppe behalten</button>
+    </details>
+  </div>
+  <p class="io-notice" ng-if="notice" role="status">{{notice}}</p>
+  <button ng-if="!current && !busy" ng-click="reloadGroups()">Erneut laden</button>
+  <div ng-if="current && !draft">
+    <div ng-if="current.location">
+      <div class="io-row">
+        <button class="io-main" ng-click="runTest('detect')" ng-disabled="busy">Erkennen</button>
+        <button ng-click="runTest('status')" ng-disabled="busy">Status lesen</button>
+      </div>
+      <label class="io-poll"><input type="checkbox" ng-model="options.auto" ng-change="toggleAuto()" ng-disabled="busy && !options.auto">
+        <span>Alle 5 Sekunden aktualisieren</span>
+      </label>
+    </div>
+    <p ng-if="!current.location" class="io-hint">Über „Gruppe bearbeiten“ den Rechner und die USB-Buchse auswählen.</p>
+    <div class="io-row">
+      <button ng-if="current.location" ng-click="runTest('snapshot')" ng-disabled="busy">Lesen &amp; sichern</button>
+      <button ng-click="runTest('archive')" ng-disabled="busy">Archiv</button>
+    </div>
+    <div class="io-result" role="status" aria-live="polite" ng-class="state.level">
+      <strong><i></i>{{state.title}}</strong>
+      <p>{{state.text}}</p>
+      <p ng-if="state.verification">{{state.verification.text}}</p>
+      <button ng-if="state.state==='choose'" class="io-main" ng-click="editGroup(false)">Anschluss zuordnen</button>
+      <div class="io-meta" ng-if="state.checkedAt">
+        <span>{{state.action}}</span><time>{{state.checkedAt | date:'HH:mm:ss'}}</time>
+      </div>
+      <div class="io-port" ng-if="state.location">USB {{state.location}} · {{state.port || 'kein eindeutiger Port'}} {{state.driver}}</div>
+      <div ng-if="state.sentHex" class="io-data">
+        Anfrage <code>{{state.sentHex}}</code>
+        Antwort <code>{{state.receivedHex || 'Keine Bytes'}}</code>
+      </div>
+    </div>
+
+    <section ng-if="state.manualToken && state.output && !state.stale && !draftForce" class="io-control">
+      <div class="io-progress">
+        <strong>{{state.output.channels.length}} Ausgänge · Platz {{state.output.slot}}</strong>
+        <span role="timer">Start · {{secondsLeft}} s</span>
+      </div>
+      <small>{{current.name}} · {{hostName(current.host)}} · USB {{current.location}} · Nr. {{state.output.serial}}</small>
+      <p ng-if="state.station.mismatch.length" class="io-caution">Aufbau weicht ab · {{state.station.io.length}} gesteckt, {{state.station.planned.length}} gespeichert.</p>
+      <p>Start nur vor Ort am geprüften, lastfreien Aufbau. CAN getrennt, USB exklusiv.</p>
+      <p>Ein bleibt bis Aus. Bei USB-Ausfall ist die Rücknahme ungewiss.</p>
+      <button class="io-action" ng-click="startManual()" ng-disabled="busy || state.stale">Handbetrieb starten</button>
+    </section>
+    <section class="io-feedback" role="status" ng-if="feedback" ng-class="{'io-success':feedback.ok,'io-failure':feedback.ok===false}">
+      <strong>{{feedback.title}}</strong>
+      <p>{{feedback.text}}</p>
+    </section>
+    <section ng-if="state.record" class="io-saved">
+      <div class="io-edit" ng-if="state.reading || (state.dates && !state.record.label)">
+        <label>Name der Konfiguration
+          <input type="text" maxlength="64" enterkeyhint="done" autocomplete="off" ng-disabled="busy"
+                 ng-model="state.label" placeholder="z. B. Prüfstand Dezember">
+        </label>
+        <button class="io-main" ng-click="saveNamed()" ng-disabled="busy || !state.label.trim()">{{state.dates ? 'Sicherung unter diesem Namen speichern' : 'Aktuelle Konfiguration speichern'}}</button>
+        <p>Speichert den gelesenen Stand von {{(state.record.readAt || state.record.savedAt) | date:'HH:mm:ss'}} im Node-RED-Archiv. Das Soll im Gateway bleibt unverändert.</p>
+      </div>
+      <div ng-if="state.reading && !state.record.savedAt && state.station.mismatch.length" class="io-gateway">
+        <h3>Sollaufbau im Gateway</h3>
+        <p>Der Button sichert Ist und Soll in Node-RED und öffnet die Rückprüfung. Das Gateway lernt die Module beim Gerätestart vor Ort ein.</p>
+        <button ng-disabled="busy || state.stale || !state.station.io.length" ng-click="prepareGateway()">Gateway-Übernahme vorbereiten</button>
+      </div>
+      <h3 ng-if="state.record.label">{{state.record.label}}</h3>
+      <div ng-if="state.dates" class="io-edit">
+        <label>Gespeicherte Konfiguration
+          <select ng-model="state.selected" ng-change="openRecord(state.selected)" ng-disabled="busy">
+            <option ng-repeat="d in state.dates track by $index" ng-value="$index">{{state.labels[$index] || 'Schnellsicherung'}} · {{d | date:'dd.MM.yy HH:mm:ss'}}</option>
+          </select>
+        </label>
+      </div>
+      <div ng-if="state.dates" class="io-row">
+        <button ng-click="openRecord(state.index+1)" ng-disabled="busy || state.index+1>=state.dates.length">Älter</button>
+        <span>{{state.index+1}} / {{state.dates.length}}</span>
+        <button ng-click="openRecord(state.index-1)" ng-disabled="busy || !state.index">Neuer</button>
+      </div>
+      <strong ng-if="state.record.savedAt">Gesichert am {{state.record.savedAt | date:'dd.MM.yyyy · HH:mm:ss'}}</strong>
+      <strong ng-if="!state.record.savedAt">Gelesen · noch nicht gespeichert</strong>
+      <p>{{state.record.name}} · {{hostName(state.record.host)}} · USB {{state.record.location}}</p>
+      <p>Nr. {{state.record.config.gateway.serial}} · Firmware {{state.record.config.gateway.firmware}} · Hardware {{state.record.config.gateway.hardware}}</p>
+      <p ng-if="state.previous">Seit {{state.previous | date:'dd.MM. HH:mm'}} {{state.changes.length ? 'geändert · '+state.changes.join(', ') : 'unverändert'}}</p>
+      <details>
+        <summary>Konfiguration · {{state.record.config.modules.length}} Module</summary>
+        <div ng-repeat="m in state.record.config.modules" class="io-line">
+          <strong>{{m.slot}} · {{m.type}}</strong><small>Nr. {{m.serial}} · {{m.parameters.length}} Parameter</small>
+          <code ng-if="m.parameters.length">{{m.parameters.join(' ')}}</code>
+        </div>
+        <p>Projekt · {{state.record.config.project.length}} Module</p>
+        <div ng-repeat="m in state.record.config.project">{{m.slot}} · {{m.type}}</div>
+      </details>
+      <button ng-click="downloadRecord()">JSON herunterladen</button>
+      <div ng-if="state.record.savedAt" class="io-gateway io-compare-gateway">
+        <h3>Sollaufbau im Gateway</h3>
+        <p ng-if="state.prepared" role="status">„{{state.record.label}}“ in Node-RED gesichert. Gateway unverändert.</p>
+        <p>Bei der Sicherung waren {{state.record.config.modules.length}} Module gesteckt und {{state.record.config.project.length}} im Gateway hinterlegt.</p>
+        <p>Eaton beschreibt die Übernahme beim Einschalten mit DIP 9 auf OFF. Das überschreibt den bisherigen Sollaufbau. Änderungen am Gerät nur nach Abstimmung vor Ort.</p>
+        <p>Die Prüfung liest beide Listen erneut über USB und vergleicht sie mit dieser Sicherung. Sie ändert das Gateway nicht.</p>
+        <button ng-disabled="busy || !current.location" ng-click="runTest('verifyGateway',{savedAt:state.record.savedAt})">Gateway-Übernahme prüfen</button>
+        <details><summary>Übernahme am XN-312-GW-CAN</summary>
+          <p>Nur den vollständigen, geprüften Aufbau einlernen lassen. Bei einem fehlenden Modul könnte ein unvollständiger Aufbau gespeichert werden. Die frühere Sicherung bleibt in Node-RED.</p>
+          <a target="_blank" rel="noopener noreferrer" href="https://es-assets.eaton.com/DOCUMENTATION/AWB_MANUALS/MN050003_DE.pdf#page=47">Eaton-Handbuch · Abschnitt 3.1 ↗</a>
+        </details>
+      </div>
+    </section>
+    <section ng-if="state.station" class="io-station">
+      <div ng-if="state.station.mismatch.length" class="io-alert">
+        <strong>Sollaufbau im Gateway weicht ab</strong>
+        <p>{{state.station.io.length}} erkannt · {{state.station.planned.length}} im Gateway gespeichert. Bei aktivem Config Check bleibt der Betrieb gesperrt. Kein Automatikbetrieb.</p>
+        <details>
+          <summary>Steckplätze vergleichen</summary>
+          <div class="io-compare"><span>Nr.</span><span>Erkannt</span><span>Geplant</span></div>
+          <div class="io-compare" ng-repeat="position in state.station.mismatch">
+            <span>{{position}}</span><span>{{state.station.io[position-1].type || '–'}}</span>
+            <span>{{state.station.planned[position-1].type || '–'}}</span>
+          </div>
+        </details>
+      </div>
+      <p class="io-alert" ng-if="state.station.error">Fehlerregister 0x1001 · {{state.station.error}}</p>
+      <p class="io-alert" ng-if="state.stale">Momentaufnahme von {{state.checkedAt | date:'HH:mm:ss'}} · für aktuelle Werte erneut lesen.</p>
+      <div class="io-row">
+        <h3>Kanäle</h3>
+        <small>{{state.summary}}</small>
+      </div>
+      <p class="io-hint">Simulation · Digitalen Testwert antippen zum Umschalten. Nur Anzeige, 30 Sekunden.</p>
+      <div ng-if="state.station.simulation" class="io-alert io-simulation" role="status">
+        <strong>Nur simuliert · kein USB-Schaltbefehl · Platz {{state.station.simulation.slot}} · {{state.forcedLabel}} = {{state.station.simulation.value}}</strong>
+        <button ng-click="runTest('release')" ng-disabled="busy">Force aufheben</button>
+      </div>
+      <article ng-repeat="m in state.station.io track by m.slot" class="io-module" ng-class="{'io-old':state.stale}">
+        <h3><span>{{m.slot}}</span> {{m.type}}</h3>
+        <small>Nr. {{m.serial}} · {{m.kind==='DO' ? 'Relais-Sollwerte' : m.kind==='DI' ? 'Digitaleingänge' : m.kind==='AI' ? 'Analog · Rohwerte' : 'Rohdaten'}}</small>
+        <p class="io-alert" ng-if="m.diagnostic">Moduldiagnose · {{m.diagnostic}}</p>
+        <code ng-if="!m.channels.length">{{m.raw || 'Keine Kanalzuordnung verfügbar'}}</code>
+        <div class="io-channels" ng-class="{'io-analog':m.kind==='AI'}">
+          <button ng-repeat="c in m.channels track by c.label" ng-click="pickChannel(m,$index)" ng-disabled="busy || state.stale"
+                  ng-class="{'io-on':m.kind!=='AI' && c.value,'io-test':c.testValue!=null,'io-fault':c.fault}">
+            <span>{{c.label}}</span>
+            <small ng-if="m.kind==='DO' || m.kind==='DI'">Simulieren</small>
+            <strong>{{c.value}}</strong><span ng-if="c.fault">{{c.fault}}</span>
+            <span ng-if="c.testValue!=null">Test {{c.testValue}}</span>
+          </button>
+        </div>
+        <div ng-if="m.kind==='DO' && m.slot===state.output.slot" class="io-relay">
+          <button ng-if="state.manualToken && !state.stale" ng-click="showControls()" ng-disabled="busy">Zur USB-Bedienung · Platz {{m.slot}}</button>
+          <p ng-if="state.station.simulation">Erst den simulierten Wert aufheben.</p>
+          <p ng-if="!state.manualToken">Für einen USB-Test „Erkennen“ drücken. Aufbau und Sicherung müssen zum Prüfstand passen. Alle Relais müssen aus sein.</p>
+        </div>
+        <div ng-if="draftForce.slot===m.slot" class="io-force io-edit">
+          <strong>Software-Force · Platz {{m.slot}} · {{m.channels[draftForce.channel].label}}</strong>
+          <p>Die Simulation sendet keinen Schaltbefehl. Der USB-Wert bleibt sichtbar.</p>
+          <label ng-if="m.kind==='AI'">Testwert
+            <input type="number" step="1" min="-32768" max="32767" ng-model="draftForce.value">
+          </label>
+          <div class="io-row">
+            <button ng-click="cancelForce(true)" ng-disabled="busy">Abbrechen</button>
+            <button class="io-main" ng-click="applyForce()" ng-disabled="busy || draftForce.value==null || state.stale">30 s simulieren</button>
+          </div>
+        </div>
+      </article>
+    </section>
+    <div class="io-confirm" ng-if="state.token">
+      <h3>Verbindung testen · {{current.name}}</h3>
+      <p>Einmalige Anfrage an {{hostName(current.host)}} · USB {{current.location}}</p>
+      <div class="io-progress"><strong role="status">{{state.confirmed ? 'Bestätigt' : 'Bestätigung offen'}}</strong><span role="timer">Start · {{secondsLeft}} s</span></div>
+      <label class="io-check" ng-class="{'io-checked':state.confirmed}"><input type="checkbox" ng-model="state.confirmed" ng-disabled="busy">
+        <span>24 V und Polung sind geprüft. Die Relais sind unbelastet.</span>
+      </label>
+      <button class="io-main" ng-disabled="!state.confirmed || busy" ng-click="runTest('probe')">Einmal senden</button>
+      <button ng-click="cancelProbe()" ng-disabled="busy">Abbrechen</button>
+    </div>
+
+    <button class="io-scan" ng-disabled="busy" ng-click="runTest('scan')">
+      <span class="fa fa-usb" aria-hidden="true"></span> {{state.token ? 'Erneut suchen' : 'USB suchen'}}
+    </button>
+    <p class="io-hint">Die Suche an {{hostName(current.host)}} prüft nur die Geräteliste. Es werden keine Relais geschaltet.</p>
+
+    <div class="io-self">
+      <h3>Ohne Hardware</h3>
+      <p>Prüft das Testprogramm mit einer simulierten Antwort. Das Gateway bleibt unberührt.</p>
+      <button ng-disabled="busy" ng-click="runTest('selftest')">Selbsttest starten</button>
+    </div>
+
+    <details ng-if="history.length">
+      <summary>Testverlauf in dieser Ansicht ({{history.length}})</summary>
+      <div class="io-history" ng-repeat="entry in history track by $index">
+        <small>{{entry.checkedAt | date:'HH:mm:ss'}} · {{entry.action}}</small>
+        <p>{{entry.text}}</p>
+        <code ng-if="entry.receivedHex">{{entry.receivedHex}}</code>
+      </div>
+    </details>
+  </div>
+  <details>
+    <summary>Anschluss und Testdaten</summary>
+    <p>Vor der PC-Verbindung die abgesicherte 24-V-Gleichspannung und Polarität an X3 des Gateways prüfen lassen. Eine Verpolung kann das Gerät zerstören. Mini-B-Datenkabel verwenden und XN300-Assist schließen.</p>
+    <p>Erwartete USB-Kennung <code>188a:3100</code> · 38400 Baud · 8N1</p>
+    <p>Der Einzeltest prüft nur den Gateway-Typ. „Erkennen“ liest zusätzlich die Modulkennungen und Prozessdaten. Relaiswerte sind Sollwerte ohne Kontaktprüfung.</p>
+    <a target="_blank" rel="noopener noreferrer" href="https://es-assets.eaton.com/DOCUMENTATION/AWB_MANUALS/MN050003_DE.pdf#page=38">Eaton-Handbuch öffnen ↗</a>
+  </details>
+  </div>
+</section>
+<style>
+html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-id="io_tester_group"].visible){
+  box-sizing:border-box;width:100%!important;max-width:39rem;margin:auto;padding:12px;height:auto!important;min-height:0!important
+}
+#nr-dashboard ui-card-panel[node-id="io_tester_group"].visible,
+#nr-dashboard ui-card-panel[node-id="io_tester_group"] :is(.nr-dashboard-cardpanel,.nr-dashboard-cardcontainer),
+#nr-dashboard md-card[node-id="io_tester_panel"]{
+  position:relative!important;inset:auto!important;transform:none!important;box-sizing:border-box;
+  width:100%!important;max-width:100%!important;height:auto!important;margin:0!important
+}
+#nr-dashboard md-card[node-id="io_tester_panel"]{display:block;padding:0;overflow:visible}
+.gh-io{--io-blue:var(--gh-area-accent,#9bd3f9);color:var(--gh-text);padding:clamp(13px,3vw,24px);font:400 16px/1.42 system-ui,sans-serif;overflow-wrap:anywhere}
+.gh-io *{box-sizing:border-box}
+.gh-io header,.gh-io .io-meta,.gh-io label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gh-io h2,.gh-io h3,.gh-io p{margin:0;line-height:1.4}
+.gh-io h2{font-size:clamp(21px,5vw,25px);letter-spacing:-.03em}
+.gh-io h3{font-size:17px}
+.gh-io small,.gh-io .io-meta,.gh-io .io-port{font-size:13px;font-variant-numeric:tabular-nums;color:var(--gh-muted)}
+.gh-io header small{font-size:11px;letter-spacing:.1em;color:var(--io-blue);font-weight:700}
+.gh-io .io-rack{display:flex;gap:2px;flex-shrink:0}
+.gh-io .io-rack b{font:700 8px/15px ui-monospace,monospace;text-align:center;width:13px;height:47px;color:#fff;background:#12658e;border-top:3px solid #abe4fd;border-radius:1px}
+.gh-io .io-rack b:first-child{width:17px;background:#144467}
+.gh-io .io-rack b:after{content:'';display:block;width:8px;height:24px;margin:auto;background:repeating-linear-gradient(#d5dfe6 0 4px,#467399 4px 6px)}
+.gh-io .io-rack b:first-child:after{background:repeating-linear-gradient(#152739 0 3px,#88acc7 3px 4px)}
+.gh-io .io-result{background:var(--gh-inset);border:1px solid var(--gh-border);border-radius:12px;padding:14px;margin:17px 0 13px}
+.gh-io .io-result strong{display:flex;gap:9px;align-items:center}
+.gh-io .io-result i{width:9px;height:9px;border-radius:100%;background:var(--gh-muted)}
+.gh-io .io-result.info i{background:var(--io-blue)}
+.gh-io .io-result.bad i{background:#ff8989}
+.gh-io .io-result.warn i{background:#ffc376}
+.gh-io p{margin-top:5px;font-size:15px;color:var(--gh-muted)}
+.gh-io .io-meta,.gh-io .io-data{margin-top:12px}
+.gh-io .io-data code,.gh-io .io-history code{display:block;max-height:10em;overflow:auto;padding:6px 0;color:var(--io-blue);font-size:14px;user-select:text;-webkit-user-select:text}
+.gh-io button{min-height:48px;width:100%;cursor:pointer;color:var(--gh-text);background:var(--gh-control);border:1px solid var(--gh-border);border-radius:10px;font:600 16px/1.3 system-ui;touch-action:manipulation}
+.gh-io button.io-main{background:var(--io-blue);color:#112638;border-color:transparent}
+.gh-io button:disabled{opacity:.55;cursor:default}
+.gh-io button:active:not(:disabled){filter:brightness(.9)}
+.gh-io button:focus-visible,.gh-io summary:focus-visible{outline:2px solid var(--io-blue);outline-offset:3px}
+.gh-io .fa{margin-right:5px}
+.gh-io .io-hint{margin:9px 0 17px;font-size:14px}
+.gh-io .io-self,.gh-io details,.gh-io .io-history{border-top:1px solid var(--gh-border)}
+.gh-io .io-self{padding:16px 0 18px}
+.gh-io .io-self button{margin-top:12px}
+.gh-io .io-confirm{margin:15px 0 10px}
+.gh-io label{justify-content:flex-start;cursor:pointer;font-size:15px;padding:12px 0}
+.gh-io input[type=checkbox]{flex-shrink:0;width:22px;height:22px;accent-color:var(--io-blue)}
+.gh-io summary{padding:14px 0;cursor:pointer;font-weight:600;font-size:15px}
+.gh-io .io-history{padding:9px 0}
+.gh-io details a{display:inline-block;color:var(--io-blue);padding:14px 0}
+@media(max-width:350px){.gh-io .io-rack{display:none}}
+.gh-io .io-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:15px 0 5px}
+.gh-io .io-tabs button{min-width:0;background:var(--gh-inset);text-align:left;padding:10px 12px;line-height:1.35}
+.gh-io .io-tabs button[aria-pressed=true]{border-color:var(--io-blue);box-shadow:inset 0 -3px var(--io-blue)}
+.gh-io .io-tabs button[aria-pressed=true] strong{color:var(--io-blue)}
+.gh-io .io-tabs small{display:block;font-weight:400;margin:3px 0}
+.gh-io .io-tools,.gh-io .io-row{display:flex;gap:8px;align-items:center}
+.gh-io .io-tools{justify-content:space-between}
+.gh-io .io-tools button{border:0;background:transparent;color:var(--io-blue);width:auto;font-size:14px;padding:4px;min-height:44px}
+.gh-io .io-edit{margin:12px 0}
+.gh-io .io-edit label{display:grid;gap:6px;grid-template-columns:1fr;padding:8px 0}
+.gh-io .io-edit input,.gh-io .io-edit select{border:1px solid var(--gh-border);color:var(--gh-text);background:var(--gh-inset);border-radius:8px;width:100%;min-width:0;min-height:46px;padding:8px 10px;font-size:16px}
+.gh-io .io-row{margin:14px 0}
+.gh-io .io-notice{margin:10px 0}
+.gh-io .io-result{margin-top:5px}
+.gh-io .io-result button{margin-top:12px}
+.gh-io .io-poll{padding:0 0 2px}
+.gh-io .io-row button{flex:1;min-width:0;padding:7px}
+.gh-io .io-alert,.gh-io .io-saved,.gh-io .io-force{margin:12px 0;padding:12px;border-radius:10px;background:var(--gh-inset);border:1px solid var(--gh-border)}
+.gh-io .io-alert{border-color:#eaa856;color:#ffc376}
+.gh-io .io-alert button,.gh-io .io-saved button,.gh-io .io-saved details,.gh-io .io-alert details{margin-top:8px}
+.gh-io .io-saved code,.gh-io .io-module code{font-size:13px;display:block;margin:7px 0}
+.gh-io .io-compare{display:grid;grid-template-columns:24px 1fr 1fr;font-size:13px;gap:7px;padding:5px 0;color:var(--gh-text);border-top:1px solid var(--gh-border)}
+.gh-io .io-line{display:grid;padding:6px 0}
+.gh-io .io-station>.io-row{justify-content:space-between;margin-bottom:3px}
+.gh-io .io-module{padding:14px 0;border-top:1px solid var(--gh-border)}
+.gh-io .io-module h3 span{display:inline-block;background:var(--gh-inset);color:var(--io-blue);border-radius:6px;text-align:center;width:26px;margin-right:5px}
+.gh-io .io-channels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.gh-io .io-channels button{display:flex;flex-direction:column;justify-content:center;align-items:center;font-variant-numeric:tabular-nums;padding:6px 3px;gap:2px;min-height:54px}
+.gh-io .io-channels span{font-size:13px;font-weight:500}
+.gh-io .io-channels .io-on{background:#a2e8c1;color:#122b26}
+.gh-io .io-channels .io-test{border:2px solid #ffc376}
+.gh-io .io-channels .io-fault{color:#ffc376}
+.gh-io .io-analog{grid-template-columns:minmax(0,1fr)}
+.gh-io .io-analog button{flex-direction:row;justify-content:space-between;padding:8px;flex-wrap:wrap}
+.gh-io .io-old button:disabled{opacity:.7}
+@media(min-width:570px){.gh-io .io-channels:not(.io-analog){grid-template-columns:repeat(8,minmax(0,1fr))}}
+.gh-io .io-relay{margin-top:14px;padding:12px;border:1px solid var(--gh-border);border-radius:10px}
+.gh-io .io-relay button{font-size:15px}
+.gh-io .io-gateway{padding-top:15px;margin-top:12px;border-top:1px solid var(--gh-border)}
+.gh-io .io-channels button small{font-size:11px;color:inherit}
+.gh-io :is(.io-confirm,.io-control,.io-feedback,.io-notice,.io-channel-result,.io-result,.io-simulation,.io-force,.io-manual,.io-compare-gateway){scroll-margin-block:12px}
+.gh-io :is(.io-control,.io-confirm,.io-feedback,.io-notice){padding:12px;border:1px solid var(--gh-border);background:var(--gh-inset);border-radius:12px;margin:12px 0}
+.gh-io :is(.io-confirm,.io-control,.io-edit details) button{margin-top:10px}
+.gh-io .io-check{padding:10px;min-height:54px;margin-top:8px;line-height:1.35;touch-action:manipulation;border:1px solid var(--gh-border);border-radius:10px;background:var(--gh-control)}
+.gh-io .io-check input{width:24px;height:24px;margin:0}
+.gh-io .io-check.io-checked{border-color:var(--io-blue);box-shadow:inset 3px 0 var(--io-blue)}
+.gh-io .io-check:focus-within{outline:2px solid var(--io-blue);outline-offset:2px}
+.gh-io .io-progress{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-top:12px;font-size:14px;font-variant-numeric:tabular-nums}
+.gh-io .io-feedback p,.gh-io .io-channel-result{color:var(--gh-text)}
+.gh-io .io-channel-result{border-inline-start:3px solid var(--io-blue);padding:4px 10px}
+.gh-io .io-success{border-color:#6eca9e}
+.gh-io .io-failure{border-color:#eda761}
+.gh-io .io-caution{font-weight:600;color:var(--gh-text)}
+.gh-io button{overflow-wrap:anywhere;white-space:normal}
+.gh-io .io-edit label{grid-template-columns:minmax(0,1fr)}
+.gh-io :is(select,input){min-width:0}
+@media(max-width:480px){
+  .gh-io .io-check{font-size:14px}
+  .gh-io .io-channels:has(small){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gh-io .io-edit :is(input,select){font-size:16px}
+}
+.gh-io .io-manual{padding:18px 0}
+.gh-io .io-switches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.gh-io .io-switches button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:62px;padding:8px 12px;touch-action:manipulation}
+.gh-io .io-lights{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:4px;padding-block:6px}
+.gh-io .io-lights span{font-size:13px;font-variant-numeric:tabular-nums;padding:6px;border-radius:6px;background:var(--gh-inset)}
+.gh-io .io-lights span.io-selected,.gh-io .io-switches button.io-selected{color:#122b26;background:#a2e8c1}
+.gh-io .io-switches button:disabled{opacity:.82}
+.gh-io .io-control .io-progress{margin-top:0}
+.gh-io button.io-action{background:#ffbf70;color:#301c08}
+</style>
+<script>
+(function(scope) {
+  const names = {detect:"Erkennung",status:"Status",snapshot:"Sicherung",archive:"Archiv",
+    verifyGateway:"Gateway-Vergleich",simulate:"Software-Force",release:"Force aufheben",scan:"USB-Suche", probe:"Verbindungstest", selftest:"Selbsttest"};
+  const labels = {
+    station:["USB-Daten gelesen","info"],archive:["Archiv","info"],
+    identified:["Gateway bestätigt","info"],
+    offline:["Offline"], ready:["USB erkannt","info"], simulated:["Selbsttest bestanden","info"],
+    timeout:["Zeitüberschreitung","bad"], echo:["Echo empfangen","warn"], limit:["Teilantwort","warn"],
+    error:["Fehler","bad"], unverified:["Antwort empfangen","warn"], choose:["Anschluss wählen","info"]
+  };
+  const views = new Map();
+  let pending, timeout, revision;
+  const locations = new Map();
+  scope.hosts = [];
+  scope.rack = ["GW"];
+  scope.hostName = id=>scope.hosts.find(h=>h.id===(id || "home"))?.name || id || "Home-PC";
+
+  scope.options = {auto:false};
+  let poll, stale, forceExpiry;
+  scope.ioPanelId = "gh-io-"+scope.$id;
+  // Nur direkte Bedienaktionen führen zur passenden Stelle im Dashboard.
+  // Laufende Statusabfragen dürfen die Ansicht beim Lesen nicht verschieben.
+  let frame, countdownTimer;
+  function reveal(selector) {
+    if (typeof requestAnimationFrame!=="function") return;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(function(){
+      const panel = document.getElementById(scope.ioPanelId);
+      const target = panel?.querySelector(selector);
+      if (target?.getClientRects().length && !document.hidden) {
+        const block = selector===".io-channel-result" ? "nearest" : "start";
+        target.scrollIntoView({block,inline:"nearest"});
+      }
+    });
+  }
+  function countdown(state) {
+    clearTimeout(countdownTimer);
+    if (scope.state!==state || (!state.token && !state.manualToken)) return;
+    const ms = state.expires - Date.now();
+    scope.secondsLeft = Math.max(0,Math.ceil(ms/1000));
+    if (ms>0) countdownTimer = setTimeout(()=>scope.$evalAsync(()=>countdown(state)),Math.min(ms,1000));
+  }
+  function expireStation(state) {
+    const available = !!state.manualToken;
+    state.stale = true;
+    delete state.manualToken;
+    if (scope.state!==state) return;
+    if (available || scope.draftForce) {
+      scope.feedback = {ok:false,title:"Freigabe abgelaufen",text:"Kein Auftrag gesendet. Bitte erneut erkennen."};
+      if (scope.draftForce) reveal(".io-feedback");
+    }
+    clearTimeout(countdownTimer);
+    scope.draftForce = null;
+  }
+
+  function stopAuto() {
+    clearTimeout(poll);
+    scope.options.auto = false;
+  }
+  function scheduleRead() {
+    clearTimeout(poll);
+    if (!scope.options.auto) return;
+    poll = setTimeout(function() {
+      scope.$evalAsync(function() {
+        const panel = document.querySelector(".gh-io");
+        if (document.hidden || !panel?.getClientRects().length || scope.draft || scope.draftForce) {
+          stopAuto();
+          return;
+        }
+        scope.runTest("status");
+      });
+    },5000);
+  }
+  function displayStation(state) {
+    const station = state.station;
+    state.output = station.io.find(m=>m.kind==="DO");
+    state.inputs = station.io.filter(m=>m.kind==="DI");
+    state.inputCount = state.inputs.reduce((sum,m)=>sum+m.channels.length,0);
+    const counts = {};
+    for (const m of station.io) counts[m.kind] = (counts[m.kind] || 0)+m.channels.length;
+    state.summary = Object.entries(counts).filter(([kind])=>kind!=="?").map(([kind,n])=>n+" "+kind).join(" · ");
+    scope.rack = ["GW",...station.io.slice(0,7).map(m=>m.kind)];
+    clearTimeout(stale);
+    const validity = state.manualToken ? 60000 : 15000;
+    state.expires = Date.now()+validity;
+    if (state.manualToken) countdown(state);
+    stale = setTimeout(()=>scope.$evalAsync(()=>expireStation(state)),validity);
+    clearTimeout(forceExpiry);
+    const test = station.simulation;
+    if (test) {
+      const c = station.io[test.slot-1].channels[test.channel];
+      state.forcedLabel = c.label;
+      forceExpiry = setTimeout(()=>scope.$evalAsync(function() {
+        delete c.testValue;
+        delete station.simulation;
+      }),test.remaining);
+    }
+    scheduleRead();
+  }
+  scope.toggleAuto = function() {
+    if (scope.options.auto) scope.runTest("status");
+    else stopAuto();
+  };
+  let manualTimer;
+  function endView(session,text,ok=false) {
+    if (scope.manual!==session) return;
+    clearTimeout(manualTimer);
+    scope.manual = null;
+    scope.busy = false;
+    scope.state.stale = true;
+    scope.manualNotice = {ok,text,checked:session.checked};
+    reveal(".io-end");
+  }
+  function manualVisible() {
+    return !document.hidden && document.querySelector(".gh-io .io-manual")?.getClientRects().length;
+  }
+  async function fetchManual(body,timeout) {
+    const controller = new AbortController();
+    const deadline = setTimeout(()=>controller.abort(),timeout);
+    try {
+      const response = await fetch("/home-automation/io-tester/manual",{
+        method:"POST",cache:"no-store",redirect:"error",credentials:"same-origin",
+        headers:{"Content-Type":"application/json","X-XN300-Test":"manual"},
+        signal:controller.signal,body
+      });
+      const reply = await response.json();
+      if (!reply || typeof reply.ok!=="boolean" || (reply.ok && !response.ok)) throw Error();
+      return reply;
+    } finally { clearTimeout(deadline); }
+  }
+  async function manualRequest(action,fields={}) {
+    const session = scope.manual;
+    if (!session || session.busy) return;
+    clearTimeout(manualTimer);
+    session.busy = true;
+    if (action==="set") {
+      session.confirmation = "DO"+fields.channel+" · "+(fields.value ? "Ein" : "Aus")+" angefordert …";
+      reveal(".io-channel-result");
+    }
+    const body = JSON.stringify({action,token:session.token,seq:session.seq,...fields});
+    const started = Date.now();
+    let reply;
+    try {
+      if (action==="read") {
+        try {
+          reply = await fetchManual(body,1300);
+        } catch (error) {
+          // Nur den gleichen Lesebeleg nochmals anfordern. Bei einer Antwort
+          // vom Server, auch einer Ablehnung, bleibt es bei einem Versuch.
+          if (!["TypeError","AbortError"].includes(error.name) || scope.manual!==session ||
+              Date.now()-started>1600 || !manualVisible()) throw error;
+          reply = await fetchManual(body,1600);
+        }
+      } else {
+        reply = await fetchManual(body,action==="start"?15000:4800);
+      }
+    } catch {
+      reply = {ok:false,text:"Verbindung verloren. Keine Bestätigung vom Home-PC. Ausgänge vor Ort prüfen."};
+    }
+    scope.$evalAsync(function(){
+      if (scope.manual!==session) return;
+      if (!reply.ok || reply.state!=="active") {
+        return endView(session,reply.text || "Rückmeldung fehlt. Vor Ort prüfen.",reply.ok && reply.state==="stopped");
+      }
+      // Eine widersprüchliche Antwort auf Stopp darf keinen weiteren Stopp auslösen.
+      if (action==="stop" || !Number.isInteger(reply.mask) || reply.mask<0 || reply.mask>15 ||
+          !Array.isArray(reply.digital) || !Array.isArray(reply.analog) ||
+          reply.io?.outputs?.slot!==scope.state.output.slot ||
+          reply.io.outputs.values?.length!==scope.state.output.channels.length ||
+          reply.io.outputs.values.some((on,i)=>on!==Boolean(reply.mask & (1<<i))) ||
+          scope.state.inputs.some((m,i)=>m.slot!==reply.io.inputs?.[i]?.slot)) {
+        return endView(session,"Rückmeldung unklar. Relais und Testmodus vor Ort prüfen.");
+      }
+      if (action==="set" && Boolean(reply.mask & (1<<(fields.channel-1)))!==fields.value) {
+        return endView(session,"USB-Sollwert weicht ab. Ausgänge und Testmodus vor Ort prüfen.");
+      }
+      Object.assign(session,reply,{busy:false,checked:Date.now()});
+      if (session.ending) return manualRequest("stop");
+      session.states = reply.io.outputs.values;
+      if (action==="set") {
+        const name = scope.state.output.channels[fields.channel-1].label;
+        session.confirmation = name+" · USB-Sollwert "+(session.states[fields.channel-1] ? "Ein" : "Aus")+" zurückgelesen.";
+      }
+      manualTimer = setTimeout(()=>scope.$evalAsync(function(){
+        if (manualVisible()) manualRequest("read");
+        else scope.endManual();
+      }),1400);
+    });
+  }
+  scope.toggleRelay = function(channel) {
+    const session = scope.manual;
+    if (!session || session.ending || session.busy || session.state!=="active" ||
+        !Number.isInteger(channel) || channel<1 || channel>session.states.length) return;
+    // Ein Doppeltipp darf die bestätigte Stellung nicht sofort zurückschalten.
+    const now = Date.now();
+    if (session.lastTap===channel && now-session.tappedAt<350) return;
+    session.lastTap = channel;
+    session.tappedAt = now;
+    return manualRequest("set",{channel,value:!session.states[channel-1]});
+  };
+  scope.endManual = function(){
+    if (!scope.manual || scope.manual.ending) return;
+    // Beenden während einer Rücklesung vormerken. Nie zwei Aufträge parallel senden.
+    scope.manual.ending = true;
+    if (!scope.manual.busy) return manualRequest("stop");
+  };
+  scope.showControls = ()=>reveal(".io-control");
+  scope.startManual = function(){
+    const state = scope.state;
+    if (scope.busy || state.stale || !state.manualToken || !state.output?.channels.length || scope.draftForce) return;
+    if (Date.now()>=state.expires) return expireStation(state);
+    stopAuto();
+    clearTimeout(countdownTimer);
+    clearTimeout(stale);
+    scope.feedback = null;
+    const fields = {benchConfirmation:"supervised-unloaded-isolated-reviewed"};
+    const token = state.manualToken;
+    delete state.manualToken;
+    scope.busy = true;
+    scope.manualNotice = null;
+    scope.manual = {token};
+    reveal(".io-manual");
+    return manualRequest("start",fields);
+  };
+  scope.pickChannel = function(m,channel) {
+    if (scope.busy || scope.state.stale) return;
+    stopAuto();
+    const fields = {slot:m.slot,channel,identity:scope.state.station.identity};
+    if (m.kind==="DI" || m.kind==="DO") {
+      const current = m.channels[channel];
+      const value = (current.testValue ?? current.value) ? 0 : 1;
+      return scope.runTest("simulate",{...fields,value,confirmed:true});
+    }
+    scope.draftForce = fields;
+    reveal(".io-force");
+  };
+  scope.cancelForce = function(notify=false){
+    scope.draftForce = null;
+    if (notify) {
+      scope.feedback = {title:"Simulation abgebrochen",text:"Kein Testwert gesetzt."};
+      reveal(".io-feedback");
+    }
+  };
+  scope.applyForce = function(){
+    if (scope.busy || !scope.draftForce || scope.draftForce.value==null || scope.state.stale) return;
+    scope.runTest("simulate",Object.assign({confirmed:true},scope.draftForce));
+  };
+  scope.prepareGateway = function(){
+    const state = scope.state;
+    if (scope.busy || !state.reading || state.record?.savedAt || state.stale ||
+        !state.station?.io.length || !state.station.mismatch.length) return;
+    stopAuto();
+    const label = state.label?.trim() || "Gateway "+state.station.gateway.serial+" · "+new Date(state.record.readAt).toLocaleString("de-AT");
+    request("saveNamed",{label,reading:state.reading},true);
+  };
+  scope.saveNamed = function(){
+    if (scope.busy || !scope.state.label?.trim()) return;
+    stopAuto();
+    const fields = {label:scope.state.label.trim()};
+    if (scope.state.dates) fields.savedAt = scope.state.record.savedAt;
+    else if (scope.state.reading) fields.reading = scope.state.reading;
+    else return;
+    request("saveNamed",fields);
+  };
+  scope.openRecord = function(index){scope.runTest("archive",{index});};
+  scope.downloadRecord = function(){
+    const record = scope.state.record;
+    if (!record) return;
+    const blob = new Blob([JSON.stringify(record,null,2)+"\n"],{type:"application/json"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    const label = (record.label || "").replace(/[^a-zA-Z0-9äöüÄÖÜß_-]+/g,"-");
+    link.download = ["XN300",record.groupId,label,record.savedAt || scope.state.checkedAt].filter(Boolean).join("-")+".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  };
+
+  function initialState() {
+    return {title:"Noch nicht geprüft",text:"„Erkennen“ liest die Module und zeigt das Namensfeld zum Speichern. „Lesen & sichern“ erstellt eine Schnellsicherung."};
+  }
+
+  function show(id) {
+    const group = scope.groups.find(g=>g.id===id) || scope.groups[0];
+    if (!group) return;
+    if (!views.has(group.id)) views.set(group.id,{state:initialState(),history:[]});
+    const view = views.get(group.id);
+    scope.current = group;
+    scope.options.host = group.host || "home";
+    scope.state = view.state;
+    scope.rack = ["GW",...(scope.state.station?.io || []).slice(0,7).map(m=>m.kind)];
+    scope.state.confirmed = false;
+    scope.history = view.history;
+  }
+
+  function updateGroups(result, selected) {
+    if (!result.groups) return;
+    for (const old of scope.groups) {
+      const match = result.groups.find(g=>g.id===old.id);
+      if (!match || match.host!==old.host || match.location!==old.location || match.name!==old.name) {
+        clearTimeout(views.get(old.id)?.expiry);
+        views.delete(old.id);
+      }
+    }
+    scope.groups = result.groups;
+    revision = result.revision;
+    if (result.hosts) scope.hosts = result.hosts;
+    if (result.locations) locations.set(result.host || "home",result.locations);
+    show(result.selected || selected);
+  }
+
+  function finish(result) {
+    clearTimeout(timeout);
+    const task = pending;
+    pending = null;
+    scope.busy = false;
+    const outdated = result.groups && task.revision !== result.revision && result.state!=="saved";
+    if (outdated && names[task.action]) views.get(task.groupId).state = initialState();
+    updateGroups(result,task.groupId);
+    if (!result.rack || outdated) stopAuto();
+    if (task.action==="saveNamed" && !outdated && result.state==="archive") {
+      scope.state.record = result.record;
+      if (scope.state.dates) {
+        scope.state.labels = result.labels;
+        scope.state.dates = result.dates;
+        scope.state.selected = scope.state.index = result.index;
+      }
+      scope.state.reading = null;
+      scope.state.title = "Konfiguration gespeichert";
+      scope.notice = result.text;
+      if (task.prepareGateway) {
+        scope.state.prepared = true;
+        delete scope.state.manualToken;
+        clearTimeout(countdownTimer);
+        reveal(".io-compare-gateway");
+      } else reveal(".io-notice");
+      return;
+    }
+    if (!names[task.action] || outdated || !scope.current) {
+      if (result.state!=="error" || outdated) scope.draft = null;
+      const saved = task.action==="remove" ? "Gruppe entfernt. Die Sicherungen bleiben erhalten." : "Gruppe gespeichert.";
+      scope.notice = result.text || (result.state==="saved" ? saved : "");
+      if (scope.notice) reveal(".io-notice");
+      return;
+    }
+    if (scope.draft && task.action==="scan") {
+      refreshChoices();
+      scope.notice = result.text;
+      reveal(".io-notice");
+      if (scope.choices.length===2 && !scope.draft.location) scope.draft.location = scope.choices[1].value;
+      return;
+    }
+    const label = labels[result.state] || labels.error;
+    const view = views.get(task.groupId);
+    const state = {state:result.state,title:label[0],level:label[1],action:names[task.action],text:result.text,
+      checkedAt:result.checkedAt,location:result.location,port:result.port,driver:result.driver,
+      sentHex:result.sentHex,receivedHex:result.receivedHex,token:result.token};
+    Object.assign(state,{station:result.rack,verification:result.verification,manualToken:result.manualToken,record:result.record,previous:result.previous,
+      changes:result.changes,dates:result.dates,index:result.index,selected:result.index,
+      labels:result.labels,reading:result.reading,label:""});
+    scope.state = view.state = state;
+    if (state.station) {
+      if (state.station.mismatch.length || state.station.error) state.level = "warn";
+      if (state.verification) {
+        state.title = state.verification.ok ? "Sollaufbau bestätigt" : "Übernahme nicht bestätigt";
+        if (!state.verification.ok) state.level = "warn";
+      } else if (result.record?.savedAt) state.title = "Konfiguration gesichert";
+      displayStation(state);
+    } else scope.rack = ["GW"];
+    if (task.action==="release" && state.station) state.title = "Simulation aufgehoben";
+    if (task.action==="simulate" && state.station?.simulation) reveal(".io-simulation");
+    else if (state.token) reveal(".io-confirm");
+    else if (task.action!=="status" || !scope.options.auto || state.state==="error") reveal(".io-result");
+    view.history.unshift({checkedAt:state.checkedAt,action:state.action,text:state.text,receivedHex:state.receivedHex});
+    if (view.history.length>5) view.history.pop();
+    if (state.token) {
+      state.expires = Date.now()+result.validFor;
+      countdown(state);
+      view.expiry = setTimeout(function() {
+        scope.$evalAsync(function() {
+          if (view.state!==state) return;
+          view.state = {title:"Suche abgelaufen",text:"Bitte das Gateway neu suchen."};
+          if (scope.current.id===task.groupId) {
+            scope.state = view.state;
+            reveal(".io-result");
+          }
+        });
+      },result.validFor);
+    }
+  }
+
+  scope.cancelProbe = function(){
+    if (scope.busy || !scope.state?.token) return;
+    const view = views.get(scope.current.id);
+    clearTimeout(view.expiry);
+    clearTimeout(countdownTimer);
+    scope.state = view.state = {title:"Verbindungstest abgebrochen",text:"Keine Anfrage ans Gateway gesendet."};
+    reveal(".io-result");
+  };
+
+  function request(action,fields,prepareGateway=false) {
+    if (scope.busy) return;
+    const id = scope.current?.id;
+    const key = Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+    scope.feedback = null;
+    scope.manualNotice = null;
+    pending = {action,groupId:id,request:key,revision,prepareGateway};
+    scope.busy = true;
+    scope.notice = "";
+    timeout = setTimeout(function() {
+      scope.$evalAsync(function() {
+        if (pending?.request===key) finish({
+          state:"error",text:"Keine Rückmeldung vom Home-PC. Bitte die Verbindung prüfen.",checkedAt:Date.now()
+        });
+      });
+    },16000);
+    scope.send({topic:"io-tester/start",payload:Object.assign({},pending,fields)});
+  }
+
+  scope.selectGroup = function(id) {
+    if (scope.busy) return;
+    stopAuto();
+    scope.cancelForce();
+    scope.feedback = null;
+    scope.manualNotice = null;
+    clearTimeout(countdownTimer);
+    if (scope.state?.station) {
+      delete scope.state.manualToken;
+      scope.state.stale = true;
+      const test = scope.state.station.simulation;
+      if (test) {
+        delete scope.state.station.io[test.slot-1].channels[test.channel].testValue;
+        delete scope.state.station.simulation;
+      }
+    }
+    scope.draft = null;
+    scope.notice = "";
+    show(id);
+    if (scope.state.token) countdown(scope.state);
+  };
+  function refreshChoices() {
+    const {host,add} = scope.draft;
+    const active = scope.current;
+    const own = !add && host===(active.host || "home") && active.location;
+    const ports = new Set(locations.get(host));
+    if (own) ports.add(own);
+    scope.choices = [{value:"",name:"Nicht zugeordnet"}];
+    for (const port of ports) {
+      if (port!==own && scope.groups.some(g=>(g.host || "home")===host && g.location===port)) continue;
+      scope.choices.push({value:port,name:"USB "+port});
+    }
+  }
+  scope.editGroup = function(add) {
+    stopAuto();
+    scope.cancelForce();
+    const active = scope.current;
+    scope.notice = "";
+    scope.draft = {add,host:add?"home":active.host||"home",name:add?"":active.name,location:add?"":active.location};
+    refreshChoices();
+    if (!add && scope.state.state==="choose" && scope.choices.length===2) scope.draft.location = scope.choices[1].value;
+    scope.state.confirmed = false;
+  };
+  scope.editSource = function(){
+    const host = scope.options.host;
+    scope.editGroup(false);
+    scope.draft.host = host;
+    scope.chooseHost();
+    scope.discover();
+  };
+  scope.chooseHost = function(){
+    scope.draft.location = "";
+    scope.notice = "";
+    refreshChoices();
+  };
+  scope.discover = function(){request("scan",{host:scope.draft.host});};
+  scope.cancelEdit = function(){
+    scope.options.host = scope.current.host || "home";
+    scope.draft = null;
+    scope.notice = "Bearbeitung abgebrochen. Gruppe unverändert.";
+    reveal(".io-notice");
+  };
+  scope.saveGroup = function(){
+    const edit = scope.draft;
+    request(edit.add ? "add" : "save",{name:edit.name,host:edit.host,location:edit.location});
+  };
+  scope.removeGroup = function(){request("remove");};
+  scope.runTest = function(action,extra) {
+    if (scope.busy || !scope.current || scope.draft || !names[action]) return;
+    if (action!=="status") stopAuto();
+    clearTimeout(poll);
+    scope.cancelForce();
+    const fields = extra || {};
+    if (action==="probe") {
+      if (!scope.state.token || !scope.state.confirmed || Date.now()>=scope.state.expires) return;
+      fields.token = scope.state.token;
+      fields.confirmed = true;
+    }
+    const view = views.get(scope.current.id);
+    clearTimeout(view.expiry);
+    if (!scope.state.station || !["status","simulate","release"].includes(action)) {
+      scope.state = view.state = {title:names[action]+" läuft …",text:"Warte auf den USB-Rechner.",level:"info"};
+      scope.rack = ["GW"];
+    }
+    request(action,fields);
+  };
+  scope.$watch("msg",function(msg) {
+    if (pending && msg?.topic==="io-tester/result" && msg.payload?.request===pending.request) finish(msg.payload);
+  });
+  scope.$on("$destroy",function(){
+    clearTimeout(timeout);
+    clearTimeout(countdownTimer);
+    if (frame) cancelAnimationFrame(frame);
+    stopAuto();
+    clearTimeout(stale);
+    clearTimeout(forceExpiry);
+    clearTimeout(manualTimer);
+    if (scope.manual && !scope.manual.busy) manualRequest("stop");
+    scope.manual = null;
+    for (const view of views.values()) clearTimeout(view.expiry);
+    pending = null;
+  });
+  scope.groups = [];
+  scope.reloadGroups = function(){request("list");};
+  scope.reloadGroups();
+})(scope);
+</script>

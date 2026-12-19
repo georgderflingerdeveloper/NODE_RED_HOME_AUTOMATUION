@@ -119,7 +119,11 @@ module.exports = RED => {
         res.json(historyLevels.daily(db,countCache,req.query));
     }));
     RED.httpNode.get(base+'/stall/fuellstand',route((req,res,db)=>res.json(levels.overview(db,countCache,req.query.frame))));
-    RED.httpNode.get(base+'/stall/meldungen',route((req,res,db)=>res.json(levels.overview(db,countCache).alerts)));
+    const popups = require('./dashboard-popups.cjs').popupSettings(RED.settings?.userDir);
+    RED.httpNode.get(base+'/stall/meldungen',route((req,res,db)=>{
+        res.set('Cache-Control','no-store').set('X-GH-Popups',String(popups.enabled()));
+        res.json(popups.enabled() ? levels.overview(db,countCache).alerts : []);
+    }));
     post('/stall/tier', stall.animal, '12kb');
     post('/stall/tier/status', stall.changeAnimalStatus, '4kb');
     post('/stall/kontrollzaehlung',(db,input)=>stall.saveCount(db,input,countCache),'4kb');

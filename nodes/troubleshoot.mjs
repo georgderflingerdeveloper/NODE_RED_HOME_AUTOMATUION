@@ -59,6 +59,13 @@ function content(item) {
     return fields;
 }
 let enabled = readStorage('localStorage',pref,true);
+window.addEventListener('gh-warning-preference',({detail})=>{
+    if (!detail) {
+        activation = '';
+        for (const [key,item] of pending) if (!item.program) pending.delete(key);
+        drawNotice();
+    } else restartPoll();
+});
 let seen = readStorage('sessionStorage',seenKey,{});
 if (!seen || typeof seen !== 'object' || Array.isArray(seen)) seen = {};
 const pending = new Map();

@@ -1,7 +1,7 @@
 {
     "name": "node-red-project",
     "description": "GEORGSHOME Home Automation",
-    "version": "0.171.0",
+    "version": "0.187.1",
     "private": true,
     "homeAutomation": {
         "branchPurposes": {
@@ -61,6 +61,7 @@
             "home-automation-scheduler": "nodes/home-automation-scheduler.js",
             "home-automation-phidget-discovery": "nodes/home-automation-phidget-discovery.js",
             "home-automation-phidget-io": "nodes/home-automation-phidget-io.js",
+            "home-automation-io-tester": "nodes/home-automation-io-tester.js",
             "home-automation-homematic-ip": "nodes/home-automation-homematic-ip.js"
         },
         "settings": {
