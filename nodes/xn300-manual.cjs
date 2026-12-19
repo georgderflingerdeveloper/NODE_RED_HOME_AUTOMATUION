@@ -5,6 +5,7 @@ const {createInterface} = require("node:readline");
 const {manualCommands,checkAccess,missingFeedback} = require("./xn300-relay.cjs");
 const {createIoSession} = require("./xn300-io.cjs");
 const {readPlan} = require("./xn300-protocol.cjs");
+const {reservePort} = require("./xn300-core.cjs");
 
 function failureReason(reason) {
     const messages = {
@@ -34,7 +35,14 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
         current.child.stdin.end();
     }
     function open(peer) {
-        const child = start(bench.host);
+        const release = reservePort(bench.host,bench.location);
+        let child;
+        try {
+            child = start(bench.host);
+        } catch (error) {
+            release();
+            throw error;
+        }
         const session = {child,peer,token:randomUUID(),seq:0,pending:null};
         lastFault = undefined;
         session.io = createIoSession(command=>send(session,command,command.action ? 4200 : 12500));
@@ -48,9 +56,14 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
             const reason = failureReason(reply.reason);
             const end = reply.state==="cleared" ? "Aus und Rücknahme über USB bestätigt."
                 : reply.state==="unknown" ? missingFeedback(reply.stage) : uncertain;
+            const beforeStop = reply.state==="unknown" && reply.offBeforeStop===true
+                ? "Vor Stopp alle vier USB-Sollwerte Aus." : "";
             const issue = reply.issue==="timeout" ? "Antwortzeit überschritten."
                 : reply.issue==="transport" ? "Datenübertragung unterbrochen." : "";
-            const result = failure([reason,issue,end].filter(Boolean).join(" "));
+            const checkMode = !reply.reason && reply.stage==="modeRead" && reply.offBeforeStop===true;
+            const result = checkMode
+                ? {ok:false,state:"checkMode",text:"USB-Sollwerte Aus. Testmodus offen. Beim nächsten Start wird die Station neu geprüft."}
+                : failure([reason,issue,beforeStop,end].filter(Boolean).join(" "));
             lastFault = {peer,token:session.token,result};
             const details = Number.isSafeInteger(reply.frames) && Number.isSafeInteger(reply.maxGapMs)
                 ? " · "+reply.frames+" Antworten · längste USB-Pause "+reply.maxGapMs+" ms" : "";
@@ -61,6 +74,7 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
             if (current!==session) return;
             current = undefined;
             busy.delete(bench.groupId);
+            release();
             if (!session.finished) {
                 const result = remember({});
                 session.pending?.(result);
@@ -76,6 +90,9 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
                 session.finished = true;
                 if (!["stopped","blocked"].includes(value?.state)) value = remember(value || {});
                 close();
+                // Die Schlussmeldung folgt auf das Schließen des seriellen Ports.
+                // Die nächste Erkennung muss nicht auf den SSH-Prozess warten.
+                done();
             } else if (session.closing) return;
             if (session.pending) session.pending(value);
         });
@@ -100,16 +117,20 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
     function response(session,reply) {
         if (reply.state==="active") return {ok:true,...reply,seq:++session.seq,token:session.token};
         if (reply.state==="stopped") return {ok:true,state:"stopped",text:"Alle vier Sollwerte Aus. USB-Testmodus beendet."};
-        if (reply.state==="blocked") return failure("Aufbau oder Ausgangslage stimmt nicht. Start gesperrt.");
+        if (reply.state==="blocked") return {...failure("Aufbau, Testmodus oder Ausgangsstellung prüfen."),state:"notice"};
         return reply.ok===false ? reply : failure(uncertain);
     }
 
     async function handle(req) {
         const access = checkAccess(req,bench,"manual");
         if (access) return access;
-        const body = req.body || {};
+        return execute(req.body || {},req.socket.remoteAddress);
+    }
+
+    // Interne Aufrufer besitzen ihre eigene Sitzung und dieselbe
+    // Prüfstandfreigabe. Die HTTP-Route bleibt ausschließlich bei handle.
+    async function execute(body,peer) {
         const {action,token,channel,value,seq} = body;
-        const peer = req.socket.remoteAddress;
         let session = current;
         let reply;
         if (action==="start") {
@@ -117,7 +138,8 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
             const ticket = permission.claim(body);
             if (!ticket) return failure("Freigabe fehlt oder ist abgelaufen. Erneut erkennen.");
             const commands = manualCommands();
-            session = open(peer);
+            try { session = open(peer); }
+            catch { return failure("USB-Anschluss belegt oder nicht erreichbar."); }
             reply = await session.io.start({identity:ticket.identity,actual:ticket.actual,project:ticket.project,
                 commands,plan:readPlan(false)});
         } else {
@@ -126,21 +148,30 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
             // Ein verlorener HTTP-Lesebeleg darf kurz nochmals abgeholt werden.
             // Dieselbe Sequenz löst dabei weder USB-Verkehr noch eine Fristverlängerung aus.
             const read = session.lastRead;
-            if (action==="read" && read && seq===read.seq && performance.now()-read.at<2000) {
-                return read.response;
+            let refreshRead = false;
+            if (action==="read") {
+                if (read && seq===read.seq) {
+                    if (session.pending || performance.now()-read.at<2000) return read.response;
+                    // Eine alte Antwort nicht als frischen Messwert ausgeben.
+                    // Nur die unmittelbar letzte, reine Lesung einmal auffrischen.
+                    refreshRead = seq+1===session.seq;
+                }
+                if (!refreshRead && (seq!==session.seq || session.pending)) {
+                    return {...failure("Veraltete Rücklesung verworfen."),state:"notice"};
+                }
             }
             if (action==="stop" && session.pending) {
                 close();
                 return failure("Rücknahme angefordert. Zustand am Gerät prüfen.");
             }
-            if (session.pending || seq!==session.seq || !["set","read","stop"].includes(action) ||
+            if (session.pending || (!refreshRead && seq!==session.seq) || !["set","read","stop"].includes(action) ||
                 (action==="set" && (!Number.isInteger(channel) || channel<1 || channel>4 || typeof value!=="boolean"))) {
                 close();
                 return failure("Ungültige Folge. Rücknahme angefordert. Zustand am Gerät prüfen.");
             }
             if (action==="read") {
                 const pending = session.io.read().then(value=>response(session,value));
-                session.lastRead = {seq,at:performance.now(),response:pending};
+                session.lastRead = {seq:session.seq,at:performance.now(),response:pending};
                 return pending;
             }
             session.lastRead = null;
@@ -148,7 +179,7 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
         }
         return response(session,reply);
     }
-    return {handle,close};
+    return {handle,execute,close};
 }
 
 module.exports = {createManual};

@@ -1,7 +1,7 @@
 {
     "name": "node-red-project",
     "description": "GEORGSHOME Home Automation",
-    "version": "0.187.1",
+    "version": "0.188.0",
     "private": true,
     "homeAutomation": {
         "branchPurposes": {
@@ -19,6 +19,7 @@
         "desktop:install": "node tools/install-desktop-dashboard.mjs",
         "database:check": "node tools/database-check.mjs",
         "nodes:install": "node tools/install-storage-nodes.mjs",
+        "xn300:pack": "node tools/pack-xn300.mjs",
         "history:install": "npm run nodes:install",
         "history:restore": "node tools/restore-history-db.mjs",
         "flow:deploy": "npm run nodes:install && npm run library:install && node tools/flow-source/deploy.mjs",
@@ -62,6 +63,7 @@
             "home-automation-phidget-discovery": "nodes/home-automation-phidget-discovery.js",
             "home-automation-phidget-io": "nodes/home-automation-phidget-io.js",
             "home-automation-io-tester": "nodes/home-automation-io-tester.js",
+            "xn300-usb": "nodes/xn300-usb.js",
             "home-automation-homematic-ip": "nodes/home-automation-homematic-ip.js"
         },
         "settings": {

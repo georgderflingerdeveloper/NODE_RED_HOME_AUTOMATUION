@@ -2,6 +2,10 @@
 
 Der [IO Tester über Tailscale](http://100.104.246.30:1880/ui/#!/33) läuft auf dem Home-PC. Die Hausautomation erhält keine Werte oder Befehle aus dieser Seite. Eine Gruppe gehört genau einem USB-Rechner und einer Buchse. Der Name und die Zuordnung bleiben bei einem Neustart erhalten.
 
+## USB-Treiber für Anwendungen
+
+Ab 0.188.0 verwendet der IO Tester denselben Treiberkern wie der eigenständige Knoten **Eaton XN300 USB**. [Pi-Installation, Beispiel und API](XN300_USB_DRIVER.md). Der Anwendungs-Knoten liest während des Handbetriebs selbstständig und braucht keine regelmäßig gesendeten Schaltbefehle. Der IO Tester und die Anwendung dürfen eine Buchse nur nacheinander belegen.
+
 ## Erkennen und archivieren
 
 1. Gruppe auswählen. Das Feld **USB-Rechner** wechselt zwischen Home-PC, Georgslaptop und zusätzlich konfigurierten Rechnern. Nach dem Wechsel sucht der Tester zuerst passiv nach freien Eaton-Buchsen. Die neue Zuordnung mit **Speichern** übernehmen. Weitere Gruppen über **+ Gruppe** hinzufügen.
@@ -31,7 +35,7 @@ Die Sicherung in Node-RED enthält beide Listen. Im Stand vom 19.12.2026 waren s
 
 Eaton beschreibt die Übernahme beim Start des XN-312-GW-CAN mit DIP 9 auf OFF. Dabei überschreibt das Gateway den bisherigen Sollaufbau. Vorher ist der vollständige Aufbau am Prüfstand zu prüfen. Ein fehlendes Modul könnte als Teil einer verkürzten Konfiguration gespeichert werden. Schalter, Versorgung und Rack bleiben bis zur Abstimmung vor Ort unverändert. Die Onlinehilfe von XN300-Assist 2.20 beschreibt „Istkonfiguration auslesen“ als Import in das PC-Projekt. Ein Mini-USB-Schreibbefehl zum Einlernen des Sollaufbaus ist für diese Station nicht belegt. Firmware-Update und Parameteränderungen sind dafür ungeeignet.
 
-Bei einem neuen, abweichenden Stand nach **Erkennen** optional einen Namen eintragen und **Gateway-Übernahme vorbereiten** wählen. Das sichert den angezeigten Ist- und Sollaufbau gemeinsam in Node-RED. Ohne Eingabe entstehen Name und Datum aus der Gerätekennung und dem Lesezeitpunkt. Die Schaltfreigabe in der Ansicht endet. Die Seite zeigt sofort den Vergleichsknopf. Bis zum Einlernen am Gerät bleibt die Abweichung bestehen.
+Bei einem neuen, abweichenden Stand nach **Erkennen** optional einen Namen eintragen und **Istaufbau bestätigen & sichern** wählen. Das sichert den angezeigten Ist- und Sollaufbau gemeinsam in Node-RED. Ohne Eingabe entstehen Name und Datum aus der Gerätekennung und dem Lesezeitpunkt. Die Schaltfreigabe in der Ansicht endet. Die Seite zeigt sofort den Vergleichsknopf. Bis zum Einlernen am Gerät bleibt die Abweichung bestehen.
 
 Nach einer Übernahme am Gerät in **Archiv** den benannten Stand öffnen und **Gateway-Übernahme prüfen** wählen. Das belegt den zugeordneten USB-Port für eine Leseabfrage. Erst nach Freigabe des Anschlusses durch den Laptop benutzen. Die Prüfung kontrolliert Gateway-Seriennummer, Modultypen, Reihenfolge und Modulseriennummern gegen die gewählte Sicherung. Zusätzlich müssen alle aktuell im Gateway hinterlegten Typen an den erwarteten Plätzen stehen. Die Meldung „Sollaufbau bestätigt“ bezieht sich nur auf diesen Vergleich. Die Sicherung behält ihren historischen Inhalt. Die Prüfung erteilt keine Schaltfreigabe. Bei veränderter Quelle, unklarer Rückmeldung oder falscher Station gibt es keine Bestätigung.
 
@@ -41,10 +45,14 @@ Quellen sind das [Eaton-Handbuch, Config Check](https://es-assets.eaton.com/DOCU
 
 Die USB-Zuständigkeit vorher mit dem Laptop klären. Am 19.12.2026 wurden alle vier Sollwerte einzeln über das echte Gateway zurückgelesen. Anschließend brach die Verbindung ab. Die Kontaktstellung und das Ausschalten sind unbestätigt. Die geänderten Zeitabstände sind bisher im Labor geprüft. Eine gespeicherte Abweichung bleibt erkennbar. Keine Hauslast anschließen.
 
-1. **Erkennen** und den Vergleich prüfen. Eine Freigabe gilt maximal 60 Sekunden. Bei Software-Force zuerst **Force aufheben** und erneut erkennen.
+1. Auf dem eingerichteten Prüfstand startet **Handbetrieb starten** die Erkennung und anschließend die Bedienung mit einem Tipp. Alternativ zuerst **Erkennen** wählen und die Listen vergleichen. Die Starttaste verwendet eine höchstens 60 Sekunden alte Erkennung. Bei Software-Force zuerst **Force aufheben** und erneut erkennen.
 2. Bei geprüftem, lastfreiem Aufbau mit getrenntem CAN, exklusivem USB-Zugriff und Aufsicht vor Ort **Handbetrieb starten** antippen. Die Prüfungen der Station, Quelle und Ausgangsstellung laufen automatisch.
 3. **DO1** bis **DO4** auf Platz 3 durch Antippen einzeln umschalten. Der Steuerwert umfasst alle vier Bits. Vor einer Änderung müssen alle dem erwarteten Stand entsprechen. Erst nach der Rücklesung zeigt das Dashboard den neuen USB-Sollwert. Die digitalen Eingänge und Analogrohwerte werden in der aktiven Ansicht ebenfalls gelesen. Die Kanaltasten **Simulieren** außerhalb des Handbetriebs setzen ausschließlich Testwerte.
 4. **Alle aus und beenden** fordert die Rücknahme am USB-Rechner an. Bei einer laufenden Anfrage merkt sich das Dashboard den Stopp bis zur nächsten gültigen Antwort. Es gibt keine feste Laufzeit. Den IO Tester während des gesamten Tests geöffnet und sichtbar lassen. Bei Wechsel der Seite oder beim Schließen endet die Bedienung. Nach fünf Sekunden ohne weiteren Auftrag fordert der Helfer am USB-Rechner ebenfalls die Rücknahme an. Bei Verlust von Kabel, Versorgung oder Prozess ist diese nicht garantiert. Bei unklarer Rückmeldung keine Wiederholung, sondern vor Ort prüfen.
+
+Beim schnellen Schalten ist jeweils nur eine USB-Anfrage aktiv. Währenddessen nimmt der IO Tester weitere Eingaben an und behält pro Kanal den letzten Sollwert. Innerhalb von 80 ms erkennt er am gleichen Kanal einen doppelten Tipp. Vorgemerkte Eingaben verfallen nach einer Sekunde. **Alle aus und beenden** verwirft vorgemerkte Schaltaufträge. Die grüne Anzeige folgt ausschließlich der Rücklesung.
+
+Bei einem bestätigten Aus vor dem Stopp kann die Modusrückmeldung ausbleiben, wenn sich das Gateway neu anmeldet. Die Anzeige trennt die beendete Bedienung und den offenen Testmodus. Der nächste bewusste Start prüft den Aufbau, die Nullstellung und den inaktiven Modus erneut. Es gibt keine automatische Wiederaufnahme.
 
 Bei einem fehlenden Klick im Journal des Benutzerdiensts node-red.service nach „XN300“ suchen. Das Protokoll trennt Simulation, Handbetrieb, angeforderte Änderung, USB-Bestätigung und Fehler. Es enthält keine Bestätigung einer mechanischen Bewegung. Eine rote I/O-LED und Abweichungen zwischen gespeichertem und vorhandenem Aufbau vor weiteren Versuchen klären.
 
@@ -56,7 +64,7 @@ Vor dem Start müssen Seriennummern, Modulfolge, Firmware und die Ausgangsstellu
 
 Ab 0.187.1 prüft der Helfer direkt am USB-Rechner das gemeinsame Ausgangsbyte nach jeweils 250 ms Ruhe. Etwa einmal je Sekunde sowie vor jeder Änderung prüft er zusätzlich den Testmodus und das Fehlerregister. Im Handbetrieb liegen mindestens 2 ms zwischen einer Antwort und der nächsten Anfrage. Der serielle Port wartet bis zu 400 ms pro Leseaufruf. Das sind Einstellungen des Testers. Die Zeitgrenzen der Gateway-Firmware sind ungeklärt.
 
-Bei einer unterbrochenen HTTP-Rücklesung darf der sichtbare IO Tester einmal dieselbe Antwort abholen. Node-RED ordnet sie der Sitzung, dem Bediengerät und der laufenden Nummer zu. Eine bereits verarbeitete Lesung bleibt dafür höchstens zwei Sekunden verfügbar. Die erneute Abholung, die lokalen Abfragen und SSH-Lebenszeichen verlängern die Bedienfrist nicht. Schaltaufträge, Start und Stopp werden über HTTP nie automatisch wiederholt.
+Bei einer unterbrochenen HTTP-Rücklesung darf der sichtbare IO Tester einmal dieselbe Antwort abholen. Node-RED ordnet sie der Sitzung, dem Bediengerät und der laufenden Nummer zu. Eine bereits verarbeitete Lesung bleibt dafür höchstens zwei Sekunden verfügbar. Nach Ablauf kann nur die unmittelbar letzte Rücklesung einmal mit einer neuen Messung aufgefrischt werden. Ältere Lesefolgen werden verworfen. Die erneute Abholung, die lokalen Abfragen und SSH-Lebenszeichen verlängern die Bedienfrist nicht. Schaltaufträge, Start und Stopp werden über HTTP nie automatisch wiederholt.
 
 Bei einer Abweichung oder fünf Sekunden ohne Bedienverbindung fordert der Helfer die Rücknahme und das Ende des Verdrahtungstests an. Das Journal erfasst auch Fehler zwischen zwei Anfragen unter „XN300 Handbetrieb Abbruch“. Die letzte gültige Lesung, die erste fehlgeschlagene Prüfung und das Ergebnis der Rücknahme getrennt beachten. Bei einer USB-Neuanmeldung bleibt die Sitzung beendet. Vor einem neuen Start am Prüfstand Stellung und Testmodus prüfen und die Station erneut erkennen. Kein automatisches Wiedereinschalten. Ein USB-Ausfall kann die Rücknahme verhindern. Der Helfer kann keinen mechanischen Kontakt überwachen. Den Prüfstand lastfrei halten, CAN trennen und den Test vor Ort beaufsichtigen.
 

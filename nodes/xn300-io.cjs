@@ -9,7 +9,7 @@ function decodeSample(reply, expected) {
         !Array.isArray(digital) || digital.length!==4 || !digital.every(word) ||
         !Array.isArray(analog) || analog.length!==7 ||
         !analog.every(n=>Number.isInteger(n) && n>=-32768 && n<=32767) ||
-        !word(wire) || watchdogSeconds!==5) {
+        !word(wire) || (reply.diagnostic!==undefined && !word(reply.diagnostic)) || watchdogSeconds!==5) {
         throw Error("USB-Rückmeldung weicht vom Auftrag ab. Ausgänge und Testmodus vor Ort prüfen.");
     }
     const bits = (value,count)=>Array.from({length:count},(_,i)=>Boolean(value & (1<<i)));
@@ -17,7 +17,8 @@ function decodeSample(reply, expected) {
         version:1,
         outputs:{slot:3,values:bits(mask,4)},
         inputs:[1,2,5,6].map((slot,i)=>({slot,values:bits(digital[i],16)})),
-        analog:{slot:4,channels:analog.map((raw,i)=>({raw,wireBreak:Boolean(wire & (1<<i))}))},
+        analog:{slot:4,diagnostic:reply.diagnostic ?? null,wire,
+            channels:analog.map((raw,i)=>({raw,wireBreak:Boolean(wire & (1<<i))}))},
         remainingSeconds:null,watchdogSeconds
     };
 }

@@ -156,6 +156,7 @@ def manual_session(usb, port, settings, blocks, receive=next_instruction, publis
             values = [int.from_bytes(analog[i:i+2], "little", signed=True) for i in range(2, 16, 2)]
             phase = "client"
             publish({"state":"active", "mask":expected, "digital":digital, "analog":values,
+                     "diagnostic":int.from_bytes(analog[:2], "little"),
                      "wire":int.from_bytes(analog[16:18], "little"),
                      "watchdogSeconds":WATCHDOG_SECONDS})
             msg = wait_for_operator()
@@ -198,7 +199,7 @@ def manual_session(usb, port, settings, blocks, receive=next_instruction, publis
                        "maxGapMs":round(longest_gap * 1000)}
         turn_off = (lambda: control(commands["masks"][0], 0x20)) if wrote_output else None
         failure = usb.finish_test(turn_off, lambda: control(commands["stop"], 0x21),
-                                  outputs, active, expected)
+                                  outputs, active, expected, diagnostics)
     if failure:
         return {"state":"unknown", "stage":failure, **diagnostics}
     if reason:

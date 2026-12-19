@@ -2,36 +2,25 @@
 
 const { randomUUID } = require("node:crypto");
 const { join } = require("node:path");
+const { homedir } = require("node:os");
 const { createManual } = require("./xn300-manual.cjs");
 const { loadHosts,createTransport,startManual } = require("./xn300-transport.cjs");
 const { createBench,loadBench } = require("./xn300-relay.cjs");
 const { createSimulation } = require("./xn300-force.cjs");
-const { decodeStation } = require("./xn300-station.cjs");
-const { identify,readPlan } = require("./xn300-protocol.cjs");
+const { inspectScan,queryStation,reservePort } = require("./xn300-core.cjs");
+const { identify } = require("./xn300-protocol.cjs");
 const { createArchive,differences,validateLabel } = require("./xn300-config.cjs");
 
 const { createGroups } = require("./io-tester-groups.cjs");
 
 const validity = 60_000;
 
-function inspectScan(report) {
-    if (report.usbId !== "188a:3100" || !Array.isArray(report.devices)) {
-        throw new Error("Unbekannte USB-Antwort");
-    }
-    const devices = report.devices;
-    if (!devices.length) return { state: "offline", text: "Kein XN300 erkannt. Versorgung und USB-Datenkabel prüfen." };
-    if (devices.length !== 1) return { state: "error", text: "Anschluss nicht eindeutig. Bitte die Zuordnung prüfen." };
-    const [device] = devices;
-    const port = device.ports[0];
-    const info = { location: device.location, driver: device.drivers.join(", ") };
-    if (device.ports.length !== 1 || !/^\/dev\/tty(?:ACM|USB)\d+$/.test(port.path)) {
-        return { ...info, state: "error", text: "USB erkannt, aber kein eindeutiger serieller Anschluss vorhanden." };
-    }
-    if (!port.accessible) return { ...info, state: "error", text: "Zugriffsrechte für den Anschluss fehlen." };
-    if (!/^\d+-[\d.]+$/.test(device.location) || !/^\d+$/.test(device.number)) {
-        throw new Error("USB-Zuordnung unvollständig");
-    }
-    return { ...info, state: "ready", port: port.path, text: "Gateway erkannt. Der einmalige Verbindungstest ist verfügbar." };
+function dashboardHosts(userDir) {
+    return loadHosts(userDir,[
+        ["home",{name:"Home-PC"}],
+        ["laptop",{name:"Georgslaptop",target:"georg@192.168.0.131",
+            key:join(homedir(),".ssh","id_ed25519_notebook_transfer")}]
+    ]);
 }
 
 const replies = new Map([
@@ -41,8 +30,9 @@ const replies = new Map([
     ["unverified", "Bytes empfangen. Die Bedeutung der Antwort ist noch ungeprüft."]
 ]);
 
-function createTester(run = createTransport(), now = Date.now, store = createGroups(),
-                      hosts = loadHosts(), archive = createArchive(), benchConfig = null, onFault) {
+function createTester(run, now = Date.now, store = createGroups(),
+                      hosts = dashboardHosts(), archive = createArchive(), benchConfig = null, onFault) {
+    run ??= createTransport(hosts);
     const hostList = Array.from(hosts, ([id,{name}])=>({id,name}));
     const simulation = createSimulation(now);
     const grants = new Map();
@@ -96,7 +86,10 @@ function createTester(run = createTransport(), now = Date.now, store = createGro
         if (!reading || reading.token!==payload.reading || reading.socket!==socket) {
             return error("Der gelesene Stand hat sich geändert. Bitte erneut erkennen.");
         }
-        archive.save(group,reading.config,now(),{label,readAt:reading.readAt});
+        if (payload.prepareGateway && (!reading.config.modules.length || now()-reading.readAt>validity)) {
+            return error("Aufbau erneut lesen und bestätigen.");
+        }
+        archive.save(group,reading.config,now(),{label,readAt:reading.readAt,confirmedTarget:payload.prepareGateway});
         readings.delete(id);
         return {...archiveView(id),text:"„"+label+"“ gespeichert."};
     }
@@ -112,7 +105,8 @@ function createTester(run = createTransport(), now = Date.now, store = createGro
         const text = !same ? "Istaufbau passt nicht zur Sicherung „"+label+"“. Seriennummern und Plätze prüfen."
             : rack.mismatch.length ? "Sollaufbau im Gateway stimmt noch nicht mit „"+label+"“ überein."
             : "Sicherung „"+label+"“, Istaufbau und Solltypen im Gateway stimmen überein.";
-        return {ok:same && !rack.mismatch.length,text};
+        return {ok:same && !rack.mismatch.length,text,actualMatches:same,
+            actualCount:rack.io.length,plannedCount:rack.planned.length,differentSlots:rack.mismatch};
     }
 
     async function readStation(group,action,signal,socket,payload) {
@@ -129,18 +123,9 @@ function createTester(run = createTransport(), now = Date.now, store = createGro
             }
         }
         if (full) readings.delete(id);
-        const report = await run("station",location,signal,host,{plan:readPlan(full)});
-        if (report.error) return error(String(report.error).slice(0,240));
-        const source = inspectScan(report);
-        if (report.state!=="read" || source.state!=="ready" || source.location!==location) {
-            return error("USB-Station nicht eindeutig zugeordnet.");
-        }
-        let station;
-        try {
-            station = decodeStation(report.blocks,full);
-        } catch {
-            return error("Ungültige USB-Daten oder geänderte Bestückung. Bitte erneut erkennen.");
-        }
+        const resultRead = await queryStation(run,host,location,full,signal);
+        if (resultRead.error) return error(resultRead.error);
+        const {report,source,station} = resultRead;
         const {config,...rack} = station;
         try {
             simulation.attach(socket,id,rack,action==="simulate" ? payload : null);
@@ -216,7 +201,11 @@ function createTester(run = createTransport(), now = Date.now, store = createGro
             if (["status","verifyGateway","detect","snapshot","simulate","release"].includes(action)) {
                 return await readStation(group,action,signal,socket,payload);
             }
-            const report = await run(action, identity, signal, target);
+            const release = action==="probe" ? reservePort(target,location) : null;
+            let report;
+            try {
+                report = await run(action,identity,signal,target);
+            } finally { release?.(); }
             if (report.error) return error(String(report.error).slice(0,240));
             if (action === "selftest") {
                 if (report.state !== "simulated" || report.bytesSent !== 9) return error("Selbsttest unvollständig.");
@@ -269,7 +258,9 @@ function createTester(run = createTransport(), now = Date.now, store = createGro
         const config = store.read();
         const group = config.groups.find(g=>g.id===(result.selected || payload.groupId)) || config.groups[0];
         const host = action === "scan" && hosts.has(payload.host) ? payload.host : group.host || "home";
-        return {...result,...config,host,hosts:hostList,locations:[...(detected.get(host) || [])]};
+        const manualGroup = benchConfig && config.groups.find(g=>g.id===benchConfig.groupId &&
+            (g.host || "home")===benchConfig.host && g.location===benchConfig.location)?.id;
+        return {...result,...config,manualGroup,host,hosts:hostList,locations:[...(detected.get(host) || [])]};
     }
     handle.manual = manual;
     return handle;
@@ -307,7 +298,7 @@ module.exports = function register(RED) {
         let check;
         try {
             const groups = createGroups(join(RED.settings.userDir,"io-tester-groups.json"));
-            const hosts = loadHosts(RED.settings.userDir);
+            const hosts = dashboardHosts(RED.settings.userDir);
             const archive = createArchive(join(RED.settings.userDir,"io-tester-config"));
             check = createTester(createTransport(hosts),Date.now,groups,hosts,archive,loadBench(RED.settings.userDir),
                 text=>RED.log?.info("XN300 Handbetrieb Abbruch · "+text));

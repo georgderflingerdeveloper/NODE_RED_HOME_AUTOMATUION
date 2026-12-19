@@ -1,0 +1,30 @@
+<script type="text/javascript">
+RED.nodes.registerType("xn300-usb",{
+    category:"GEORGSHOME",color:"#b1d6e4",icon:"font-awesome/fa-usb",
+    inputs:1,outputs:2,outputLabels:["I/O und Bedienhinweise","USB- oder I/O-Fehler"],
+    defaults:{
+        name:{value:"Eaton XN300 USB"},
+        location:{value:"",validate:v=>!v || /^\d+-[\d.]+$/.test(v)},
+        profile:{value:"",validate:v=>!v || /^[a-zA-Z0-9_-]{1,48}$/.test(v)},
+        intervalMs:{value:200,required:true,validate:v=>Number.isInteger(Number(v))&&v>=100&&v<=1500}
+    },
+    label:function(){return this.name || "Eaton XN300 USB";}
+});
+</script>
+<script type="text/html" data-template-name="xn300-usb">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
+<div class="form-row"><label for="node-input-location">USB-Buchse</label><input type="text" id="node-input-location" placeholder="Automatisch bei einem Gateway"></div>
+<div class="form-row"><label for="node-input-profile">Profil</label><input type="text" id="node-input-profile" placeholder="Leer für reine Erkennung"></div>
+<div class="form-row"><label for="node-input-intervalMs">Pause in ms</label><input type="number" id="node-input-intervalMs" min="100" max="1500"></div>
+</script>
+<script type="text/html" data-help-name="xn300-usb">
+<p>Ein Knoten pro lokalem USB-Anschluss. Beim Deployment wird kein Relais betätigt.</p>
+<p>Als Objekt in <code>msg.payload</code> zuerst <code>{"action":"detect"}</code> senden.
+Das geprüfte Profil aus <code>payload.profile</code> als <code>xn300-usb/NAME.json</code> im Node-RED-Benutzerordner speichern und NAME im Knoten eintragen.</p>
+<p>Am geprüften, lastfreien und beaufsichtigten Prüfstand mit getrenntem CAN und exklusiver USB-Verbindung nach erneuter Erkennung den Start mit aktueller Revision senden.</p>
+<pre>{"action":"start","revision":"…","benchConfirmation":"supervised-unloaded-isolated-reviewed"}
+{"action":"set","slot":3,"channel":1,"value":true}
+{"action":"set","slot":3,"channel":1,"value":false}
+{"action":"stop"}</pre>
+<p>Ausgang 1 liefert ganze Messzyklen, Versionsdaten und Bedienhinweise. Ein gültiger Ausgangswert ist ein USB-Sollwert. Ausgang 2 meldet USB- und I/O-Fehler. Bei Verbindungsverlust die Kontaktstellung vor Ort prüfen.</p>
+</script>

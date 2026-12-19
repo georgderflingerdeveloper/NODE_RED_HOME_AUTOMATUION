@@ -34,6 +34,7 @@ function createArchive(dir) {
         if (options.label!==undefined) {
             snapshot.label = validateLabel(options.label);
             snapshot.readAt = options.readAt;
+            if (options.confirmedTarget===true) snapshot.confirmedTarget = true;
         }
         // Die zehn jüngsten schnellen Sicherungen rotieren separat. Ein
         // benannter Stand bleibt auch nach häufigem Sichern erhalten.

@@ -223,7 +223,7 @@ def read_transition(read, previous, expected):
     return value
 
 
-def finish_test(turn_off, stop, outputs, active, previous):
+def finish_test(turn_off, stop, outputs, active, previous, diagnostics=None):
     # Auch bei fehlender Aus-Quittung einmal Stopp anfordern. Für eine
     # Bestätigung müssen wir danach beide Zustände unabhängig zurücklesen.
     phase = "off"
@@ -237,6 +237,8 @@ def finish_test(turn_off, stop, outputs, active, previous):
         except (ValueError, OSError):
             pass
     finally:
+        if diagnostics is not None:
+            diagnostics["offBeforeStop"] = cleared
         try:
             stop()
         except (ValueError, OSError):

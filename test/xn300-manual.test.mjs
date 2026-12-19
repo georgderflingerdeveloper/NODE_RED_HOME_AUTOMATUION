@@ -176,3 +176,18 @@ test("Handbetrieb – Gatewayfehler wird erkannt und alle Ausgänge werden zurü
     assert.equal(result.ok,false);
     assert.match(result.text,/Rücknahme/);
 });
+
+test("USB-Handbetrieb – verspätete Rücklesung unterbricht das schnelle Schalten nicht",async t=>{
+    const {send,faults}=simulate(t,"lateRead");
+    const start=await send("start");
+    const first=await send("read");
+    await new Promise(resolve=>setTimeout(resolve,2100));
+    const refreshed=await send("read",{seq:start.seq});
+    assert.equal(refreshed.seq,first.seq+1);
+    const set=await send("set",{channel:2,value:true});
+    assert.equal(set.mask,2);
+    assert.equal((await send("read",{seq:first.seq})).state,"notice");
+    assert.equal((await send("set",{channel:3,value:true})).mask,6);
+    assert.equal((await send("stop")).state,"stopped");
+    assert.deepEqual(faults,[]);
+});

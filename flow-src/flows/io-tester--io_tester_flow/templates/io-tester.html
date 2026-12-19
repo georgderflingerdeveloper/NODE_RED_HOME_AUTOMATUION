@@ -18,13 +18,13 @@
         <button ng-repeat="c in state.output.channels track by c.label" role="switch" ng-attr-aria-label="{{c.label}}"
                 ng-attr-aria-checked="{{!!manual.states[$index]}}"
                 ng-class="{'io-selected':manual.states[$index]}"
-                ng-disabled="manual.ending || manual.busy" ng-click="toggleRelay($index+1)">
-          <strong>{{c.label}}</strong><span>{{manual.states[$index] ? 'Ein' : 'Aus'}}</span>
+                ng-disabled="manual.ending" ng-click="toggleRelay($index+1)">
+          <strong>{{c.label}}</strong><span>{{relayLabel($index)}}</span>
         </button>
       </div>
       <button class="io-action" ng-click="endManual()" ng-disabled="manual.ending">{{manual.ending ? 'Beenden angefordert …' : 'Alle aus und beenden'}}</button>
       <p class="io-channel-result" role="status">{{manual.confirmation || 'Bereit · Zum Umschalten antippen.'}}</p>
-      <small>Seite offen lassen · Aus nach 5 s ohne Verbindung angefordert</small>
+      <small>Seite offen lassen · Ein bleibt bis Aus oder zum Ende der Verbindung.</small>
       <p>Rücklesung {{manual.checked | date:'HH:mm:ss'}} · Kontakt vor Ort prüfen.</p>
       <details>
         <summary>Eingänge · {{state.inputCount}} digital, {{manual.analog.length}} analog</summary>
@@ -43,10 +43,10 @@
     </div>
   </section>
   <div ng-show="!manual">
-    <div class="io-feedback io-end" ng-if="manualNotice" role="status" ng-class="manualNotice.ok ? 'io-success' : 'io-failure'">
-      <strong>{{manualNotice.ok ? 'USB-Handbetrieb beendet' : 'USB-Handbetrieb · nicht bestätigt'}}</strong>
+    <div class="io-feedback io-end" ng-if="manualNotice" role="status" ng-class="{'io-success':manualNotice.ok,'io-failure':manualNotice.fault}">
+      <strong>{{manualNotice.title}}</strong>
       <p>{{manualNotice.text}}</p>
-      <small ng-if="!manualNotice.ok && manualNotice.checked">Letzte gültige Rücklesung um {{manualNotice.checked | date:'HH:mm:ss'}}. Aktuellen Zustand vor Ort prüfen.</small>
+      <small ng-if="manualNotice.fault && manualNotice.checked">Letzte gültige Rücklesung um {{manualNotice.checked | date:'HH:mm:ss'}}. Aktuellen Zustand vor Ort prüfen.</small>
     </div>
   <div class="io-tabs" role="group" aria-label="Schnittstellengruppen">
     <button ng-repeat="g in groups track by g.id" ng-click="selectGroup(g.id)" ng-disabled="busy"
@@ -94,6 +94,10 @@
   <button ng-if="!current && !busy" ng-click="reloadGroups()">Erneut laden</button>
   <div ng-if="current && !draft">
     <div ng-if="current.location">
+      <div class="io-control" ng-if="current.id===manualGroup && !state.manualToken && !draftForce && !state.station.simulation && !state.prepared">
+        <button class="io-action" ng-click="detectAndStart()" ng-disabled="busy || reconnecting">{{reconnecting ? 'USB verbindet sich …' : 'Handbetrieb starten'}}</button>
+        <small>Prüft die Station neu. Nur vor Ort, lastfrei, CAN getrennt und USB exklusiv.</small>
+      </div>
       <div class="io-row">
         <button class="io-main" ng-click="runTest('detect')" ng-disabled="busy">Erkennen</button>
         <button ng-click="runTest('status')" ng-disabled="busy">Status lesen</button>
@@ -125,7 +129,7 @@
     <section ng-if="state.manualToken && state.output && !state.stale && !draftForce" class="io-control">
       <div class="io-progress">
         <strong>{{state.output.channels.length}} Ausgänge · Platz {{state.output.slot}}</strong>
-        <span role="timer">Start · {{secondsLeft}} s</span>
+        <span>USB</span>
       </div>
       <small>{{current.name}} · {{hostName(current.host)}} · USB {{current.location}} · Nr. {{state.output.serial}}</small>
       <p ng-if="state.station.mismatch.length" class="io-caution">Aufbau weicht ab · {{state.station.io.length}} gesteckt, {{state.station.planned.length}} gespeichert.</p>
@@ -148,8 +152,11 @@
       </div>
       <div ng-if="state.reading && !state.record.savedAt && state.station.mismatch.length" class="io-gateway">
         <h3>Sollaufbau im Gateway</h3>
-        <p>Der Button sichert Ist und Soll in Node-RED und öffnet die Rückprüfung. Das Gateway lernt die Module beim Gerätestart vor Ort ein.</p>
-        <button ng-disabled="busy || state.stale || !state.station.io.length" ng-click="prepareGateway()">Gateway-Übernahme vorbereiten</button>
+        <p>{{state.station.io.length}} Module erkannt · {{state.station.planned.length}} gespeichert. Die Bestätigung sichert die folgende Reihenfolge in Node-RED. Das Gateway lernt sie beim Gerätestart vor Ort ein.</p>
+        <div class="io-line" ng-repeat="m in state.station.io track by m.slot">
+          <strong>{{m.slot}} · {{m.type}}</strong><small>Nr. {{m.serial}}</small>
+        </div>
+        <button ng-disabled="busy || state.stale || !state.station.io.length" ng-click="prepareGateway()">Istaufbau bestätigen &amp; sichern</button>
       </div>
       <h3 ng-if="state.record.label">{{state.record.label}}</h3>
       <div ng-if="state.dates" class="io-edit">
@@ -181,10 +188,13 @@
       <button ng-click="downloadRecord()">JSON herunterladen</button>
       <div ng-if="state.record.savedAt" class="io-gateway io-compare-gateway">
         <h3>Sollaufbau im Gateway</h3>
-        <p ng-if="state.prepared" role="status">„{{state.record.label}}“ in Node-RED gesichert. Gateway unverändert.</p>
+        <p ng-if="state.prepared || state.record.confirmedTarget" role="status">„{{state.record.label}}“ als Ziel in Node-RED gesichert. Gateway unverändert durch Sicherung.</p>
         <p>Bei der Sicherung waren {{state.record.config.modules.length}} Module gesteckt und {{state.record.config.project.length}} im Gateway hinterlegt.</p>
         <p>Eaton beschreibt die Übernahme beim Einschalten mit DIP 9 auf OFF. Das überschreibt den bisherigen Sollaufbau. Änderungen am Gerät nur nach Abstimmung vor Ort.</p>
-        <p>Die Prüfung liest beide Listen erneut über USB und vergleicht sie mit dieser Sicherung. Sie ändert das Gateway nicht.</p>
+        <p ng-if="!state.verification">Nach dem Einlernen beide Listen erneut über USB mit der Sicherung vergleichen.</p>
+        <p ng-if="state.verification" role="status">{{state.verification.text}} · {{state.verification.actualCount}} gesteckt · {{state.verification.plannedCount}} im Gateway.
+          <span ng-if="state.verification.differentSlots.length">Abweichende Plätze {{state.verification.differentSlots.join(', ')}}.</span>
+        </p>
         <button ng-disabled="busy || !current.location" ng-click="runTest('verifyGateway',{savedAt:state.record.savedAt})">Gateway-Übernahme prüfen</button>
         <details><summary>Übernahme am XN-312-GW-CAN</summary>
           <p>Nur den vollständigen, geprüften Aufbau einlernen lassen. Bei einem fehlenden Modul könnte ein unvollständiger Aufbau gespeichert werden. Die frühere Sicherung bleibt in Node-RED.</p>
@@ -193,9 +203,9 @@
       </div>
     </section>
     <section ng-if="state.station" class="io-station">
-      <div ng-if="state.station.mismatch.length" class="io-alert">
-        <strong>Sollaufbau im Gateway weicht ab</strong>
-        <p>{{state.station.io.length}} erkannt · {{state.station.planned.length}} im Gateway gespeichert. Bei aktivem Config Check bleibt der Betrieb gesperrt. Kein Automatikbetrieb.</p>
+      <div ng-if="state.station.mismatch.length" class="io-gateway">
+        <strong>Istaufbau und Gateway-Soll</strong>
+        <p>{{state.station.io.length}} erkannt · {{state.station.planned.length}} gespeichert · {{state.station.mismatch.length}} abweichende Plätze</p>
         <details>
           <summary>Steckplätze vergleichen</summary>
           <div class="io-compare"><span>Nr.</span><span>Erkannt</span><span>Geplant</span></div>
@@ -453,11 +463,10 @@ html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-i
     if (ms>0) countdownTimer = setTimeout(()=>scope.$evalAsync(()=>countdown(state)),Math.min(ms,1000));
   }
   function expireStation(state) {
-    const available = !!state.manualToken;
     state.stale = true;
     delete state.manualToken;
     if (scope.state!==state) return;
-    if (available || scope.draftForce) {
+    if (scope.draftForce) {
       scope.feedback = {ok:false,title:"Freigabe abgelaufen",text:"Kein Auftrag gesendet. Bitte erneut erkennen."};
       if (scope.draftForce) reveal(".io-feedback");
     }
@@ -513,14 +522,24 @@ html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-i
     if (scope.options.auto) scope.runTest("status");
     else stopAuto();
   };
-  let manualTimer;
-  function endView(session,text,ok=false) {
+  let manualTimer, reconnectTimer;
+  function endView(session,text,ok=false,state) {
     if (scope.manual!==session) return;
     clearTimeout(manualTimer);
     scope.manual = null;
     scope.busy = false;
     scope.state.stale = true;
-    scope.manualNotice = {ok,text,checked:session.checked};
+    const checkMode = state==="checkMode";
+    const fault = !ok && !checkMode && state!=="notice";
+    const title = ok ? "USB-Handbetrieb beendet" : checkMode ? "Bedienung beendet" :
+      session.checked ? "Verbindung unterbrochen" : "Start nicht möglich";
+    scope.manualNotice = {ok,text,title,fault,checked:session.checked};
+    if (checkMode) {
+      // Nach dem Stopp meldet sich das Gateway am Laptop neu an.
+      // Nur die Anzeige freigeben. Kein automatischer Zugriff auf das Gerät.
+      scope.reconnecting = true;
+      reconnectTimer = setTimeout(()=>scope.$evalAsync(()=>{scope.reconnecting=false;}),3500);
+    }
     reveal(".io-end");
   }
   function manualVisible() {
@@ -547,7 +566,7 @@ html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-i
     session.busy = true;
     if (action==="set") {
       session.confirmation = "DO"+fields.channel+" · "+(fields.value ? "Ein" : "Aus")+" angefordert …";
-      reveal(".io-channel-result");
+      session.writing = fields.channel;
     }
     const body = JSON.stringify({action,token:session.token,seq:session.seq,...fields});
     const started = Date.now();
@@ -572,7 +591,7 @@ html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-i
     scope.$evalAsync(function(){
       if (scope.manual!==session) return;
       if (!reply.ok || reply.state!=="active") {
-        return endView(session,reply.text || "Rückmeldung fehlt. Vor Ort prüfen.",reply.ok && reply.state==="stopped");
+        return endView(session,reply.text || "Rückmeldung fehlt. Vor Ort prüfen.",reply.ok && reply.state==="stopped",reply.state);
       }
       // Eine widersprüchliche Antwort auf Stopp darf keinen weiteren Stopp auslösen.
       if (action==="stop" || !Number.isInteger(reply.mask) || reply.mask<0 || reply.mask>15 ||
@@ -587,36 +606,71 @@ html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-i
         return endView(session,"USB-Sollwert weicht ab. Ausgänge und Testmodus vor Ort prüfen.");
       }
       Object.assign(session,reply,{busy:false,checked:Date.now()});
+      session.writing = null;
       if (session.ending) return manualRequest("stop");
       session.states = reply.io.outputs.values;
       if (action==="set") {
         const name = scope.state.output.channels[fields.channel-1].label;
         session.confirmation = name+" · USB-Sollwert "+(session.states[fields.channel-1] ? "Ein" : "Aus")+" zurückgelesen.";
       }
+      if (session.changes.size) {
+        if (!manualVisible()) return scope.endManual();
+        if (sendNext(session)) return;
+      }
       manualTimer = setTimeout(()=>scope.$evalAsync(function(){
         if (manualVisible()) manualRequest("read");
         else scope.endManual();
-      }),1400);
+      }),500);
     });
   }
+  function sendNext(session) {
+    // Pro Kanal nur den letzten Wunsch behalten. Die Anzeige bleibt bis
+    // zur Rücklesung auf der bestätigten Stellung, auch bei schnellen Tipps.
+    for (const [channel,entry] of session.changes) {
+      session.changes.delete(channel);
+      if (entry.value===session.states[channel-1]) continue;
+      if (Date.now()-entry.at>1000) {
+        session.confirmation = "DO"+channel+" · Eingabe abgelaufen. Bitte erneut tippen.";
+        continue;
+      }
+      return manualRequest("set",{channel,value:entry.value});
+    }
+  }
+  scope.relayLabel = function(index) {
+    const s = scope.manual;
+    if (!s?.states) return "";
+    const next = s.changes.get(index+1);
+    if (next) return next.value ? "Ein …" : "Aus …";
+    if (s.writing===index+1) return s.states[index] ? "Aus …" : "Ein …";
+    return s.states[index] ? "Ein" : "Aus";
+  };
   scope.toggleRelay = function(channel) {
     const session = scope.manual;
-    if (!session || session.ending || session.busy || session.state!=="active" ||
+    if (!session || session.ending || session.state!=="active" ||
         !Number.isInteger(channel) || channel<1 || channel>session.states.length) return;
-    // Ein Doppeltipp darf die bestätigte Stellung nicht sofort zurückschalten.
     const now = Date.now();
-    if (session.lastTap===channel && now-session.tappedAt<350) return;
-    session.lastTap = channel;
-    session.tappedAt = now;
-    return manualRequest("set",{channel,value:!session.states[channel-1]});
+    if (now-session.taps[channel]<80) return;
+    session.taps[channel] = now;
+    const sent = session.writing===channel ? !session.states[channel-1] : session.states[channel-1];
+    const value = !(session.changes.get(channel)?.value ?? sent);
+    if (value===sent) session.changes.delete(channel);
+    else session.changes.set(channel,{value,at:now});
+    if (!session.busy) return sendNext(session);
   };
   scope.endManual = function(){
     if (!scope.manual || scope.manual.ending) return;
     // Beenden während einer Rücklesung vormerken. Nie zwei Aufträge parallel senden.
     scope.manual.ending = true;
+    scope.manual.changes.clear();
     if (!scope.manual.busy) return manualRequest("stop");
   };
   scope.showControls = ()=>reveal(".io-control");
+  scope.detectAndStart = function(){
+    if (scope.busy || scope.reconnecting || scope.current?.id!==scope.manualGroup || scope.draft ||
+        scope.draftForce || scope.state.station?.simulation || scope.state.prepared) return;
+    stopAuto();
+    request("detect",{},false,true);
+  };
   scope.startManual = function(){
     const state = scope.state;
     if (scope.busy || state.stale || !state.manualToken || !state.output?.channels.length || scope.draftForce) return;
@@ -630,7 +684,7 @@ html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-i
     delete state.manualToken;
     scope.busy = true;
     scope.manualNotice = null;
-    scope.manual = {token};
+    scope.manual = {token,changes:new Map(),taps:[]};
     reveal(".io-manual");
     return manualRequest("start",fields);
   };
@@ -716,6 +770,7 @@ html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-i
       }
     }
     scope.groups = result.groups;
+    scope.manualGroup = result.manualGroup;
     revision = result.revision;
     if (result.hosts) scope.hosts = result.hosts;
     if (result.locations) locations.set(result.host || "home",result.locations);
@@ -773,10 +828,9 @@ html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-i
       labels:result.labels,reading:result.reading,label:""});
     scope.state = view.state = state;
     if (state.station) {
-      if (state.station.mismatch.length || state.station.error) state.level = "warn";
+      if (state.station.error) state.level = "warn";
       if (state.verification) {
-        state.title = state.verification.ok ? "Sollaufbau bestätigt" : "Übernahme nicht bestätigt";
-        if (!state.verification.ok) state.level = "warn";
+        state.title = state.verification.ok ? "Sollaufbau bestätigt" : "Gateway-Vergleich";
       } else if (result.record?.savedAt) state.title = "Konfiguration gesichert";
       displayStation(state);
     } else scope.rack = ["GW"];
@@ -786,6 +840,12 @@ html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-i
     else if (task.action!=="status" || !scope.options.auto || state.state==="error") reveal(".io-result");
     view.history.unshift({checkedAt:state.checkedAt,action:state.action,text:state.text,receivedHex:state.receivedHex});
     if (view.history.length>5) view.history.pop();
+    if (task.startAfterDetection && task.groupId===scope.manualGroup && scope.current.id===task.groupId &&
+        state.station && !document.hidden && document.querySelector(".gh-io .io-control")?.getClientRects().length) {
+      if (state.manualToken && state.output) return scope.startManual();
+      scope.notice = "Aufbau und Ausgangsstellung prüfen. Die Station wurde gelesen.";
+      reveal(".io-notice");
+    }
     if (state.token) {
       state.expires = Date.now()+result.validFor;
       countdown(state);
@@ -811,13 +871,13 @@ html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-i
     reveal(".io-result");
   };
 
-  function request(action,fields,prepareGateway=false) {
+  function request(action,fields,prepareGateway=false,startAfterDetection=false) {
     if (scope.busy) return;
     const id = scope.current?.id;
     const key = Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
     scope.feedback = null;
     scope.manualNotice = null;
-    pending = {action,groupId:id,request:key,revision,prepareGateway};
+    pending = {action,groupId:id,request:key,revision,prepareGateway,startAfterDetection};
     scope.busy = true;
     scope.notice = "";
     timeout = setTimeout(function() {
@@ -927,6 +987,7 @@ html:not(.gh-mobile) #nr-dashboard .masonry-container:has(> ui-card-panel[node-i
     clearTimeout(stale);
     clearTimeout(forceExpiry);
     clearTimeout(manualTimer);
+    clearTimeout(reconnectTimer);
     if (scope.manual && !scope.manual.busy) manualRequest("stop");
     scope.manual = null;
     for (const view of views.values()) clearTimeout(view.expiry);

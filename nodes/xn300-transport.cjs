@@ -3,16 +3,11 @@
 const {execFile,spawn} = require("node:child_process");
 const {existsSync, readFileSync} = require("node:fs");
 const {join} = require("node:path");
-const {homedir} = require("node:os");
 
 // Der Browser sieht nur Kennung und Anzeigename. SSH-Ziele kommen ausschließlich
 // vom Betreiber. Auf dem USB-Rechner ist kein zusätzlicher Netzwerkdienst nötig.
-function loadHosts(userDir) {
-    const hosts = new Map([
-        ["home", {name:"Home-PC"}],
-        ["laptop", {name:"Georgslaptop", target:"georg@192.168.0.131",
-            key:join(homedir(),".ssh","id_ed25519_notebook_transfer")}]
-    ]);
+function loadHosts(userDir,defaults=[["home",{name:"Lokal"}]]) {
+    const hosts = new Map(defaults);
     const file = userDir && join(userDir,"io-tester-hosts.json");
     if (file && existsSync(file)) {
         for (const {id,name,target,key} of JSON.parse(readFileSync(file,"utf8"))) {

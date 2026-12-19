@@ -2,6 +2,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import xn300 from "../nodes/xn300-release.cjs";
 
 const projectRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRedUserDirectory = process.env.NODE_RED_USER_DIR || join(homedir(), ".node-red");
@@ -101,14 +102,7 @@ const files = [
   "io-tester-groups.cjs",
   "xn300-config.cjs",
   "xn300-force.cjs",
-  "xn300-io.cjs",
-  "xn300-protocol.cjs",
-  "xn300-relay.cjs",
-  "xn300-manual.cjs",
-  "xn300_manual.py",
-  "xn300-station.cjs",
-  "xn300-transport.cjs",
-  "xn300_usb.py",
+  ...xn300.files,
   "energy-range.cjs",
   "home-automation-daily-analysis.js",
   "home-automation-daily-analysis.html",

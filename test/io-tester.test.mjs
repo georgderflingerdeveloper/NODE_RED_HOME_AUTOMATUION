@@ -210,7 +210,7 @@ function mobilePanel() {
         for(const [fn,delay] of [...timers]) if(delay===60000) fn();
     }
     async function readTimer() {
-        const [fn]=[...timers].find(([,delay])=>delay===1400);
+        const [fn]=[...timers].find(([,delay])=>delay===500);
         fn();
         await new Promise(resolve=>setImmediate(resolve));
     }
@@ -227,7 +227,8 @@ test("IO Tester – Abbrechen und Ablauf löschen die mobile Auswahl ohne USB-Be
     assert.equal(calls.length,0);
     detect();
     expire();
-    assert.match(scope.feedback.title,/abgelaufen/);
+    assert.equal(scope.state.stale,true);
+    assert.equal(scope.state.manualToken,undefined);
     scope.startManual();
     assert.equal(posts.length,0);
 });
@@ -370,4 +371,57 @@ test("Gateway-Vorbereitung sichert nur den gelesenen Stand und verlangt eine get
     scope.startManual();
     assert.equal(posts.length,0);
     assert.equal(calls.length,0);
+});
+
+test("Schnelle Tipps während des Lesens berücksichtigen je Kanal nur die letzte Eingabe",async()=>{
+    const {scope,posts,detect,replies,readTimer,advance}=mobilePanel();
+    let finish,mask=0;
+    detect();
+    replies(body=>{
+        if (body.action==="read") return new Promise(resolve=>{finish=resolve;});
+        if (body.action==="set") {
+            const bit=1<<(body.channel-1);
+            mask=body.value ? mask|bit : mask&~bit;
+        }
+        return replyFor(mask,posts.length);
+    });
+    await scope.startManual();
+    await readTimer();
+    for (const n of [1,2,3,4,2]) {
+        scope.toggleRelay(n);
+        advance(90);
+    }
+    assert.equal(posts.length,2);
+    assert.deepEqual([...scope.manual.states],[false,false,false,false]);
+    assert.equal(scope.relayLabel(0),"Ein …");
+    finish(replyFor(0,2));
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(posts.slice(2).map(p=>p.body.channel),[1,3,4]);
+    assert.deepEqual(posts.slice(2).map(p=>p.body.seq),[2,3,4]);
+    assert.deepEqual([...scope.manual.states],[true,false,true,true]);
+});
+
+test("Stopp verwirft vorgemerkte Schaltungen und trennt Aus von der Modusrückmeldung",async()=>{
+    const {scope,posts,detect,replies}=mobilePanel();
+    let finish;
+    detect();
+    replies(body=>{
+        if (body.action==="start") return replyFor(0);
+        if (body.action==="stop") return {ok:false,state:"checkMode",text:"USB-Sollwerte Aus. Testmodus offen."};
+        return new Promise(resolve=>{finish=resolve;});
+    });
+    await scope.startManual();
+    const first=scope.toggleRelay(1);
+    scope.toggleRelay(2);
+    scope.toggleRelay(3);
+    scope.endManual();
+    finish(replyFor(1,2));
+    await first;
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(posts.map(p=>p.body.action),["start","set","stop"]);
+    assert.equal(scope.manualNotice.title,"Bedienung beendet");
+    assert.equal(scope.manualNotice.fault,false);
+    assert.equal(scope.manualNotice.ok,false);
+    assert.equal(scope.reconnecting,true);
+    assert.doesNotMatch(panel.format,/USB-Handbetrieb · nicht bestätigt/);
 });
