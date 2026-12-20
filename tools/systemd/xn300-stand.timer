@@ -1,0 +1,10 @@
+[Unit]
+Description=Eaton XN300 alle sechs Stunden mit GitHub vergleichen
+
+[Timer]
+OnStartupSec=5min
+OnUnitActiveSec=6h
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target

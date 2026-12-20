@@ -1,0 +1,9 @@
+[Unit]
+Description=Eaton XN300 mit dem aktuellen GitHub-Tag vergleichen
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/xn300-stand.conf
+ExecStart=/usr/bin/python3 -B ${CHECKER} ${NODES}
+TimeoutStartSec=90
+NoNewPrivileges=yes
