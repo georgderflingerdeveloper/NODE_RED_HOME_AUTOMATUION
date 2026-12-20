@@ -1,0 +1,670 @@
+[
+  {
+    "id": "xn_rack_1",
+    "type": "tab",
+    "label": "XN300 · Rack 1",
+    "disabled": false,
+    "info": "Ein gemeinsames XN300-Rack pro Station. Die Rückmeldung vergleicht DO1 mit DI1 an Steckplatz 1. Die Eingänge sind frei wählbar."
+  },
+  {
+    "id": "rack1_rack",
+    "type": "xn300-rack",
+    "name": "XN300 · Rack 1",
+    "host": "home",
+    "profile": "rack1",
+    "binding": "",
+    "intervalMs": 200,
+    "autoStart": true,
+    "reviewed": false
+  },
+  {
+    "id": "rack1_title",
+    "type": "comment",
+    "z": "xn_rack_1",
+    "name": "Zuerst Rack zuordnen und Betriebsart wählen",
+    "x": 222,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "rack1_start",
+    "type": "inject",
+    "z": "xn_rack_1",
+    "name": "Start",
+    "x": 125,
+    "y": 95,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "start",
+    "payloadType": "str",
+    "wires": [
+      [
+        "rack1_ctrl"
+      ]
+    ]
+  },
+  {
+    "id": "rack1_stop",
+    "type": "inject",
+    "z": "xn_rack_1",
+    "name": "Stopp",
+    "x": 125,
+    "y": 145,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "stop",
+    "payloadType": "str",
+    "wires": [
+      [
+        "rack1_ctrl"
+      ]
+    ]
+  },
+  {
+    "id": "rack1_ctrl",
+    "type": "xn300-control",
+    "z": "xn_rack_1",
+    "name": "Rack steuern",
+    "x": 395,
+    "y": 120,
+    "rack": "rack1_rack",
+    "wires": [
+      [
+        "rack1_status"
+      ]
+    ]
+  },
+  {
+    "id": "rack1_status",
+    "type": "debug",
+    "z": "xn_rack_1",
+    "name": "Betriebszustand",
+    "x": 695,
+    "y": 120,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "wires": []
+  },
+  {
+    "id": "rack1_di",
+    "type": "xn300-di",
+    "z": "xn_rack_1",
+    "name": "DI1 · Platz 1",
+    "x": 395,
+    "y": 225,
+    "rack": "rack1_rack",
+    "slot": 1,
+    "channel": 1,
+    "dynamic": true,
+    "changes": true,
+    "wires": [
+      [
+        "rack1_signal"
+      ]
+    ]
+  },
+  {
+    "id": "rack1_ai",
+    "type": "xn300-ai",
+    "z": "xn_rack_1",
+    "name": "AI1 · Platz 4",
+    "x": 395,
+    "y": 295,
+    "rack": "rack1_rack",
+    "slot": 4,
+    "channel": 1,
+    "dynamic": true,
+    "changes": true,
+    "wires": [
+      [
+        "rack1_analog"
+      ]
+    ]
+  },
+  {
+    "id": "rack1_readDI",
+    "type": "inject",
+    "z": "xn_rack_1",
+    "name": "DI lesen",
+    "x": 125,
+    "y": 225,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "read",
+    "payloadType": "str",
+    "wires": [
+      [
+        "rack1_di"
+      ]
+    ]
+  },
+  {
+    "id": "rack1_readAI",
+    "type": "inject",
+    "z": "xn_rack_1",
+    "name": "AI lesen",
+    "x": 125,
+    "y": 295,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "read",
+    "payloadType": "str",
+    "wires": [
+      [
+        "rack1_ai"
+      ]
+    ]
+  },
+  {
+    "id": "rack1_signal",
+    "type": "debug",
+    "z": "xn_rack_1",
+    "name": "Digitalwert",
+    "x": 695,
+    "y": 225,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "wires": []
+  },
+  {
+    "id": "rack1_analog",
+    "type": "debug",
+    "z": "xn_rack_1",
+    "name": "Rohwert und Qualität",
+    "x": 695,
+    "y": 295,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "wires": []
+  },
+  {
+    "id": "rack1_on",
+    "type": "inject",
+    "z": "xn_rack_1",
+    "name": "DO1 Ein",
+    "x": 125,
+    "y": 380,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "true",
+    "payloadType": "bool",
+    "wires": [
+      [
+        "rack1_out"
+      ]
+    ]
+  },
+  {
+    "id": "rack1_off",
+    "type": "inject",
+    "z": "xn_rack_1",
+    "name": "DO1 Aus",
+    "x": 125,
+    "y": 430,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "false",
+    "payloadType": "bool",
+    "wires": [
+      [
+        "rack1_out"
+      ]
+    ]
+  },
+  {
+    "id": "rack1_out",
+    "type": "xn300-do",
+    "z": "xn_rack_1",
+    "name": "DO1 · Platz 3",
+    "x": 395,
+    "y": 405,
+    "rack": "rack1_rack",
+    "slot": 3,
+    "channel": 1,
+    "dynamic": false,
+    "wires": [
+      [
+        "rack1_setpoint"
+      ]
+    ]
+  },
+  {
+    "id": "rack1_setpoint",
+    "type": "debug",
+    "z": "xn_rack_1",
+    "name": "Relais-Sollwert",
+    "x": 695,
+    "y": 405,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "wires": []
+  },
+  {
+    "id": "rack1_feedback",
+    "type": "xn300-feedback",
+    "z": "xn_rack_1",
+    "name": "DO1 → DI1",
+    "x": 395,
+    "y": 510,
+    "rack": "rack1_rack",
+    "slot": 1,
+    "channel": 1,
+    "output": 1,
+    "delay": 1000,
+    "wires": [
+      [
+        "rack1_check"
+      ]
+    ]
+  },
+  {
+    "id": "rack1_check",
+    "type": "debug",
+    "z": "xn_rack_1",
+    "name": "Soll / Ist · 1 s",
+    "x": 695,
+    "y": 510,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "wires": []
+  },
+  {
+    "id": "rack1_hint",
+    "type": "comment",
+    "z": "xn_rack_1",
+    "name": "Rückmeldung über Schließer · DI-Platz und Kanal im violetten Knoten wählbar",
+    "x": 330,
+    "y": 590,
+    "wires": []
+  },
+  {
+    "id": "xn_rack_2",
+    "type": "tab",
+    "label": "XN300 · Rack 2",
+    "disabled": false,
+    "info": "Ein gemeinsames XN300-Rack pro Station. Die Rückmeldung vergleicht DO1 mit DI1 an Steckplatz 1. Die Eingänge sind frei wählbar."
+  },
+  {
+    "id": "rack2_rack",
+    "type": "xn300-rack",
+    "name": "XN300 · Rack 2",
+    "host": "home",
+    "profile": "rack2",
+    "binding": "",
+    "intervalMs": 200,
+    "autoStart": true,
+    "reviewed": false
+  },
+  {
+    "id": "rack2_title",
+    "type": "comment",
+    "z": "xn_rack_2",
+    "name": "Zuerst Rack zuordnen und Betriebsart wählen",
+    "x": 222,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "rack2_start",
+    "type": "inject",
+    "z": "xn_rack_2",
+    "name": "Start",
+    "x": 125,
+    "y": 95,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "start",
+    "payloadType": "str",
+    "wires": [
+      [
+        "rack2_ctrl"
+      ]
+    ]
+  },
+  {
+    "id": "rack2_stop",
+    "type": "inject",
+    "z": "xn_rack_2",
+    "name": "Stopp",
+    "x": 125,
+    "y": 145,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "stop",
+    "payloadType": "str",
+    "wires": [
+      [
+        "rack2_ctrl"
+      ]
+    ]
+  },
+  {
+    "id": "rack2_ctrl",
+    "type": "xn300-control",
+    "z": "xn_rack_2",
+    "name": "Rack steuern",
+    "x": 395,
+    "y": 120,
+    "rack": "rack2_rack",
+    "wires": [
+      [
+        "rack2_status"
+      ]
+    ]
+  },
+  {
+    "id": "rack2_status",
+    "type": "debug",
+    "z": "xn_rack_2",
+    "name": "Betriebszustand",
+    "x": 695,
+    "y": 120,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "wires": []
+  },
+  {
+    "id": "rack2_di",
+    "type": "xn300-di",
+    "z": "xn_rack_2",
+    "name": "DI1 · Platz 1",
+    "x": 395,
+    "y": 225,
+    "rack": "rack2_rack",
+    "slot": 1,
+    "channel": 1,
+    "dynamic": true,
+    "changes": true,
+    "wires": [
+      [
+        "rack2_signal"
+      ]
+    ]
+  },
+  {
+    "id": "rack2_ai",
+    "type": "xn300-ai",
+    "z": "xn_rack_2",
+    "name": "AI1 · Platz 4",
+    "x": 395,
+    "y": 295,
+    "rack": "rack2_rack",
+    "slot": 4,
+    "channel": 1,
+    "dynamic": true,
+    "changes": true,
+    "wires": [
+      [
+        "rack2_analog"
+      ]
+    ]
+  },
+  {
+    "id": "rack2_readDI",
+    "type": "inject",
+    "z": "xn_rack_2",
+    "name": "DI lesen",
+    "x": 125,
+    "y": 225,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "read",
+    "payloadType": "str",
+    "wires": [
+      [
+        "rack2_di"
+      ]
+    ]
+  },
+  {
+    "id": "rack2_readAI",
+    "type": "inject",
+    "z": "xn_rack_2",
+    "name": "AI lesen",
+    "x": 125,
+    "y": 295,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "read",
+    "payloadType": "str",
+    "wires": [
+      [
+        "rack2_ai"
+      ]
+    ]
+  },
+  {
+    "id": "rack2_signal",
+    "type": "debug",
+    "z": "xn_rack_2",
+    "name": "Digitalwert",
+    "x": 695,
+    "y": 225,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "wires": []
+  },
+  {
+    "id": "rack2_analog",
+    "type": "debug",
+    "z": "xn_rack_2",
+    "name": "Rohwert und Qualität",
+    "x": 695,
+    "y": 295,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "wires": []
+  },
+  {
+    "id": "rack2_on",
+    "type": "inject",
+    "z": "xn_rack_2",
+    "name": "DO1 Ein",
+    "x": 125,
+    "y": 380,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "true",
+    "payloadType": "bool",
+    "wires": [
+      [
+        "rack2_out"
+      ]
+    ]
+  },
+  {
+    "id": "rack2_off",
+    "type": "inject",
+    "z": "xn_rack_2",
+    "name": "DO1 Aus",
+    "x": 125,
+    "y": 430,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "repeat": "",
+    "crontab": "",
+    "payload": "false",
+    "payloadType": "bool",
+    "wires": [
+      [
+        "rack2_out"
+      ]
+    ]
+  },
+  {
+    "id": "rack2_out",
+    "type": "xn300-do",
+    "z": "xn_rack_2",
+    "name": "DO1 · Platz 3",
+    "x": 395,
+    "y": 405,
+    "rack": "rack2_rack",
+    "slot": 3,
+    "channel": 1,
+    "dynamic": false,
+    "wires": [
+      [
+        "rack2_setpoint"
+      ]
+    ]
+  },
+  {
+    "id": "rack2_setpoint",
+    "type": "debug",
+    "z": "xn_rack_2",
+    "name": "Relais-Sollwert",
+    "x": 695,
+    "y": 405,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "wires": []
+  },
+  {
+    "id": "rack2_feedback",
+    "type": "xn300-feedback",
+    "z": "xn_rack_2",
+    "name": "DO1 → DI1",
+    "x": 395,
+    "y": 510,
+    "rack": "rack2_rack",
+    "slot": 1,
+    "channel": 1,
+    "output": 1,
+    "delay": 1000,
+    "wires": [
+      [
+        "rack2_check"
+      ]
+    ]
+  },
+  {
+    "id": "rack2_check",
+    "type": "debug",
+    "z": "xn_rack_2",
+    "name": "Soll / Ist · 1 s",
+    "x": 695,
+    "y": 510,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "wires": []
+  },
+  {
+    "id": "rack2_hint",
+    "type": "comment",
+    "z": "xn_rack_2",
+    "name": "Rückmeldung über Schließer · DI-Platz und Kanal im violetten Knoten wählbar",
+    "x": 330,
+    "y": 590,
+    "wires": []
+  }
+]

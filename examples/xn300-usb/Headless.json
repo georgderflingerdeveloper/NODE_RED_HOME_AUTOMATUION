@@ -1,0 +1,13 @@
+[
+  {"id":"xn_app","type":"tab","label":"XN300 · Rack 1","disabled":false,"info":"Gemeinsamer USB-Handbetrieb ohne Browser. Vor der ersten Freigabe den Prüfaufbau vor Ort kontrollieren und den IO Tester beenden."},
+  {"id":"xn_rack","type":"xn300-rack","name":"Rack 1","host":"home","profile":"rack","reviewed":false,"autoStart":true,"intervalMs":200},
+  {"id":"xn_hint","type":"comment","z":"xn_app","name":"Rack 1 einmal in der Konfiguration prüfen und freigeben","x":280,"y":40,"wires":[]},
+  {"id":"xn_start","type":"inject","z":"xn_app","name":"Start","props":[{"p":"payload"}],"payload":"start","payloadType":"str","once":false,"x":130,"y":100,"wires":[["xn_ctl"]]},
+  {"id":"xn_stop","type":"inject","z":"xn_app","name":"Alle aus und Stopp","props":[{"p":"payload"}],"payload":"stop","payloadType":"str","once":false,"x":160,"y":160,"wires":[["xn_ctl"]]},
+  {"id":"xn_ctl","type":"xn300-control","z":"xn_app","name":"Rack steuern","rack":"xn_rack","x":410,"y":130,"wires":[["xn_monitor"]]},
+  {"id":"xn_di","type":"xn300-di","z":"xn_app","name":"Platz 1 · DI1","rack":"xn_rack","slot":"1","channel":1,"dynamic":true,"changes":true,"x":410,"y":220,"wires":[["xn_monitor"]]},
+  {"id":"xn_ai","type":"xn300-ai","z":"xn_app","name":"Platz 4 · AI1","rack":"xn_rack","slot":"4","channel":1,"dynamic":true,"changes":true,"x":410,"y":280,"wires":[["xn_monitor"]]},
+  {"id":"xn_off","type":"inject","z":"xn_app","name":"DO1 Aus","props":[{"p":"payload"}],"payload":"false","payloadType":"bool","once":false,"x":140,"y":360,"wires":[["xn_do"]]},
+  {"id":"xn_do","type":"xn300-do","z":"xn_app","name":"Platz 3 · DO1","rack":"xn_rack","slot":"3","channel":1,"dynamic":true,"x":410,"y":360,"wires":[["xn_monitor"]]},
+  {"id":"xn_monitor","type":"debug","z":"xn_app","name":"Rack 1 · Signale","active":true,"tosidebar":true,"complete":"true","targetType":"full","x":690,"y":220,"wires":[]}
+]

@@ -1,0 +1,194 @@
+<script type="text/javascript">
+RED.nodes.registerType("xn300-usb",{
+    category:"GEORGSHOME",color:"#b1d6e4",icon:"font-awesome/fa-usb",
+    inputs:1,outputs:2,outputLabels:["I/O und Bedienhinweise","USB- oder I/O-Fehler"],
+    defaults:{
+        name:{value:"Eaton XN300 USB"},
+        location:{value:"",validate:v=>!v || /^\d+-[\d.]+$/.test(v)},
+        profile:{value:"",validate:v=>!v || /^[a-zA-Z0-9_-]{1,48}$/.test(v)},
+        intervalMs:{value:200,required:true,validate:v=>Number.isInteger(Number(v))&&v>=100&&v<=1500}
+    },
+    label:function(){return this.name || "Eaton XN300 USB";}
+});
+</script>
+<script type="text/html" data-template-name="xn300-usb">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
+<div class="form-row"><label for="node-input-location">USB-Buchse</label><input type="text" id="node-input-location" placeholder="Automatisch bei einem Gateway"></div>
+<div class="form-row"><label for="node-input-profile">Profil</label><input type="text" id="node-input-profile" placeholder="Leer für reine Erkennung"></div>
+<div class="form-row"><label for="node-input-intervalMs">Pause in ms</label><input type="number" id="node-input-intervalMs" min="100" max="1500"></div>
+</script>
+<script type="text/html" data-help-name="xn300-usb">
+<p>Ein Knoten pro lokalem USB-Anschluss. Beim Deployment wird kein Relais betätigt.</p>
+<p>Als Objekt in <code>msg.payload</code> zuerst <code>{"action":"detect"}</code> senden.
+Das geprüfte Profil aus <code>payload.profile</code> als <code>xn300-usb/NAME.json</code> im Node-RED-Benutzerordner speichern und NAME im Knoten eintragen.</p>
+<p>Am geprüften, lastfreien und beaufsichtigten Prüfstand mit getrenntem CAN und exklusiver USB-Verbindung nach erneuter Erkennung den Start mit aktueller Revision senden.</p>
+<pre>{"action":"start","revision":"…","benchConfirmation":"supervised-unloaded-isolated-reviewed"}
+{"action":"set","slot":3,"channel":1,"value":true}
+{"action":"set","slot":3,"channel":1,"value":false}
+{"action":"stop"}</pre>
+<p>Ausgang 1 liefert ganze Messzyklen, Versionsdaten und Bedienhinweise. Ein gültiger Ausgangswert ist ein USB-Sollwert. Ausgang 2 meldet USB- und I/O-Fehler. Bei Verbindungsverlust die Kontaktstellung vor Ort prüfen.</p>
+</script>
+<script type="text/javascript">
+(function(){
+    RED.nodes.registerType("xn300-rack",{
+        category:"config",
+        defaults:{
+            name:{value:""},
+            host:{value:"home",required:true,validate:v=>/^[a-z][a-z0-9-]{0,31}$/.test(v)},
+            profile:{value:"rack",required:true,validate:v=>/^[a-zA-Z0-9_-]{1,48}$/.test(v)},
+            intervalMs:{value:200,required:true,validate:v=>Number.isInteger(Number(v))&&v>=100&&v<=1500},
+            autoStart:{value:true},reviewed:{value:false},binding:{value:""},readOnly:{value:false}
+        },
+        oneditprepare:function(){
+            const field=$("#node-config-input-binding");
+            const list=$("#xn-port");
+            const info=$("#xn-id");
+            const host=$("#node-config-input-host");
+            const review=$("#node-config-input-reviewed");
+            const endpoint="xn300-usb/local";
+            const show=()=>{
+                const profile=field.val() ? JSON.parse(field.val()) : null;
+                info.text(profile ? "Gateway "+profile.serial+" · USB "+profile.location+" · "+profile.modules.length+" Module" : "Ohne lokale Bindung gilt die Profildatei.");
+            };
+            const reset=()=>{
+                field.val("");
+                review.prop("checked",false);
+                show();
+            };
+            show();
+            host.on("input",reset);
+            $("#node-config-input-readOnly").on("change",()=>review.prop("checked",false));
+            $("#xn-clear").on("click",reset);
+            $("#xn-scan").on("click",async()=>{
+                list.empty();
+                info.text("USB-Suche …");
+                try{
+                    const ports=await $.getJSON(endpoint);
+                    for (const p of ports) list.append($("<option>").val(p.location).text(p.location+(p.ready?"":" · gesperrt")).prop("disabled",!p.ready));
+                    info.text(ports.length?"Buchse wählen und Rack einlesen.":"Kein lokales Gateway gefunden.");
+                }catch{info.text("USB-Suche fehlgeschlagen.");}
+            });
+            $("#xn-read").on("click",async()=>{
+                const location=list.val();
+                if (!location) return info.text("Zuerst USB suchen.");
+                info.text("Lese Gateway …");
+                try {
+                    const data=await $.ajax({url:endpoint,type:"POST",contentType:"application/json",data:JSON.stringify({location})});
+                    if (list.val()!==location) return;
+                    host.val("home");
+                    field.val(JSON.stringify(data.profile));
+                    review.prop("checked",false);
+                    show();
+                    info.append($("<div>").text(data.modules.map(m=>m.slot+" · "+m.type).join(", ")));
+                    if(data.mismatch.length) info.append($("<div>").text("Abweichende Plätze: "+data.mismatch.join(", ")));
+                } catch(e) {info.text(e.responseJSON?.message || "Lesung fehlgeschlagen.");}
+            });
+        },
+        label:function(){return this.name || this.host+" / "+this.profile;}
+    });
+    function channel(kind,title,slot,count,icon,color) {
+        const defaults={name:{value:""},rack:{value:"",type:"xn300-rack",required:true}};
+        if (count) {
+            defaults.slot={value:slot,required:true};
+            defaults.channel={value:1,required:true,validate:v=>Number.isInteger(Number(v))&&v>=1&&v<=count};
+            defaults.dynamic={value:false};
+            if (kind!=="do") defaults.changes={value:true};
+        }
+        RED.nodes.registerType("xn300-"+kind,{
+            category:"Eaton XN300",inputs:1,outputs:1,defaults,color,icon,
+            paletteLabel:title,
+            label:function(){
+                return this.name || (count ? "XN300 · "+this.slot+" / "+kind.toUpperCase()+this.channel+(this.dynamic?" *":"") : title);
+            }
+        });
+    }
+    channel("control","Rack steuern",0,0,"font-awesome/fa-power-off","#b1d6e4");
+    channel("di","Digital ein",1,16,"font-awesome/fa-sign-in","#b9dfce");
+    channel("ai","Analog ein",4,7,"font-awesome/fa-line-chart","#c5dafa");
+    channel("do","Digital aus",3,4,"font-awesome/fa-sign-out","#f4cd99");
+})();
+</script>
+<script type="text/html" data-template-name="xn300-rack">
+<div class="form-row"><label for="node-config-input-name">Name</label><input id="node-config-input-name" placeholder="z. B. Küche und Wohnzimmer"></div>
+<div class="form-row"><label for="node-config-input-host">Rechner</label><input id="node-config-input-host" placeholder="home oder laptop"></div>
+<input type="hidden" id="node-config-input-binding">
+<div class="form-row"><button type="button" class="red-ui-button" id="xn-scan">USB suchen</button>
+<select style="width:28%" id="xn-port" aria-label="USB-Buchse"></select>
+<button type="button" class="red-ui-button" id="xn-read">Rack einlesen</button>
+<button type="button" class="red-ui-button" id="xn-clear">Lösen</button></div>
+<div class="form-row" id="xn-id" aria-live="polite"></div>
+<div class="form-row"><label for="node-config-input-profile">Profil</label><input id="node-config-input-profile" placeholder="rack"></div>
+<div class="form-row"><label for="node-config-input-intervalMs">Pause (ms)</label><input type="number" id="node-config-input-intervalMs" min="100" max="1500"></div>
+<div class="form-row"><label style="width:auto"><input style="width:auto" type="checkbox" id="node-config-input-autoStart"> Beim Start von Node-RED aktivieren</label></div>
+<div class="form-row"><label style="width:auto"><input style="width:auto" type="checkbox" id="node-config-input-readOnly"> Nur lesen (ohne USB-Handbetrieb)</label></div>
+<div class="form-row"><label style="width:auto"><input style="width:auto" type="checkbox" id="node-config-input-reviewed"> Prüfstand geprüft, beaufsichtigt, lastfrei und CAN getrennt</label></div>
+<div class="form-tips">Pro Rack eine gemeinsame Konfiguration. Die Freigabe gilt auch beim nächsten regulären Start. Bei Störung oder bewusstem Stopp bleibt der automatische Start gesperrt. Vor erneutem Start vor Ort prüfen.</div>
+</script>
+<script type="text/html" data-help-name="xn300-rack">
+<p>Der Rechner ist eine lokale Kennung. <code>home</code> liest lokal. Bei lokaler Zuordnung im Editor zuerst „USB suchen“, anschließend die Buchse wählen und „Rack einlesen“. Für jede Station eine eigene Konfiguration anlegen. Ein lokales Profil hat Vorrang vor der Profildatei. Das Profil enthält die USB-Buchse und die geprüften Modulnummern.</p>
+<p>Der Handbetrieb läuft ohne Dashboard, bis ein Stopp, Fehler oder das Ende der Anwendung ihn beendet. Ohne Freigabe erfolgt kein Start im Handbetrieb. Mit „Nur lesen“ bleibt die Ausgabe gesperrt. Kein gleichzeitiger Betrieb mit dem IO Tester. Bei USB-Ausfall ist die Kontaktstellung ungewiss.</p>
+</script>
+<script type="text/html" data-template-name="xn300-control">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
+<div class="form-row"><label for="node-input-rack">Rack</label><input id="node-input-rack"></div>
+</script>
+<script type="text/html" data-help-name="xn300-control">
+<p><code>msg.payload</code> als Text <code>start</code>, <code>stop</code> oder <code>status</code>. Meldet Statuswechsel. Stopp fordert alle vier Ausgänge Aus und beendet den Handbetrieb. Nach einer Störung zuerst vor Ort prüfen.</p><p>Für alle Kanäle dasselbe Rack auswählen. Die Verbindung läuft unabhängig vom Browser.</p>
+</script>
+<script type="text/html" data-template-name="xn300-di">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
+<div class="form-row"><label for="node-input-rack">Rack</label><input id="node-input-rack"></div>
+<div class="form-row"><label for="node-input-slot">Steckplatz</label><select id="node-input-slot"><option value="1">1</option><option value="2">2</option><option value="5">5</option><option value="6">6</option></select></div>
+<div class="form-row"><label for="node-input-channel">Kanal</label><input type="number" id="node-input-channel" min="1" max="16"></div>
+<div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-dynamic"> Zuweisung über msg.slot und msg.channel erlauben</label></div>
+<div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-changes"> Nur Änderungen senden</label></div>
+</script>
+<script type="text/html" data-help-name="xn300-di">
+<p>Liefert den Digitaleingang als <code>true</code> oder <code>false</code>. Ein Eingangsimpuls zwischen zwei Messungen kann verloren gehen. Optional Steckplatz und Kanal als ganze Zahlen ab 1 mitgeben. Ein eingehender Auftrag wählt den Kanal bis zur nächsten Auswahl und ruft die letzte aktuelle Messung ab. Ohne Adressangabe gilt wieder die Editor-Auswahl.</p><p>Für alle Kanäle dasselbe Rack auswählen. Die Verbindung läuft unabhängig vom Browser.</p>
+</script>
+<script type="text/html" data-template-name="xn300-ai">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
+<div class="form-row"><label for="node-input-rack">Rack</label><input id="node-input-rack"></div>
+<div class="form-row"><label for="node-input-slot">Steckplatz</label><select id="node-input-slot"><option value="4">4</option></select></div>
+<div class="form-row"><label for="node-input-channel">Kanal</label><input type="number" id="node-input-channel" min="1" max="7"></div>
+<div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-dynamic"> Zuweisung über msg.slot und msg.channel erlauben</label></div>
+<div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-changes"> Nur Änderungen senden</label></div>
+</script>
+<script type="text/html" data-help-name="xn300-ai">
+<p>Liefert den vorzeichenbehafteten Rohwert. Bei Drahtbruch ist <code>msg.payload</code> null, <code>msg.quality</code> ist wireBreak und <code>msg.raw</code> bleibt erhalten. Optional Steckplatz und Kanal als ganze Zahlen ab 1 mitgeben. Ein eingehender Auftrag wählt den Kanal bis zur nächsten Auswahl und ruft die letzte aktuelle Messung ab. Ohne Adressangabe gilt wieder die Editor-Auswahl.</p><p>Für alle Kanäle dasselbe Rack auswählen. Die Verbindung läuft unabhängig vom Browser.</p>
+</script>
+<script type="text/html" data-template-name="xn300-do">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
+<div class="form-row"><label for="node-input-rack">Rack</label><input id="node-input-rack"></div>
+<div class="form-row"><label for="node-input-slot">Steckplatz</label><select id="node-input-slot"><option value="3">3</option></select></div>
+<div class="form-row"><label for="node-input-channel">Kanal</label><input type="number" id="node-input-channel" min="1" max="4"></div>
+<div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-dynamic"> Zuweisung über msg.slot und msg.channel erlauben</label></div>
+</script>
+<script type="text/html" data-help-name="xn300-do">
+<p>Nur <code>msg.payload</code> als boolesches true oder false schaltet. Die Antwort ist der rückgelesene Sollwert. Die Kontaktstellung wird nicht gemessen. Keine automatische Wiederholung. Optional Steckplatz und Kanal als ganze Zahlen ab 1 mitgeben. Die Auswahl gilt für genau einen Auftrag.</p><p>Für alle Kanäle dasselbe Rack auswählen. Die Verbindung läuft unabhängig vom Browser.</p>
+</script>
+<script type="text/javascript">
+RED.nodes.registerType("xn300-feedback",{
+    category:"Eaton XN300",inputs:0,outputs:1,paletteLabel:"Rückmeldung",
+    color:"#d0c8e8",icon:"font-awesome/fa-exchange",
+    defaults:{
+        name:{value:""},rack:{type:"xn300-rack",value:"",required:true},
+        output:{value:1,required:true,validate:v=>Number.isInteger(+v)&&v>=1&&v<=4},
+        slot:{value:1,required:true},channel:{value:1,required:true,validate:v=>Number.isInteger(+v)&&v>=1&&v<=16},
+        delay:{value:1000,required:true,validate:v=>Number.isInteger(+v)&&v>=100&&v<=30000}
+    },
+    label:function(){return this.name || "DO"+this.output+" → "+this.slot+"/DI"+this.channel;}
+});
+</script>
+<script type="text/html" data-template-name="xn300-feedback">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
+<div class="form-row"><label for="node-input-rack">Rack</label><input id="node-input-rack"></div>
+<div class="form-row"><label for="node-input-output">DO Platz 3</label><input id="node-input-output" type="number" min="1" max="4"></div>
+<div class="form-row"><label for="node-input-slot">DI Platz</label><select id="node-input-slot"><option>1</option><option>2</option><option>5</option><option>6</option></select></div>
+<div class="form-row"><label for="node-input-channel">DI Kanal</label><input id="node-input-channel" type="number" min="1" max="16"></div>
+<div class="form-row"><label for="node-input-delay">Frist (ms)</label><input id="node-input-delay" type="number" min="100" max="30000"></div>
+</script>
+<script type="text/html" data-help-name="xn300-feedback">
+<p>Vergleicht einen rückgelesenen Sollwert am Relaismodul mit dem digitalen Istsignal desselben Racks. Für einen Schließer mit direkter Rückführung. Nach einem Wechsel gilt erst die nächste Messung.</p>
+<p>msg.payload ist null während der Wartezeit, true bei Übereinstimmung und false bei Fristüberschreitung. msg.expected, msg.actual und msg.quality zeigen die Details. Ein statischer Gleichstand beweist keinen Schaltvorgang. Kein automatischer Folgeauftrag.</p>
+</script>

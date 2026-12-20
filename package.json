@@ -1,0 +1,10 @@
+{
+  "name": "xn300-usb-workspace",
+  "version": "1.2.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "xn300:pack": "node tools/pack-xn300.mjs",
+    "release:check": "npm test && npm run xn300:pack && node tools/check-release.mjs"
+  }
+}

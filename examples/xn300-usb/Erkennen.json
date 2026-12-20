@@ -1,0 +1,8 @@
+[
+  {"id":"xn300_example","type":"tab","label":"XN300 USB · Lesen","disabled":false,"info":"Kein automatischer Start. Die beiden Inject-Knoten senden nur Info und Erkennung."},
+  {"id":"xn300_info","type":"inject","z":"xn300_example","name":"Treiberversion","props":[{"p":"payload"}],"payload":"{\"action\":\"info\"}","payloadType":"json","once":false,"x":150,"y":80,"wires":[["xn300_device"]]},
+  {"id":"xn300_detect","type":"inject","z":"xn300_example","name":"Station lesen","props":[{"p":"payload"}],"payload":"{\"action\":\"detect\"}","payloadType":"json","once":false,"x":150,"y":160,"wires":[["xn300_device"]]},
+  {"id":"xn300_device","type":"xn300-usb","z":"xn300_example","name":"Eaton XN300 USB","location":"","profile":"","intervalMs":200,"x":390,"y":120,"wires":[["xn300_data"],["xn300_fault"]]},
+  {"id":"xn300_data","type":"debug","z":"xn300_example","name":"Station und Signale","active":true,"tosidebar":true,"complete":"payload","targetType":"msg","x":660,"y":80,"wires":[]},
+  {"id":"xn300_fault","type":"debug","z":"xn300_example","name":"USB oder I/O prüfen","active":true,"tosidebar":true,"complete":"payload","targetType":"msg","x":660,"y":160,"wires":[]}
+]
