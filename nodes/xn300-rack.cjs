@@ -5,32 +5,33 @@ const {mkdirSync,writeFileSync,rmSync,existsSync} = require("node:fs");
 const {join} = require("node:path");
 
 const confirmation = "supervised-unloaded-isolated-reviewed";
-const limits = {
-    di:{slots:[1,2,5,6],count:16},
-    ai:{slots:[4],count:7},
-    do:{slots:[3],count:4}
-};
+const limits = {di:16,ai:7,do:16,ao:8};
 
 function address(kind,config,msg={}) {
     const limit = limits[kind];
     const slot = config.dynamic && msg.slot!==undefined ? msg.slot : Number(config.slot);
     const channel = config.dynamic && msg.channel!==undefined ? msg.channel : Number(config.channel);
-    if (!limit.slots.includes(slot) || !Number.isInteger(channel) || channel<1 || channel>limit.count) {
+    if (!Number.isInteger(slot) || slot<1 || slot>32 || !Number.isInteger(channel) || channel<1 || channel>limit) {
         throw Error("Ungültiger Steckplatz oder Kanal für "+kind.toUpperCase()+".");
     }
     return {slot,channel};
 }
 
 function point(sample,kind,{slot,channel},rack) {
-    const group = {di:"inputs",ai:"analog",do:"outputs"}[kind];
-    const module = sample.io[group].find(item=>item.slot===slot);
+    const group = {di:"inputs",ai:"analog",do:"outputs",ao:"analogOutputs"}[kind];
+    const module = sample.io[group]?.find(item=>item.slot===slot);
     const index = channel-1;
+    if (!module || !(index in (module.channels || module.values))) throw Error("Kanal am Steckplatz fehlt.");
     const value = kind==="ai" ? module.channels[index] : {value:module.values[index],quality:"valid"};
     const msg = {topic:"xn300/"+rack+"/"+slot+"/"+kind+channel,rack,slot,channel,
         payload:value.value,quality:value.quality,at:sample.at,sequence:sample.sequence,
         configurationId:sample.configurationId,revision:sample.revision};
     if (kind==="ai") Object.assign(msg,{raw:value.raw,diagnostic:module.diagnostic,wire:module.wire});
-    if (kind==="do") msg.setpoint=true;
+    if (kind==="do" || kind==="ao") {
+        msg.setpoint=true;
+        if (module.diagnostic!==undefined) msg.diagnostic=module.diagnostic;
+        if (module.supply) msg.supplyOK=module.supply[index>>3];
+    }
     return msg;
 }
 

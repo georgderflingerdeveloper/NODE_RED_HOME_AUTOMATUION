@@ -2,7 +2,7 @@
 
 const {randomUUID} = require("node:crypto");
 const {createInterface} = require("node:readline");
-const {manualCommands,checkAccess,missingFeedback} = require("./xn300-relay.cjs");
+const {availableOutputs,manualCommands,checkAccess,missingFeedback} = require("./xn300-relay.cjs");
 const {createIoSession} = require("./xn300-io.cjs");
 const {readPlan} = require("./xn300-protocol.cjs");
 const {reservePort} = require("./xn300-core.cjs");
@@ -17,9 +17,10 @@ function failureReason(reason) {
         inactive:"Testmodus unerwartet beendet.",
         error:"Fehlerregister ohne gültige Antwort.",
         station:"Fehlerregister verändert.",
+        supply:"24-V-Versorgung der Ausgangsgruppe fehlt.",
         mismatch:"USB-Sollwerte weichen ab."
     };
-    if (/^io[1-6]$/.test(reason)) return "USB-Lesung an Platz "+reason[2]+" fehlgeschlagen.";
+    if (/^io[1-9]\d?$/.test(reason)) return "USB-Lesung an Platz "+reason.slice(2)+" fehlgeschlagen.";
     return Object.hasOwn(messages,reason) ? messages[reason] : "";
 }
 
@@ -34,7 +35,7 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
         current.closing = true;
         current.child.stdin.end();
     }
-    function open(peer) {
+    function open(peer,layout) {
         const release = reservePort(bench.host,bench.location);
         let child;
         try {
@@ -43,9 +44,9 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
             release();
             throw error;
         }
-        const session = {child,peer,token:randomUUID(),seq:0,pending:null};
+        const session = {child,peer,layout,token:randomUUID(),seq:0,pending:null};
         lastFault = undefined;
-        session.io = createIoSession(command=>send(session,command,command.action ? 4200 : 12500));
+        session.io = createIoSession(command=>send(session,command,command.action ? 4200 : 12500),layout);
         current = session;
         busy.add(bench.groupId);
         permission.clear();
@@ -57,7 +58,7 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
             const end = reply.state==="cleared" ? "Aus und Rücknahme über USB bestätigt."
                 : reply.state==="unknown" ? missingFeedback(reply.stage) : uncertain;
             const beforeStop = reply.state==="unknown" && reply.offBeforeStop===true
-                ? "Vor Stopp alle vier USB-Sollwerte Aus." : "";
+                ? "Vor Stopp alle USB-Sollwerte Aus." : "";
             const issue = reply.issue==="timeout" ? "Antwortzeit überschritten."
                 : reply.issue==="transport" ? "Datenübertragung unterbrochen." : "";
             const checkMode = !reply.reason && reply.stage==="modeRead" && reply.offBeforeStop===true;
@@ -116,7 +117,7 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
 
     function response(session,reply) {
         if (reply.state==="active") return {ok:true,...reply,seq:++session.seq,token:session.token};
-        if (reply.state==="stopped") return {ok:true,state:"stopped",text:"Alle vier Sollwerte Aus. USB-Testmodus beendet."};
+        if (reply.state==="stopped") return {ok:true,state:"stopped",text:"Alle Sollwerte Aus. USB-Testmodus beendet."};
         if (reply.state==="blocked") return {...failure("Aufbau, Testmodus oder Ausgangsstellung prüfen."),state:"notice"};
         return reply.ok===false ? reply : failure(uncertain);
     }
@@ -138,10 +139,10 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
             const ticket = permission.claim(body);
             if (!ticket) return failure("Freigabe fehlt oder ist abgelaufen. Erneut erkennen.");
             const commands = manualCommands();
-            try { session = open(peer); }
+            try { session = open(peer,ticket.layout); }
             catch { return failure("USB-Anschluss belegt oder nicht erreichbar."); }
             reply = await session.io.start({identity:ticket.identity,actual:ticket.actual,project:ticket.project,
-                commands,plan:readPlan(false)});
+                commands,layout:ticket.layout,plan:readPlan(false)});
         } else {
             if (lastFault && lastFault.peer===peer && lastFault.token===token) return lastFault.result;
             if (!session || session.closing || session.peer!==peer || session.token!==token) return failure(uncertain);
@@ -164,8 +165,10 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
                 close();
                 return failure("Rücknahme angefordert. Zustand am Gerät prüfen.");
             }
+            const slot=session.layout ? body.slot : (body.slot ?? 3);
+            const count=session.layout ? availableOutputs(session.layout).find(m=>m.slot===slot)?.count : slot===3 ? 4 : 0;
             if (session.pending || (!refreshRead && seq!==session.seq) || !["set","read","stop"].includes(action) ||
-                (action==="set" && (!Number.isInteger(channel) || channel<1 || channel>4 || typeof value!=="boolean"))) {
+                (action==="set" && (!Number.isInteger(channel) || channel<1 || !count || channel>count || typeof value!=="boolean"))) {
                 close();
                 return failure("Ungültige Folge. Rücknahme angefordert. Zustand am Gerät prüfen.");
             }
@@ -175,7 +178,7 @@ function createManual(bench,permission,busy,start,onFault=()=>{}) {
                 return pending;
             }
             session.lastRead = null;
-            reply = action==="set" ? await session.io.setOutput(channel,value) : await session.io.stop();
+            reply = action==="set" ? await session.io.setOutput(channel,value,slot) : await session.io.stop();
         }
         return response(session,reply);
     }

@@ -23,6 +23,7 @@ try {
     await copyFile(join(root,"examples/xn300-usb/Erkennen.json"),join(staging,"examples/Erkennen.json"));
     await copyFile(join(root,"examples/xn300-usb/Headless.json"),join(staging,"examples/Headless.json"));
     await copyFile(join(root,"examples/xn300-usb/Zwei-Racks.json"),join(staging,"examples/Zwei-Racks.json"));
+    await copyFile(join(root,"examples/xn300-usb/Digital-16.json"),join(staging,"examples/Digital-16.json"));
     const [packed]=JSON.parse(execFileSync("npm",["pack","--offline","--ignore-scripts","--json"],
         {cwd:staging,encoding:"utf8"}));
     await copyFile(join(staging,packed.filename),join(destination,packed.filename));

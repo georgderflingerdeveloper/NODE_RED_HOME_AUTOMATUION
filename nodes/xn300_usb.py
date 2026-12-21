@@ -228,6 +228,7 @@ def finish_test(turn_off, stop, outputs, active, previous, diagnostics=None):
     # Bestätigung müssen wir danach beide Zustände unabhängig zurücklesen.
     phase = "off"
     cleared = False
+    stopped = False
     try:
         try:
             if turn_off:
@@ -241,8 +242,11 @@ def finish_test(turn_off, stop, outputs, active, previous, diagnostics=None):
             diagnostics["offBeforeStop"] = cleared
         try:
             stop()
+            stopped = True
         except (ValueError, OSError):
-            return "stop"
+            pass
+    if not stopped:
+        return "stop"
     try:
         if read_transition(active, True, False):
             return "modeRead"

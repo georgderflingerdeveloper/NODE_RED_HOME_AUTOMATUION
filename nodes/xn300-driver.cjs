@@ -81,8 +81,8 @@ function createDriver(options={}) {
         }
         sequence++;
         return result("detected",{ok:true,at:Date.now(),canStart:Boolean(ticket),
-            profile:detected,mismatch,modules:io.map(({slot,id,type,serial,kind,channels})=>
-                ({slot,id,type,serial,kind,count:channels.length})),
+            profile:detected,mismatch,modules:io.map(({slot,id,type,serial,kind,channels,supply})=>
+                ({slot,id,type,serial,kind,count:channels.length,...(supply ? {supply} : {})})),
             config,io:fromStation(station)});
     }
 
@@ -108,17 +108,20 @@ function createDriver(options={}) {
             return lastFault ? {...lastFault} : notice("Keine aktive Sitzung.");
         }
         if (action==="set") {
-            if (slot!==3 || !Number.isInteger(channel) || channel<1 || channel>4 || typeof value!=="boolean") {
-                return notice("Platz 3, Kanal 1 bis 4 und einen booleschen Wert angeben.");
+            const id = Number.isInteger(slot) && profile?.modules[slot-1]?.id;
+            const count = id===8018 ? 4 : id===8005 ? 16 : 0;
+            if (!Number.isInteger(channel) || channel<1 || channel>count || typeof value!=="boolean") {
+                return notice("Digitalausgang, Steckplatz und Kanal prüfen.");
             }
             if (command.revision!==undefined && command.revision!==revision) return notice("Veralteter Schaltstand.");
         }
         const body = action==="start"
             ? {action,token:ticket,benchConfirmation:command.benchConfirmation}
-            : {action,...session,channel,value};
+            : {action,...session,slot,channel,value};
         ticket = undefined;
         const reply = await manual.execute(body,owner);
         if (!reply.ok) {
+            if (action==="set" && reply.state==="notice") return notice(reply.text);
             invalidate();
             if (reply.state==="checkMode") {
                 lastFault = undefined;

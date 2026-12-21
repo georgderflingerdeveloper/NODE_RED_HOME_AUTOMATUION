@@ -79,8 +79,8 @@ Das geprüfte Profil aus <code>payload.profile</code> als <code>xn300-usb/NAME.j
                     field.val(JSON.stringify(data.profile));
                     review.prop("checked",false);
                     show();
-                    info.append($("<div>").text(data.modules.map(m=>m.slot+" · "+m.type).join(", ")));
-                    if(data.mismatch.length) info.append($("<div>").text("Abweichende Plätze: "+data.mismatch.join(", ")));
+                    info.append($("<div>").text(data.modules.map(m=>m.slot+" · "+m.type+(m.supply ? " (24 V "+m.supply.map(ok=>ok?"OK":"fehlt").join(" / ")+")" : "")).join(", ")));
+                    if(data.mismatch.length) info.append($("<div>").text("Handbetrieb gesperrt. Abweichende Plätze "+data.mismatch.join(", ")));
                 } catch(e) {info.text(e.responseJSON?.message || "Lesung fehlgeschlagen.");}
             });
         },
@@ -89,7 +89,7 @@ Das geprüfte Profil aus <code>payload.profile</code> als <code>xn300-usb/NAME.j
     function channel(kind,title,slot,count,icon,color) {
         const defaults={name:{value:""},rack:{value:"",type:"xn300-rack",required:true}};
         if (count) {
-            defaults.slot={value:slot,required:true};
+            defaults.slot={value:slot,required:true,validate:v=>Number.isInteger(+v)&&v>=1&&v<=32};
             defaults.channel={value:1,required:true,validate:v=>Number.isInteger(Number(v))&&v>=1&&v<=count};
             defaults.dynamic={value:false};
             if (kind!=="do") defaults.changes={value:true};
@@ -105,7 +105,8 @@ Das geprüfte Profil aus <code>payload.profile</code> als <code>xn300-usb/NAME.j
     channel("control","Rack steuern",0,0,"font-awesome/fa-power-off","#b1d6e4");
     channel("di","Digital ein",1,16,"font-awesome/fa-sign-in","#b9dfce");
     channel("ai","Analog ein",4,7,"font-awesome/fa-line-chart","#c5dafa");
-    channel("do","Digital aus",3,4,"font-awesome/fa-sign-out","#f4cd99");
+    channel("ao","Analog-Sollwert",14,8,"font-awesome/fa-line-chart","#f4cd99");
+    channel("do","Digital aus",3,16,"font-awesome/fa-sign-out","#f4cd99");
 })();
 </script>
 <script type="text/html" data-template-name="xn300-rack">
@@ -133,12 +134,12 @@ Das geprüfte Profil aus <code>payload.profile</code> als <code>xn300-usb/NAME.j
 <div class="form-row"><label for="node-input-rack">Rack</label><input id="node-input-rack"></div>
 </script>
 <script type="text/html" data-help-name="xn300-control">
-<p><code>msg.payload</code> als Text <code>start</code>, <code>stop</code> oder <code>status</code>. Meldet Statuswechsel. Stopp fordert alle vier Ausgänge Aus und beendet den Handbetrieb. Nach einer Störung zuerst vor Ort prüfen.</p><p>Für alle Kanäle dasselbe Rack auswählen. Die Verbindung läuft unabhängig vom Browser.</p>
+<p><code>msg.payload</code> als Text <code>start</code>, <code>stop</code>, <code>read</code> (aktuelles Rack mit allen Kanälen) oder <code>status</code>. Meldet Statuswechsel. Stopp fordert alle betätigten Digitalausgänge Aus und beendet den Handbetrieb. Nach einer Störung zuerst vor Ort prüfen.</p><p>Für alle Kanäle dasselbe Rack auswählen. Die Verbindung läuft unabhängig vom Browser.</p>
 </script>
 <script type="text/html" data-template-name="xn300-di">
 <div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
 <div class="form-row"><label for="node-input-rack">Rack</label><input id="node-input-rack"></div>
-<div class="form-row"><label for="node-input-slot">Steckplatz</label><select id="node-input-slot"><option value="1">1</option><option value="2">2</option><option value="5">5</option><option value="6">6</option></select></div>
+<div class="form-row"><label for="node-input-slot">Steckplatz</label><input type="number" id="node-input-slot" min="1" max="32"></div>
 <div class="form-row"><label for="node-input-channel">Kanal</label><input type="number" id="node-input-channel" min="1" max="16"></div>
 <div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-dynamic"> Zuweisung über msg.slot und msg.channel erlauben</label></div>
 <div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-changes"> Nur Änderungen senden</label></div>
@@ -149,7 +150,7 @@ Das geprüfte Profil aus <code>payload.profile</code> als <code>xn300-usb/NAME.j
 <script type="text/html" data-template-name="xn300-ai">
 <div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
 <div class="form-row"><label for="node-input-rack">Rack</label><input id="node-input-rack"></div>
-<div class="form-row"><label for="node-input-slot">Steckplatz</label><select id="node-input-slot"><option value="4">4</option></select></div>
+<div class="form-row"><label for="node-input-slot">Steckplatz</label><input type="number" id="node-input-slot" min="1" max="32"></div>
 <div class="form-row"><label for="node-input-channel">Kanal</label><input type="number" id="node-input-channel" min="1" max="7"></div>
 <div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-dynamic"> Zuweisung über msg.slot und msg.channel erlauben</label></div>
 <div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-changes"> Nur Änderungen senden</label></div>
@@ -160,12 +161,12 @@ Das geprüfte Profil aus <code>payload.profile</code> als <code>xn300-usb/NAME.j
 <script type="text/html" data-template-name="xn300-do">
 <div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
 <div class="form-row"><label for="node-input-rack">Rack</label><input id="node-input-rack"></div>
-<div class="form-row"><label for="node-input-slot">Steckplatz</label><select id="node-input-slot"><option value="3">3</option></select></div>
-<div class="form-row"><label for="node-input-channel">Kanal</label><input type="number" id="node-input-channel" min="1" max="4"></div>
+<div class="form-row"><label for="node-input-slot">Steckplatz</label><input type="number" id="node-input-slot" min="1" max="32"></div>
+<div class="form-row"><label for="node-input-channel">Kanal</label><input type="number" id="node-input-channel" min="1" max="16"></div>
 <div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-dynamic"> Zuweisung über msg.slot und msg.channel erlauben</label></div>
 </script>
 <script type="text/html" data-help-name="xn300-do">
-<p>Nur <code>msg.payload</code> als boolesches true oder false schaltet. Die Antwort ist der rückgelesene Sollwert. Die Kontaktstellung wird nicht gemessen. Keine automatische Wiederholung. Optional Steckplatz und Kanal als ganze Zahlen ab 1 mitgeben. Die Auswahl gilt für genau einen Auftrag.</p><p>Für alle Kanäle dasselbe Rack auswählen. Die Verbindung läuft unabhängig vom Browser.</p>
+<p>4DO-RNO mit 4 oder 16DO-P05 mit 16 Kanälen. Nur <code>msg.payload</code> als boolesches true oder false schaltet. Die Antwort ist der rückgelesene Sollwert. Die Kontaktstellung wird nicht gemessen. Keine automatische Wiederholung. Optional Steckplatz und Kanal als ganze Zahlen ab 1 mitgeben. Die Auswahl gilt für genau einen Auftrag.</p><p>Für alle Kanäle dasselbe Rack auswählen. Die Verbindung läuft unabhängig vom Browser.</p>
 </script>
 <script type="text/javascript">
 RED.nodes.registerType("xn300-feedback",{
@@ -173,22 +174,35 @@ RED.nodes.registerType("xn300-feedback",{
     color:"#d0c8e8",icon:"font-awesome/fa-exchange",
     defaults:{
         name:{value:""},rack:{type:"xn300-rack",value:"",required:true},
-        output:{value:1,required:true,validate:v=>Number.isInteger(+v)&&v>=1&&v<=4},
+        outputSlot:{value:3,required:true,validate:v=>Number.isInteger(+v)&&v>=1&&v<=32},
+        output:{value:1,required:true,validate:v=>Number.isInteger(+v)&&v>=1&&v<=16},
         slot:{value:1,required:true},channel:{value:1,required:true,validate:v=>Number.isInteger(+v)&&v>=1&&v<=16},
         delay:{value:1000,required:true,validate:v=>Number.isInteger(+v)&&v>=100&&v<=30000}
     },
-    label:function(){return this.name || "DO"+this.output+" → "+this.slot+"/DI"+this.channel;}
+    label:function(){return this.name || (this.outputSlot||3)+"/DO"+this.output+" → "+this.slot+"/DI"+this.channel;}
 });
 </script>
 <script type="text/html" data-template-name="xn300-feedback">
 <div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
 <div class="form-row"><label for="node-input-rack">Rack</label><input id="node-input-rack"></div>
-<div class="form-row"><label for="node-input-output">DO Platz 3</label><input id="node-input-output" type="number" min="1" max="4"></div>
-<div class="form-row"><label for="node-input-slot">DI Platz</label><select id="node-input-slot"><option>1</option><option>2</option><option>5</option><option>6</option></select></div>
+<div class="form-row"><label for="node-input-outputSlot">DO Platz</label><input id="node-input-outputSlot" type="number" min="1" max="32"></div>
+<div class="form-row"><label for="node-input-output">DO Kanal</label><input id="node-input-output" type="number" min="1" max="16"></div>
+<div class="form-row"><label for="node-input-slot">DI Platz</label><input type="number" id="node-input-slot" min="1" max="32"></div>
 <div class="form-row"><label for="node-input-channel">DI Kanal</label><input id="node-input-channel" type="number" min="1" max="16"></div>
 <div class="form-row"><label for="node-input-delay">Frist (ms)</label><input id="node-input-delay" type="number" min="100" max="30000"></div>
 </script>
 <script type="text/html" data-help-name="xn300-feedback">
-<p>Vergleicht einen rückgelesenen Sollwert am Relaismodul mit dem digitalen Istsignal desselben Racks. Für einen Schließer mit direkter Rückführung. Nach einem Wechsel gilt erst die nächste Messung.</p>
+<p>Vergleicht einen rückgelesenen Sollwert am Digitalausgang mit dem digitalen Istsignal desselben Racks. Für einen Schließer mit direkter Rückführung. Nach einem Wechsel gilt erst die nächste Messung.</p>
 <p>msg.payload ist null während der Wartezeit, true bei Übereinstimmung und false bei Fristüberschreitung. msg.expected, msg.actual und msg.quality zeigen die Details. Ein statischer Gleichstand beweist keinen Schaltvorgang. Kein automatischer Folgeauftrag.</p>
+</script>
+<script type="text/html" data-template-name="xn300-ao">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
+<div class="form-row"><label for="node-input-rack">Rack</label><input id="node-input-rack"></div>
+<div class="form-row"><label for="node-input-slot">Steckplatz</label><input type="number" id="node-input-slot" min="1" max="32"></div>
+<div class="form-row"><label for="node-input-channel">Kanal</label><input type="number" id="node-input-channel" min="1" max="8"></div>
+<div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-dynamic"> Zuweisung über msg.slot und msg.channel erlauben</label></div>
+<div class="form-row"><label style="width:auto"><input type="checkbox" style="width:auto" id="node-input-changes"> Nur Änderungen senden</label></div>
+</script>
+<script type="text/html" data-help-name="xn300-ao">
+<p>Nur lesen. Liefert den vorzeichenbehafteten Rohwert des Analogausgangs und die Moduldiagnose. Keine Messung der tatsächlichen Spannung.</p>
 </script>

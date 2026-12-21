@@ -38,6 +38,16 @@ def report(value):
     print(json.dumps(value), flush=True)
 
 
+def output_frame(usb, slot, count, value):
+    """XN300-Assist 2.20, Dienst 0x20. Slot und Breite stammen aus der gebundenen Station."""
+    if not 1 <= slot <= 32 or count not in (4, 16) or not 0 <= value < 1 << count:
+        raise ValueError("Unzulässiges Ausgangsbild.")
+    size = 1 if count == 4 else 2
+    body = bytes([16+size, 32, 0, 0x34, 0, 0, 9+size, 0, 0x20, 0, slot, 0, size, 0, 255])
+    body += value.to_bytes(size, "little")
+    return (b"E" + body + usb.crc16(body).to_bytes(2, "little")).hex()
+
+
 def manual_session(usb, port, settings, blocks, receive=next_instruction, publish=report):
     plan = settings["plan"]
     commands = settings["commands"]
@@ -85,8 +95,62 @@ def manual_session(usb, port, settings, blocks, receive=next_instruction, publis
             raise ValueError("Unerwartete Prozessdaten.")
         return data[4:]
 
+    layout = settings.get("layout")
+    data = {}
+    if layout is not None:
+        actual = bytes.fromhex(settings["actual"])
+        project = bytes.fromhex(settings["project"])
+        sizes = {8020: (2,), 8018: (1,), 8005: (3,), 8008: (18, 20), 8013: (18,)}
+        if not 1 <= len(layout) <= 32 or len(actual) != 32 + 24*len(layout) or len(project) != len(actual):
+            return {"state":"blocked"}
+        for i, module in enumerate(layout):
+            offset = 32 + i*24
+            if (module["slot"] != i+1 or module["size"] not in sizes.get(module["id"], ())
+                    or any(int.from_bytes(cfg[offset:offset+2], "little") != module["id"]
+                           for cfg in (actual, project))):
+                return {"state":"blocked"}
+        channels = {m["slot"]: (4 if m["id"] == 8018 else 16)
+                    for m in layout if m["id"] in (8005, 8018)}
+        if not channels:
+            return {"state":"blocked"}
+    else:
+        channels = {3: 4}
+
     def outputs():
-        return inputs(3, 1)[0]
+        # Je Steckplatz ein eigenes 16-Bit-Feld, inklusive der unveränderten Ausgänge.
+        if layout is None:
+            return inputs(3, 1)[0]
+        result = 0
+        for module in layout:
+            slot = module["slot"]
+            if module["id"] not in (8005, 8018, 8013):
+                continue
+            raw = inputs(slot, module["size"])
+            data[slot] = raw
+            if module["id"] == 8013:
+                if any(raw[:16]):
+                    raise ValueError("Analogausgang aktiv.")
+                continue
+            if module["id"] == 8005 and any(raw[i] and not raw[2] & (1 << i) for i in (0, 1)):
+                raise ValueError("Versorgung eines aktiven Ausgangs fehlt.")
+            result |= int.from_bytes(raw[:2], "little") << (16*(slot-1))
+        return result
+
+    def write_slot(slot, value):
+        if layout is None:
+            control(commands["masks"][value], 0x20)
+            return
+        control(output_frame(usb, slot, channels[slot], value), 0x20)
+
+    def clear_outputs():
+        failed = False
+        for slot in sorted(touched):
+            try:
+                write_slot(slot, 0)
+            except (ValueError, OSError):
+                failed = True
+        if failed:
+            raise ValueError("Aus nicht vollständig bestätigt.")
 
     # Der gespeicherte Aufbau und die beiden unmittelbar am Port gelesenen
     # Listen müssen übereinstimmen. Niemals einen fremden Modus übernehmen.
@@ -139,11 +203,11 @@ def manual_session(usb, port, settings, blocks, receive=next_instruction, publis
         phase = "watchdog"
         return None
 
-    wrote_output = False
+    touched = set()
     expected = 0
 
     def cycle():
-        nonlocal wrote_output, expected, phase
+        nonlocal expected, phase
         control(commands["start"], 0x21)
         if not usb.read_transition(active, False, True):
             raise ValueError("Start nicht bestätigt.")
@@ -151,14 +215,22 @@ def manual_session(usb, port, settings, blocks, receive=next_instruction, publis
         while True:
             supervise(previous, expected)
             previous = expected
-            digital = [int.from_bytes(inputs(slot, 2), "little") for slot in (1, 2, 5, 6)]
-            analog = inputs(4, 20)
-            values = [int.from_bytes(analog[i:i+2], "little", signed=True) for i in range(2, 16, 2)]
+            if layout is not None:
+                for module in layout:
+                    if module["id"] in (8008, 8020):
+                        data[module["slot"]] = inputs(module["slot"], module["size"])
+                publish({"state":"active", "watchdogSeconds":WATCHDOG_SECONDS,
+                         "data":[data[m["slot"]].hex() for m in layout]})
+            else:
+                digital = [int.from_bytes(inputs(slot, 2), "little") for slot in (1, 2, 5, 6)]
+                analog = inputs(4, 20)
+                values = [int.from_bytes(analog[i:i+2], "little", signed=True) for i in range(2, 16, 2)]
+                phase = "client"
+                publish({"state":"active", "mask":expected, "digital":digital, "analog":values,
+                         "diagnostic":int.from_bytes(analog[:2], "little"),
+                         "wire":int.from_bytes(analog[16:18], "little"),
+                         "watchdogSeconds":WATCHDOG_SECONDS})
             phase = "client"
-            publish({"state":"active", "mask":expected, "digital":digital, "analog":values,
-                     "diagnostic":int.from_bytes(analog[:2], "little"),
-                     "wire":int.from_bytes(analog[16:18], "little"),
-                     "watchdogSeconds":WATCHDOG_SECONDS})
             msg = wait_for_operator()
             if msg is None:
                 return phase
@@ -167,15 +239,20 @@ def manual_session(usb, port, settings, blocks, receive=next_instruction, publis
             if msg.get("action") == "read":
                 continue
             channel, value = msg.get("channel"), msg.get("value")
-            if (msg.get("action") != "set" or type(channel) is not int or
-                    not 1 <= channel <= 4 or type(value) is not bool):
+            slot = msg.get("slot", 3 if layout is None else None)
+            if (msg.get("action") != "set" or type(channel) is not int or type(slot) is not int or
+                    not 1 <= channel <= channels.get(slot, 0) or type(value) is not bool):
                 raise ValueError("Ungültiger Kanal.")
             supervise(expected, expected)
-            bit = 1 << (channel-1)
+            if value and channels[slot] == 16 and not data[slot][2] & (1 << ((channel-1)//8)):
+                phase = "supply"
+                raise ValueError("24-V-Versorgung fehlt.")
+            shift = 16*(slot-1) if layout is not None else 0
+            bit = 1 << (shift+channel-1)
             target = expected | bit if value else expected & ~bit
             if target != expected:
-                wrote_output = True
-                control(commands["masks"][target], 0x20)
+                touched.add(slot)
+                write_slot(slot, (target >> shift) & 0xffff)
                 expected = target
 
     # Der USB-Rechner selbst übernimmt die Rücknahme. Bei Ausfall des
@@ -197,7 +274,7 @@ def manual_session(usb, port, settings, blocks, receive=next_instruction, publis
         # Die Rücknahme darf die erste Fehlerstelle nicht überschreiben.
         diagnostics = {"reason":reason, "issue":issue, "frames":frames,
                        "maxGapMs":round(longest_gap * 1000)}
-        turn_off = (lambda: control(commands["masks"][0], 0x20)) if wrote_output else None
+        turn_off = clear_outputs if touched else None
         failure = usb.finish_test(turn_off, lambda: control(commands["stop"], 0x21),
                                   outputs, active, expected, diagnostics)
     if failure:

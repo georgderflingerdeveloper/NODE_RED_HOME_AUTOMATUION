@@ -15,7 +15,7 @@ function createMonitor(options) {
     const events=new EventEmitter();
     events.setMaxListeners(0);
     const abort=new AbortController();
-    let sample, timer, state="idle", sequence=0, generation=0, closed=false, pending;
+    let mismatch, sample, timer, state="idle", sequence=0, generation=0, closed=false, pending;
     function notify(next,ok,text) {
         const reply={state:next,ok,text};
         if (state!==next) {
@@ -31,7 +31,7 @@ function createMonitor(options) {
             if (first) {
                 const detected=await driver.detect();
                 if (!detected.ok || !isDeepStrictEqual(profile,detected.profile)) throw Error("Rackprofil stimmt nicht überein.");
-                io=detected.io;
+                io=detected.io; mismatch=detected.mismatch;
             } else {
                 const {station,error}=await queryStation(run,host,profile.location,false,abort.signal);
                 if (error || station.error || station.gateway.serial!==profile.serial ||
@@ -39,11 +39,11 @@ function createMonitor(options) {
                         m.id!==profile.modules[i].id || m.serial!==profile.modules[i].serial)) {
                     throw Error("Rack oder Verbindung prüfen.");
                 }
-                io=fromStation(station);
+                io=fromStation(station); mismatch=station.mismatch;
             }
             if (generation!==token) return {state:"stopped",ok:false};
             const reply=notify("active",true,"Nur lesen");
-            sample={...reply,at:Date.now(),sequence:++sequence,configurationId:profile.configurationId,io};
+            sample={...reply,at:Date.now(),sequence:++sequence,mismatch,configurationId:profile.configurationId,io};
             events.emit("sample",sample);
             if (generation===token) timer=setTimeout(()=>{pending=poll(token,false);},Math.max(intervalMs,500));
             return reply;

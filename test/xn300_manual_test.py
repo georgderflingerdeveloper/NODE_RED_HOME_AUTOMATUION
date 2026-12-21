@@ -10,7 +10,7 @@ settings = json.loads(sys.stdin.buffer.readline())
 assert settings["identity"] == "1-3:7:/dev/ttyACM3"
 port = TestPort(sys.argv[1])
 port.blocks = json.loads(Path("test/fixtures/xn300.json").read_text())
-if port.fail == "headless":
+if settings["project"] == settings["actual"]:
     port.blocks["project"] = port.blocks["actual"]
 if port.fail == "occupied":
     port.active = True

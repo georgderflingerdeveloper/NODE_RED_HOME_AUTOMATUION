@@ -23,7 +23,66 @@ function decodeSample(reply, expected) {
     };
 }
 
-function createIoSession(exchange) {
+// Neue Racks liefern pro Steckplatz die rückgelesenen Prozessdaten.
+// Ein Kanalwechsel darf weder Nachbarbits noch ein anderes Modul ändern.
+function createModuleSession(exchange,layout) {
+    const {readChannels}=require("./xn300-station.cjs");
+    const {fromStation}=require("./xn300-sample.cjs");
+    const {availableOutputs}=require("./xn300-relay.cjs");
+    let lastSample;
+    let masks=new Map(availableOutputs(layout).map(m=>[m.slot,0]));
+    let active=false, busy=false, closed=false;
+    async function request(command,expected=masks) {
+        if (closed || busy || Boolean(command.action)!==active) throw Error("USB-Sitzung nicht bereit.");
+        busy=true;
+        try {
+            const reply=await exchange(command);
+            if (reply.state!=="active") {
+                closed=true;
+                return reply;
+            }
+            if (command.action==="stop" || reply.watchdogSeconds!==5 || !Array.isArray(reply.data) ||
+                reply.data.length!==layout.length) throw Error("Unvollständige USB-Rückmeldung.");
+            const io=layout.map(({slot,id,size},i)=>{
+                const raw=reply.data[i];
+                if (typeof raw!=="string" || raw.length!==size*2 || !/^[0-9a-f]+$/.test(raw)) throw Error("Ungültige Moduldaten.");
+                const module=readChannels({id},Buffer.from(raw,"hex"));
+                if (module.kind==="DO" && module.channels.some((c,j)=>c.value!==((expected.get(slot)>>j)&1))) {
+                    throw Error("USB-Sollwerte weichen ab.");
+                }
+                return {slot,id,...module};
+            });
+            active=true;
+            masks=expected;
+            lastSample=fromStation({io});
+            return {state:"active",watchdogSeconds:5,io:{version:2,sample:lastSample}};
+        } catch (error) {
+            closed=true;
+            throw error;
+        } finally {busy=false;}
+    }
+    return {
+        start:settings=>request(settings),
+        read:()=>request({action:"read"}),
+        stop:()=>request({action:"stop"}),
+        setOutput(channel,value,slot) {
+            const count=availableOutputs(layout).find(m=>m.slot===slot)?.count;
+            if (!count || !Number.isInteger(channel) || channel<1 || channel>count || typeof value!=="boolean") {
+                throw Error("Digitalausgang prüfen.");
+            }
+            const supply=lastSample?.outputs.find(m=>m.slot===slot)?.supply;
+            if (value && supply && !supply[(channel-1)>>3]) {
+                return {state:"notice",ok:false,text:"24-V-Versorgung der Ausgangsgruppe fehlt."};
+            }
+            const bit=1<<(channel-1), mask=masks.get(slot);
+            const next=new Map(masks).set(slot,value ? mask|bit : mask&~bit);
+            return request({action:"set",slot,channel,value},next);
+        }
+    };
+}
+
+function createIoSession(exchange,layout) {
+    if (layout) return createModuleSession(exchange,layout);
     let mask, busy=false, closed=false;
     async function request(command,expected) {
         if (closed || busy) throw Error("USB-Sitzung beendet oder belegt.");

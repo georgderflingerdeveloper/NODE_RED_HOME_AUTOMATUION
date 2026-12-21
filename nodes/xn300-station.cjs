@@ -79,11 +79,18 @@ function readChannels(module,bytes) {
         case 8020:
             verify(bytes.length===2,module.type);
             return {kind:"DI",raw,channels:digital("DI",16)};
+        case 8005:
+            verify(bytes.length===3,module.type);
+            return {kind:"DO",raw,channels:digital("DO",16),supply:[Boolean(bytes[2]&1),Boolean(bytes[2]&2)]};
+        case 8013:
+            verify(bytes.length===18,module.type);
+            return {kind:"AO",raw,diagnostic:bytes.readUInt16LE(16),
+                channels:Array.from({length:8},(_,i)=>({label:"AO"+(i+1),value:bytes.readInt16LE(2*i)}))};
         case 8018:
             verify(bytes.length===1,module.type);
             return {kind:"DO",raw,channels:digital("DO",4)};
         case 8008: {
-            verify(bytes.length===20,module.type);
+            verify(bytes.length===18 || bytes.length===20,module.type);
             const wire = bytes.readUInt16LE(16);
             const channels = Array.from({length:7},(_,i)=>({
                 label:"AI"+(i+1),value:bytes.readInt16LE(2+i*2),
@@ -156,4 +163,4 @@ function decodeStation(blocks,full=false) {
     return station;
 }
 
-module.exports = {decodeStation};
+module.exports = {decodeStation,readChannels};

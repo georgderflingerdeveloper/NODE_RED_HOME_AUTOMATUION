@@ -9,7 +9,17 @@ const {requestFrame} = require("./xn300-protocol.cjs");
 // Für genau diesen Prüfaufbau hat XN300-Assist 2.20 die folgenden
 // Telegramme am virtuellen COM-Port erzeugt. Ein Byte setzt alle vier
 // Relais zusammen. Deshalb ausschließlich aus bestätigter Nullstellung.
-const layout = [8020,8020,8018,8008,8020,8020];
+const legacy = [8020,8020,8018,8008,8020,8020];
+function availableOutputs(modules) {
+    return modules.flatMap(({id},index)=>{
+        const count=id===8018 ? 4 : id===8005 ? 16 : 0;
+        return count ? [{slot:index+1,count}] : [];
+    });
+}
+function knownLayout(modules) {
+    return modules.length>0 && modules.length<=32 && modules.every(m=>[8005,8008,8013,8018,8020].includes(m.id)) &&
+        availableOutputs(modules).length>0;
+}
 function relayFrame(value) {
     if (!Number.isInteger(value) || value<0 || value>15) throw Error("Ungültiges Relaisbyte.");
     return requestFrame([32,0,0x34,0,0,10,0,0x20,0,3,0,1,0,255,value]).toString("hex");
@@ -23,7 +33,7 @@ function loadBench(dir) {
     const file = join(dir,"io-tester-bench.json");
     if (!existsSync(file)) return null;
     const bench = JSON.parse(readFileSync(file,"utf8"));
-    if (!Array.isArray(bench.peers) || !Array.isArray(bench.modules) || bench.modules.length!==6 ||
+    if (!Array.isArray(bench.peers) || !Array.isArray(bench.modules) || !bench.modules.length || bench.modules.length>32 ||
         !bench.serial || !bench.host || !bench.location || !bench.groupId) {
         throw Error("Prüfstand nicht vollständig eingerichtet.");
     }
@@ -88,16 +98,22 @@ function createBench(bench,now,groups) {
     function offer(group,report,rack,record,socket) {
         const {id,host,location} = group;
         if (!bench || bench.groupId!==id || bench.host!==host || bench.location!==location ||
-            bench.serial!==rack.gateway.serial || rack.error!==0 || rack.io.length!==layout.length ||
-            !record || record.host!==host || record.location!==location ||
-            record.config.gateway.serial!==bench.serial || record.config.modules.length!==layout.length ||
-            record.config.gateway.firmware!=="1.5.305" || rack.io[2].raw!=="00" ||
+            rack.error!==0 || !knownLayout(rack.io) || !record || record.host!==host || record.location!==location ||
+            record.config.gateway.serial!==rack.gateway.serial || record.config.modules.length!==rack.io.length ||
+            record.config.gateway.firmware!=="1.5.305" || rack.config.gateway.firmware!=="1.5.305" ||
             rack.status.length!==46 || (Buffer.from(rack.status,"hex")[18]&4)) return;
+        const binding=[bench,...(bench.alternatives || [])].find(b=>b.serial===rack.gateway.serial);
+        if (!binding || binding.modules.length!==rack.io.length) return;
+        const classic=rack.io[3]?.raw.length===40 && rack.io.length===legacy.length && rack.io.every((m,i)=>m.id===legacy[i]);
+        if (rack.mismatch.length) return;
         for (const [i,m] of rack.io.entries()) {
             const saved = record.config.modules[i];
-            if (m.id!==layout[i] || !m.serial || m.serial!==bench.modules[i] ||
-                m.id!==saved.id || m.serial!==saved.serial) return;
+            if (m.slot!==i+1 || !m.serial || m.serial!==binding.modules[i] ||
+                m.id!==saved.id || m.serial!==saved.serial ||
+                (m.kind==="DO" && (m.channels.some(c=>c.value!==0) || (m.id===8018 && m.raw!=="00"))) ||
+                (m.kind==="AO" && m.channels.some(c=>c.value!==0))) return;
         }
+        const layout=classic ? undefined : rack.io.map(({id,slot,raw})=>({id,slot,size:raw.length/2}));
         const timestamp = now();
         for (const [key,t] of tickets) {
             if (t.expires<=timestamp || t.socket===socket) tickets.delete(key);
@@ -105,7 +121,7 @@ function createBench(bench,now,groups) {
         if (tickets.size>=32) return;
         const token = randomUUID();
         const identity = [location,report.devices[0].number,report.devices[0].ports[0].path].join(":");
-        tickets.set(token,{socket,identity,revision:groups.read().revision,expires:timestamp+60000,
+        tickets.set(token,{socket,identity,layout,revision:groups.read().revision,expires:timestamp+60000,
             actual:rack.config.raw.actual,project:rack.config.raw.project});
         return token;
     }
@@ -126,4 +142,4 @@ function createBench(bench,now,groups) {
     return {offer,claim,clear:()=>tickets.clear()};
 }
 
-module.exports = {createBench,loadBench,manualCommands,relayFrame,checkAccess,missingFeedback};
+module.exports = {availableOutputs,knownLayout,createBench,loadBench,manualCommands,relayFrame,checkAccess,missingFeedback};

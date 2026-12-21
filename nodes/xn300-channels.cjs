@@ -70,7 +70,9 @@ function registerChannels(RED,readProfile,createRack) {
         }
         function read(sample,force=false,source) {
             if (closed) return;
-            const msg=point(sample,kind,target,id);
+            let msg;
+            try { msg=point(sample,kind,target,id); }
+            catch (err) { last=undefined; status("red",err.message); return; }
             const label=kind.toUpperCase()+msg.channel+" · ";
             status(msg.quality==="valid" ? "green" : "yellow",label+
                 (msg.quality==="wireBreak" ? "Drahtbruch" : String(msg.payload)));
@@ -80,7 +82,7 @@ function registerChannels(RED,readProfile,createRack) {
             if (source?._msgid) msg._msgid=source._msgid;
             node.send(msg);
         }
-        const input=kind==="di" || kind==="ai";
+        const input=kind==="di" || kind==="ai" || kind==="ao";
         rack.events.on("state",change);
         if (input) rack.events.on("sample",read);
         change({state:rack.status(),ok:true});
@@ -91,7 +93,12 @@ function registerChannels(RED,readProfile,createRack) {
                 if (kind==="control") {
                     const action=msg.payload;
                     if (action==="status") change({state:rack.status(),ok:rack.status()==="active"});
-                    else if (action==="stop") {
+                    else if (action==="read") {
+                        const sample=rack.current();
+                        if (!sample || Date.now()-sample.at>=4000) throw Error("Keine aktuelle Messung.");
+                        send({topic:"xn300/"+id+"/io",rack:id,at:sample.at,sequence:sample.sequence,
+                            revision:sample.revision,payload:structuredClone(sample.io)});
+                    } else if (action==="stop") {
                         const reply=await rack.stop();
                         if (!reply.ok) throw Error(reply.text);
                     } else if (action==="start" && owner.reviewed) {
@@ -105,7 +112,8 @@ function registerChannels(RED,readProfile,createRack) {
                     else status("grey","Warte auf Messwert");
                 } else {
                     const dest=address(kind,config,msg);
-                    if (typeof msg.payload!=="boolean") throw Error("Nur true oder false schaltet ein Relais.");
+                    if (msg.rack!==undefined && msg.rack!==id) throw Error("Rackzuordnung stimmt nicht.");
+                    if (typeof msg.payload!=="boolean") throw Error("Nur true oder false schaltet einen Digitalausgang.");
                     const result=await rack.setOutput(dest.slot,dest.channel,msg.payload,msg.revision);
                     if (!result.ok) throw Error(result.text);
                     if (!closed) {
@@ -123,7 +131,7 @@ function registerChannels(RED,readProfile,createRack) {
             rack.events.off("state",change);
         });
     }
-    for (const kind of ["di","ai","do","control"]) {
+    for (const kind of ["di","ai","ao","do","control"]) {
         RED.nodes.registerType("xn300-"+kind,function Channel(config) {
             RED.nodes.createNode(this,config);
             connect(this,config,kind);

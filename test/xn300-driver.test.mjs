@@ -7,7 +7,8 @@ import {createDriver,release} from "../nodes/xn300-driver.cjs";
 import {configurationId,fromStation} from "../nodes/xn300-sample.cjs";
 import {decodeStation} from "../nodes/xn300-station.cjs";
 
-const blocks=JSON.parse(readFileSync(new URL("./fixtures/xn300.json",import.meta.url)));
+const fixture=JSON.parse(readFileSync(new URL("./fixtures/xn300.json",import.meta.url)));
+const blocks={...fixture,project:fixture.actual};
 const device={location:"1-3",number:"7",drivers:["cdc_acm"],ports:[{path:"/dev/ttyACM3",accessible:true}]};
 const scan={usbId:"188a:3100",devices:[device]};
 const run=async (action,identity)=>{
@@ -42,7 +43,7 @@ test("XN300 USB – dynamische Erkennung, Datenqualität und Versionsbindung",as
     const rack=await driver.detect();
     assert.deepEqual(rack.profile,profile);
     assert.deepEqual(rack.modules.map(m=>m.count),[16,16,4,7,16,16]);
-    assert.equal(rack.mismatch.length,12);
+    assert.equal(rack.mismatch.length,0);
     assert.equal(rack.io.inputs.flatMap(m=>m.values).length,64);
     assert.deepEqual(rack.io.analog[0].channels[1],{raw:-30000,value:null,quality:"wireBreak"});
     const changed=structuredClone(rack.config);

@@ -16,7 +16,7 @@ for (const name of files) {
     const bytes = readFileSync(join(__dirname,name));
     hash.update(name+" "+bytes.length+"\n").update(bytes);
 }
-const release = Object.freeze({driverVersion:"1.2.0",apiVersion:1,buildId:hash.digest("hex")});
+const release = Object.freeze({driverVersion:"1.3.0",apiVersion:1,buildId:hash.digest("hex")});
 const manifest = join(__dirname,"package.json");
 if (existsSync(manifest)) {
     const installed = JSON.parse(readFileSync(manifest,"utf8"));

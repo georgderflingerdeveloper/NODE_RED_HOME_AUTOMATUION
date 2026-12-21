@@ -1,0 +1,1148 @@
+[
+  {
+    "id": "xn_do16",
+    "type": "tab",
+    "label": "Eaton · 16 Digitalausgänge",
+    "disabled": false,
+    "info": "Vor dem Start Rechner, Rackprofil und Steckplatz prüfen. Nur am bestätigten Prüfstand. Keine automatischen Schaltbefehle."
+  },
+  {
+    "id": "xn_d16_rack",
+    "type": "xn300-rack",
+    "name": "Eaton · 16DO",
+    "host": "home",
+    "profile": "rack2",
+    "binding": "",
+    "intervalMs": 200,
+    "readOnly": true,
+    "autoStart": false,
+    "reviewed": false
+  },
+  {
+    "id": "xn_d16_info",
+    "z": "xn_do16",
+    "type": "comment",
+    "name": "Platz 4 · erst Rack einlesen und prüfen · Start zunächst nur lesend",
+    "x": 320,
+    "y": 40,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "xn_d16_start",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "Start",
+    "x": 150,
+    "y": 100,
+    "wires": [
+      [
+        "xn_d16_ctl"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "payload": "start",
+    "payloadType": "str"
+  },
+  {
+    "id": "xn_d16_read",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "Alle Kanäle",
+    "x": 150,
+    "y": 155,
+    "wires": [
+      [
+        "xn_d16_ctl"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "payload": "read",
+    "payloadType": "str"
+  },
+  {
+    "id": "xn_d16_stop",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "Alle aus und Stopp",
+    "x": 150,
+    "y": 210,
+    "wires": [
+      [
+        "xn_d16_ctl"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "once": false,
+    "payload": "stop",
+    "payloadType": "str"
+  },
+  {
+    "id": "xn_d16_ctl",
+    "z": "xn_do16",
+    "type": "xn300-control",
+    "name": "Rack steuern",
+    "x": 400,
+    "y": 155,
+    "wires": [
+      [
+        "xn_d16_debug"
+      ]
+    ],
+    "rack": "xn_d16_rack"
+  },
+  {
+    "id": "xn_d16_debug",
+    "z": "xn_do16",
+    "type": "debug",
+    "name": "Rack · Status und Werte",
+    "x": 700,
+    "y": 155,
+    "wires": [
+      []
+    ],
+    "active": true,
+    "tosidebar": true,
+    "complete": "true",
+    "targetType": "full"
+  },
+  {
+    "id": "xn_d16_11_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO1 Ein",
+    "x": 130,
+    "y": 280,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "1",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_10_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO1 Aus",
+    "x": 340,
+    "y": 280,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "1",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_21_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO2 Ein",
+    "x": 130,
+    "y": 335,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "2",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_20_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO2 Aus",
+    "x": 340,
+    "y": 335,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "2",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_31_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO3 Ein",
+    "x": 130,
+    "y": 390,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "3",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_30_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO3 Aus",
+    "x": 340,
+    "y": 390,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "3",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_41_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO4 Ein",
+    "x": 130,
+    "y": 445,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "4",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_40_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO4 Aus",
+    "x": 340,
+    "y": 445,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "4",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_51_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO5 Ein",
+    "x": 130,
+    "y": 500,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "5",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_50_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO5 Aus",
+    "x": 340,
+    "y": 500,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "5",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_61_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO6 Ein",
+    "x": 130,
+    "y": 555,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "6",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_60_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO6 Aus",
+    "x": 340,
+    "y": 555,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "6",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_71_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO7 Ein",
+    "x": 130,
+    "y": 610,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "7",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_70_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO7 Aus",
+    "x": 340,
+    "y": 610,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "7",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_81_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO8 Ein",
+    "x": 130,
+    "y": 665,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "8",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_80_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO8 Aus",
+    "x": 340,
+    "y": 665,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "8",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_91_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO9 Ein",
+    "x": 130,
+    "y": 720,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "9",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_90_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO9 Aus",
+    "x": 340,
+    "y": 720,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "9",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_101_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO10 Ein",
+    "x": 130,
+    "y": 775,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "10",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_100_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO10 Aus",
+    "x": 340,
+    "y": 775,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "10",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_111_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO11 Ein",
+    "x": 130,
+    "y": 830,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "11",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_110_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO11 Aus",
+    "x": 340,
+    "y": 830,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "11",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_121_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO12 Ein",
+    "x": 130,
+    "y": 885,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "12",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_120_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO12 Aus",
+    "x": 340,
+    "y": 885,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "12",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_131_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO13 Ein",
+    "x": 130,
+    "y": 940,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "13",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_130_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO13 Aus",
+    "x": 340,
+    "y": 940,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "13",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_141_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO14 Ein",
+    "x": 130,
+    "y": 995,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "14",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_140_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO14 Aus",
+    "x": 340,
+    "y": 995,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "14",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_151_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO15 Ein",
+    "x": 130,
+    "y": 1050,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "15",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_150_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO15 Aus",
+    "x": 340,
+    "y": 1050,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "15",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_161_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO16 Ein",
+    "x": 130,
+    "y": 1105,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "16",
+        "vt": "num"
+      }
+    ],
+    "payload": "true",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_160_set",
+    "z": "xn_do16",
+    "type": "inject",
+    "name": "DO16 Aus",
+    "x": 340,
+    "y": 1105,
+    "wires": [
+      [
+        "xn_d16_do"
+      ]
+    ],
+    "once": false,
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "slot",
+        "v": "4",
+        "vt": "num"
+      },
+      {
+        "p": "channel",
+        "v": "16",
+        "vt": "num"
+      }
+    ],
+    "payload": "false",
+    "payloadType": "bool"
+  },
+  {
+    "id": "xn_d16_do",
+    "z": "xn_do16",
+    "type": "xn300-do",
+    "name": "16DO · Platz 4",
+    "x": 610,
+    "y": 680,
+    "wires": [
+      [
+        "xn_d16_state"
+      ]
+    ],
+    "slot": "4",
+    "channel": 1,
+    "dynamic": true,
+    "rack": "xn_d16_rack"
+  },
+  {
+    "id": "xn_d16_state",
+    "z": "xn_do16",
+    "type": "debug",
+    "name": "USB-Sollwert",
+    "x": 860,
+    "y": 680,
+    "wires": [
+      []
+    ],
+    "active": true,
+    "tosidebar": true,
+    "complete": "true",
+    "targetType": "full"
+  }
+]

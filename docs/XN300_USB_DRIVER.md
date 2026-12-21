@@ -2,12 +2,12 @@
 
 Der USB-Helfer läuft lokal auf dem Linux-Rechner mit dem USB-Anschluss. Laptop und Raspberry Pi verwenden dasselbe Paket. Das Paket öffnet keinen Netzwerkport. Eine Node-RED-Instanz mit dem IO Tester enthält den Treiber bereits. Pro USB-Buchse einen Besitzer verwenden.
 
-## Raspberry Pi und zwei Stationen · 1.2.0
+## Raspberry Pi und zwei Stationen · 1.3.0
 
 Dasselbe Paket pro Node-RED-Instanz einmal installieren. Der Raspberry Pi liest über seinen lokalen USB-Anschluss, ohne Home-PC und ohne Dashboard. Das Beispiel **Zwei-Racks** enthält zwei getrennte Tabs. Bei zwei Pis pro Gerät nur den passenden Tab verwenden. Die Freigaben sind anfangs ausgeschaltet.
 
 1. Beim Rack-Knoten die Konfiguration öffnen und **USB suchen** wählen. Bei mehreren Gateways die passende Buchse auswählen und **Rack einlesen**. Die Erkennung liest nur. Gateway- und Modulnummern sowie USB-Buchse sind Teil des gespeicherten Profils. Nach Umstecken oder Gerätewechsel die Zuordnung erneut prüfen.
-2. Für den ersten Test **Nur lesen** wählen und deployen. Für den Handbetrieb diese Auswahl entfernen und den geprüften Aufbau freigeben. Pro Gerät genau eine Rack-Konfiguration verwenden. Der Treiber schaltet nur beim geprüften Aufbau 16DI, 16DI, 4DO-RNO, 7AI-U2PT, 16DI, 16DI mit passender Firmware und übereinstimmender Projektliste. Bei anderen Aufbauten zunächst mit **Eaton XN300 USB** erkennen.
+2. Für den ersten Test **Nur lesen** wählen und deployen. Für den Handbetrieb diese Auswahl entfernen und den geprüften Aufbau freigeben. Pro Gerät genau eine Rack-Konfiguration verwenden. Der Handbetrieb prüft die tatsächliche Modulfolge und alle Seriennummern. Nach einer Änderung im Gateway oder am USB-Anschluss das Profil erneut einlesen und prüfen.
 3. Am violetten Knoten den Rückmeldeeingang und die Frist einstellen. Standard ist DO1 von Platz 3 auf DI1 an Platz 1, Frist 1000 ms, logisch nicht invertiert. Die Prüfung wartet nach jeder Sollwertänderung mindestens eine weitere Messung ab. Der Vergleich liefert pending, match oder mismatch mit Soll- und Istwert. Ein statischer Gleichstand bei ausgeschaltetem Relais bestätigt keine Verdrahtung.
 
 Die Messung im Lesebetrieb pausiert zwischen den Zyklen mindestens 500 ms. Bei einem Fehler endet die Ausgabe und der Steuerknoten meldet die Störung. Nach einem Ausfall den Zustand vor Ort prüfen. Beim Start keine alten Ein-Befehle senden.
@@ -17,7 +17,7 @@ Die Messung im Lesebetrieb pausiert zwischen den Zyklen mindestens 500 ms. Bei e
 Linux mit Node.js ab 20, Node-RED, Python 3 unter `/usr/bin/python3` und dem Systempaket `python3-serial` verwenden. Der Dienstbenutzer braucht Lese- und Schreibzugriff auf den Eaton-CDC-ACM-Port mit USB-Kennung 188a:3100. Andere serielle Geräte bleiben unberührt. Für die Installation die TGZ-Datei ins Node-RED-Benutzerverzeichnis kopieren und dort ausführen.
 
 ```sh
-npm install --offline --omit=dev --ignore-scripts --no-audit --no-fund ./node-red-contrib-xn300-usb-1.2.0.tgz
+npm install --offline --omit=dev --ignore-scripts --no-audit --no-fund ./node-red-contrib-xn300-usb-1.3.0.tgz
 ```
 
 Die Node-RED-Instanz bei freiem Anschluss neu starten. In der Palette steht **Eaton XN300 USB** unter GEORGSHOME. Der Flow unter **Importieren → Beispiele → node-red-contrib-xn300-usb → Erkennen** enthält die Versionsabfrage und die Erkennung. Es gibt keinen automatischen Start und keine Schaltanweisung in diesem Beispiel.
@@ -32,10 +32,15 @@ Node-RED startet standardmäßig den USB-Handbetrieb und liest als Dienst alle K
 
 | Knoten | Zuordnung | Verhalten |
 | --- | --- | --- |
-| Rack steuern | Gemeinsames Rack | Text in msg.payload mit start, stop oder status. Gibt Status und Erläuterung aus. |
-| Digital ein | Platz 1, 2, 5 oder 6, Kanal 1–16 | Boolean, erste Messung und Änderungen oder alle Zyklen |
-| Analog ein | Platz 4, Kanal 1–7 | Rohwert, bei Drahtbruch null mit msg.quality gleich wireBreak |
-| Digital aus | Platz 3, Kanal 1–4 | Nur Boolean. Rückmeldung ist der bestätigte USB-Sollwert. |
+| Rack steuern | Gemeinsames Rack | Text in msg.payload mit start, stop, status oder read für das ganze Rack. Gibt Status und Erläuterung aus. |
+| Digital ein | 16DI-PD, Kanal 1–16 | Boolean, erste Messung und Änderungen oder alle Zyklen |
+| Analog ein | 7AI-U2PT, Kanal 1–7 | Rohwert, bei Drahtbruch null mit msg.quality gleich wireBreak |
+| Digital aus | 4DO-RNO, Kanal 1–4 oder 16DO-P05, Kanal 1–16 | Nur Boolean. Rückmeldung ist der bestätigte USB-Sollwert. |
+| Analog-Sollwert | 8AO-U2, Kanal 1–8 | Nur lesen, vorzeichenbehafteter Rohwert und Moduldiagnose |
+
+Das Beispiel **Digital-16** verwendet das 16DO-P05 an Platz 4. Die Rack-Konfiguration startet gesperrt. Das Ausgabemodul über Steckplatz und Kanal adressieren, etwa mit `{"slot":4,"channel":16,"payload":true}`. Rückmeldungen beziehen sich auf das gewählte Ausgangsmodul und den zugeordneten DI-Steckplatz. Bei einem Modulwechsel das Rack neu einlesen. Unbekannte Typen sperren den Handbetrieb.
+
+Der USB-Lesewert des 16DO-P05 enthält zuerst das Ausgangswort und danach den Versorgungsstatus. Bit 0 bestätigt DO1 bis DO8, Bit 1 DO9 bis DO16. Fehlt die Bestätigung, ist Ein für diese Gruppe gesperrt. Der Treiber prüft vor jeder Änderung alle Ausgangswörter. Beim Beenden setzt er alle im Test beschriebenen Module zurück. Die 8AO-U2 werden nie beschrieben. Grundlage sind [Eaton MN050003-DE, Abschnitt 7.10.3](https://es-assets.eaton.com/DOCUMENTATION/AWB_MANUALS/MN050003_DE.pdf) und die virtuelle COM1-Prüfung mit XN300-Assist 2.20. Der Test am virtuellen Port bestätigt die Befehlsform und keine elektrische Funktion.
 
 Bei aktivierter dynamischer Zuweisung schaltet `{"slot":3,"channel":2,"payload":true}` DO2. Für DI und AI ändert eine Nachricht mit numerischem `msg.slot` und `msg.channel` die laufende Auswahl. Ohne Adressen wird die Vorauswahl verwendet. Die Ausgaben enthalten Steckplatz, Kanal, Zeit, Zähler und Qualität. Bei Störungen endet die Ausgabe von Messwerten, der Steuerknoten meldet den Zustand. Für eine laufende Frischeprüfung alle Zyklen senden und `msg.at` kontrollieren.
 
@@ -46,7 +51,7 @@ Die Node.js-Funktion `createRack(options)` nutzt den bisherigen Treiber. Sie ver
 1. Einen USB-Knoten mit einem Inject-Knoten verbinden und `{"action":"info"}` als JSON-Objekt in `msg.payload` senden. Die Antwort enthält `driverVersion`, `apiVersion` und `buildId`. Der USB-Anschluss bleibt geschlossen.
 2. `{"action":"detect"}` erkennt ein einzelnes Gateway automatisch. Bei mehreren Geräten im Knoten die physische Buchse angeben, beispielsweise `1-3`. Auf der ersten Ausgabe stehen der tatsächlich erkannte Aufbau, die im Gateway gespeicherte Liste, abweichende Plätze und das Prozessabbild. Ein Steckplatz hat eine eigene Nummer ab 1. Unbekannte Typen bleiben als Rohdaten sichtbar.
 3. Am vollständigen Prüfstand die Seriennummern und Plätze vor Ort prüfen. Den Inhalt von `msg.payload.profile` als JSON-Datei unter `xn300-usb/rack.json` im Node-RED-Benutzerverzeichnis ablegen. Das Feld **Profil** auf `rack` setzen, deployen und nochmals erkennen. Bei einem Rechnerwechsel die Buchse dort neu prüfen. Das Profil enthält weder Ein-Zustände noch ein Sitzungsticket.
-4. Über denselben Knoten mit dem aktuellen `revision` aus der Erkennung einmal **Start** anfordern. Das Profil muss passen. Der Start gilt nur für den vor Ort beaufsichtigten, lastfreien Prüfstand mit getrenntem CAN und exklusiver USB-Verbindung. Ein Start erfordert ausgeschaltete Ausgänge und einen inaktiven Testmodus. Der bekannte XN-312-GW-CAN mit Firmware 1.5.305 und 4DO-RNO an Platz 3 unterstützt die geprüften Schaltbefehle. Andere Aufbauten werden nur gelesen.
+4. Über denselben Knoten mit dem aktuellen `revision` aus der Erkennung einmal **Start** anfordern. Das Profil muss passen. Der Start gilt nur für den vor Ort beaufsichtigten, lastfreien Prüfstand mit getrenntem CAN und exklusiver USB-Verbindung. Ein Start erfordert ausgeschaltete Ausgänge und einen inaktiven Testmodus. Der XN-312-GW-CAN mit Firmware 1.5.305 braucht eine übereinstimmende Projektliste, eine bekannte Modulfolge und ein geprüftes Profil.
 5. Auf eine aktive Rückmeldung warten. Danach einzelne Ausgänge direkt setzen. Die Anwendung liest selbstständig weiter, auch ohne weitere Schaltbefehle. **Stop** fordert alle Sollwerte Aus an und beendet den Testmodus. Ein abweichender Aufbau in der Gateway-Projektliste bleibt separat sichtbar.
 
 | Aktion | JSON für msg.payload |
