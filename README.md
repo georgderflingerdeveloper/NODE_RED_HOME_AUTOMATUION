@@ -1,5 +1,7 @@
 # Eaton XN300 für Node-RED Home Automation
 
+[Rust-Bibliotheken für dynamische Eaton-Racks und Antwortzeitmessungen](rust/README.md)
+
 [GEORGSHOME · Eaton I/O und Versionsvergleich](EATONIO.MD)
 
 Eine gemeinsame Palette für Raspberry Pi, Laptop und Home-PC. Pro Node-RED-Instanz einmal installieren. Alle Flows der Instanz können dieselben Knoten nutzen. Jede Station hat eine eigene Rack-Konfiguration. Jeder USB-Anschluss darf nur von einem Prozess belegt sein.

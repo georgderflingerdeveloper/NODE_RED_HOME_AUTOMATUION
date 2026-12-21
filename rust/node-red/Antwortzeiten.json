@@ -1,0 +1,124 @@
+[
+  {
+    "id": "xn300rusttiming",
+    "type": "tab",
+    "label": "Eaton · Rust Antwortzeiten",
+    "disabled": false,
+    "info": "Lesendes Beispiel mit manueller Auslösung. Nur bei freiem USB-Port und mit xn300-monitor im PATH starten. Die vorhandenen Rackknoten dürfen den Port nicht gleichzeitig belegen."
+  },
+  {
+    "id": "rustinject",
+    "type": "inject",
+    "z": "xn300rusttiming",
+    "name": "Manuell messen",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "once": false,
+    "payload": "",
+    "payloadType": "str",
+    "x": 130,
+    "y": 100,
+    "wires": [
+      [
+        "rustexec"
+      ]
+    ]
+  },
+  {
+    "id": "rustexec",
+    "type": "exec",
+    "z": "xn300rusttiming",
+    "command": "xn300-monitor 2",
+    "addpay": false,
+    "append": "",
+    "useSpawn": "false",
+    "timer": "",
+    "winHide": false,
+    "name": "USB lesen",
+    "x": 340,
+    "y": 100,
+    "wires": [
+      [
+        "rustms"
+      ],
+      [
+        "rusterr"
+      ],
+      []
+    ]
+  },
+  {
+    "id": "rustms",
+    "type": "function",
+    "z": "xn300rusttiming",
+    "name": "Antwortzeiten in ms",
+    "func": "// Ein Aufruf kann Ausgaben mehrerer Racks enthalten.\n    const rows = typeof msg.payload === 'string'\n        ? msg.payload.trim().split(/\\r?\\n/).filter(Boolean).map(line => JSON.parse(line))\n        : [msg.payload];\n    const times = [], faults = [];\n    for (const row of rows) {\n        if (!row || row.schema !== 1 || !row.timings) {\n            faults.push({ topic: 'xn300/format', payload: 'Ungültiges Monitorformat' });\n            continue;\n        }\n        const rack = row.rack?.serial || row.location || 'unknown';\n        const prefix = 'xn300/' + rack + '/';\n        const error = row.error || row.sample?.error;\n        if (error || row.rack?.error || row.rack?.mismatch?.length) {\n            faults.push({ topic: prefix + 'diagnose', payload: { error, gateway: row.rack?.error, mismatch: row.rack?.mismatch } });\n        }\n        for (const [operation, t] of Object.entries(row.timings)) {\n            if (![t.lastUs,t.minUs,t.meanUs,t.maxUs,t.calls,t.failures].every(Number.isFinite)) {\n                faults.push({topic: prefix + 'format', payload: operation});\n                continue;\n            }\n            times.push({ topic: prefix + 'ms/' + operation, payload: t.lastUs / 1000,\n                rack, operation, cycle: row.cycle, minMs: t.minUs / 1000,\n                maxMs: t.maxUs / 1000, meanMs: t.meanUs / 1000, calls: t.calls, failures: t.failures });\n        }\n    }\n    return [times, faults];",
+    "outputs": 2,
+    "timeout": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 580,
+    "y": 80,
+    "wires": [
+      [
+        "rusttiming"
+      ],
+      [
+        "rusterr"
+      ]
+    ]
+  },
+  {
+    "id": "rusttiming",
+    "type": "debug",
+    "z": "xn300rusttiming",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "name": "Zeit je API und Slot",
+    "x": 850,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "rusterr",
+    "type": "debug",
+    "z": "xn300rusttiming",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "name": "Diagnose",
+    "x": 850,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "rustcatch",
+    "type": "catch",
+    "z": "xn300rusttiming",
+    "name": "Formatfehler",
+    "scope": [
+      "rustms",
+      "rustexec"
+    ],
+    "uncaught": false,
+    "x": 590,
+    "y": 210,
+    "wires": [
+      [
+        "rusterr"
+      ]
+    ]
+  }
+]

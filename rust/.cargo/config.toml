@@ -1,0 +1,6 @@
+[alias]
+pi = "build --locked --release --target arm-unknown-linux-musleabihf"
+
+[target.arm-unknown-linux-musleabihf]
+linker = "rust-lld"
+rustflags = ["-C", "target-cpu=arm1176jzf-s", "-C", "target-feature=+crt-static"]

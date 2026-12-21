@@ -1,0 +1,8 @@
+[workspace]
+members = ["xn300", "xn300-usb"]
+resolver = "3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
