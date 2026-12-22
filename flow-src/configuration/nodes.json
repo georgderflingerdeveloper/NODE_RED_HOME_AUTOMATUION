@@ -3148,5 +3148,15 @@
     "disp": false,
     "width": "8",
     "collapse": false
+  },
+  {
+    "id": "kitchen_relay_group",
+    "type": "ui_group",
+    "tab": "35aaad8a.ed3c12",
+    "order": 3,
+    "width": "6",
+    "disp": true,
+    "collapse": false,
+    "name": "Küchenlicht · Raspberry Pi"
   }
 ]

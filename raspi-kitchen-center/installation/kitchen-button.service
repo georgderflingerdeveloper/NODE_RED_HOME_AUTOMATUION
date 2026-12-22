@@ -1,0 +1,8 @@
+[Unit]
+Description=Küchentaster Laptop – lokale Verbindung zum Küchen-Pi
+[Service]
+ExecStart=/usr/bin/ssh -NT -oBatchMode=yes -oExitOnForwardFailure=yes -oStrictHostKeyChecking=yes -oUserKnownHostsFile=%h/RASPI_KITCHEN_CENTER/known_hosts -oConnectTimeout=5 -oServerAliveInterval=3 -oServerAliveCountMax=2 -oStreamLocalBindUnlink=yes -L %t/kitchen-button.sock:/run/raspi-kitchen-center/licht.sock georg@192.168.0.76
+Restart=always
+RestartSec=2
+[Install]
+WantedBy=default.target

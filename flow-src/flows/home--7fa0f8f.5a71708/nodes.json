@@ -863,7 +863,8 @@
     "name": "Hauslicht → Küche",
     "mode": "link",
     "links": [
-      "house_kitchen_in"
+      "house_kitchen_in",
+      "kitchen_rust_house"
     ],
     "x": 960,
     "y": 1190,

@@ -1,0 +1,67 @@
+<style>
+.kb-panel{width:100%;box-sizing:border-box;padding:8px 10px;font:15px/1.35 system-ui,sans-serif}
+.kb-panel .kb-mode{padding:4px;font-size:13px;font-weight:650;letter-spacing:.04em}
+.kb-panel .kb-mode.real{background:#ffcf74;color:#382100;padding:4px}
+.kb-panel button{display:flex;align-items:center;justify-content:space-between;width:100%;background:#006c62;color:white;padding:13px 15px;border:0;border-radius:10px;font:600 17px system-ui;cursor:pointer;margin:10px 0}
+.kb-panel button:disabled{opacity:.55;cursor:default}
+.kb-panel button:active{background:#014941}
+.kb-panel .kb-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #8884}
+.kb-panel .kb-port{margin-left:auto;opacity:.85;font-size:12px}
+.kb-panel .kb-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#80888b;border:1px solid #8885}
+.kb-panel .kb-lit{background:#ffbc30;box-shadow:0 0 7px #ffbc3099}
+.kb-panel .kb-row b{min-width:28px;text-align:right;font-size:13px}
+.kb-panel .kb-note{font-size:13px;margin:7px 0 0;min-height:18px}
+</style>
+<div class="kb-panel">
+  <div class="kb-mode" ng-class="{real:k.real}" role="status">{{!k.online ? 'Pi nicht verbunden' : k.real ? (k.seconds===null ? 'HANDBETRIEB · 7 Relais' : 'PRÜFSTAND · Echte Relais · '+k.seconds+' s') : 'RACK 2 · USB-Rücklesung'}}</div>
+  <button type="button" ng-click="$event.stopPropagation(); press()" ng-disabled="!k.online" ng-attr-aria-busy="{{pending}}">
+    <span>Küchentaster</span><span>{{pending ? '…' : !k.online ? '—' : !k.real ? 'An Pi senden' : k.count ? 'Alle aus' : 'Alle ein'}}</span>
+  </button>
+  <div>
+    <div class="kb-row" ng-repeat="light in rows track by $index">
+      <span class="kb-dot" ng-class="{'kb-lit':k.online && light.on}"></span>
+      <span>{{light.name}}</span><span class="kb-port">P{{light.slot}} · DO{{light.channel}}</span>
+      <b>{{!k.online?'—':light.on?'EIN':'AUS'}}</b>
+    </div>
+    <div class="kb-note" style="font-weight:600">{{k.online ? k.rack : 'Warte auf den Pi'}}</div>
+    <div class="kb-note" role="status">{{!k.online ? 'Keine aktuellen USB-Werte' : ack || 'USB-Sollwerte · Kontakte nicht geprüft'}}</div>
+  </div>
+
+</div>
+<script>
+(function(scope){
+    let seen=0,requested=0;
+    // Dieselben sieben Zeilen behalten, auch während einer Anfrage oder Netzpause.
+    scope.rows=["Küche oben","Eck hinten","Dunstabzug Licht","Licht 4","Licht 5","Licht 6","Licht 7"]
+        .map((name,i)=>({name,slot:i<4?3:5,channel:i%4+1}));
+    scope.k={online:false};
+    scope.$watch("msg",function(m){
+        if(typeof m?.payload?.online!=="boolean") return;
+        if(!m.payload.online || scope.k.real!==m.payload.real) scope.ack="";
+        scope.k=m.payload;
+        if(scope.k.online) scope.rows=scope.k.lights;
+        if(scope.k.ack) {scope.ack=scope.k.ack;requested=0;}
+        scope.pending=false;
+        seen=Date.now();
+    });
+    scope.press=function(){
+        if(!scope.k.online || scope.pending || Date.now()-seen>2500) return;
+        scope.ack="";
+        scope.pending=true;
+        scope.send({payload:{action:"press",at:Date.now(),id:scope.k.id}});
+    };
+    function poll(){
+        if(Date.now()-seen>4500) scope.$evalAsync(()=>{scope.k={online:false};scope.pending=false;});
+        const now=Date.now();
+        const delay=scope.k.count>0 && scope.k.count<7 ? 180 : 850;
+        if(!document.hidden && now-requested>=delay) {
+            requested=now;
+            scope.send({payload:{action:"status",at:now}});
+        }
+    }
+    const timer=setInterval(poll,200);
+    document.addEventListener("visibilitychange",poll);
+    scope.$on("$destroy",()=>{clearInterval(timer);document.removeEventListener("visibilitychange",poll);});
+    poll();
+})(scope);
+</script>

@@ -1,0 +1,720 @@
+[
+  {
+    "id": "kitchen_rust_flow",
+    "type": "tab",
+    "label": "KÜCHE · Rust",
+    "disabled": false,
+    "info": "Ein gemeinsamer Rust-Kern auf Pi, Home-PC und Laptop. Doppelklick auf den türkisen Knoten öffnet den Quelltext. Eingänge werden gelesen, Relais simuliert. Der Küchentaster im Dashboard verwendet die USB-Rücklesung und den separaten Relaisprüfstand."
+  },
+  {
+    "id": "kitchen_rust_heading",
+    "type": "comment",
+    "z": "kitchen_rust_flow",
+    "name": "01   Küche  /  Simulation mit sieben Relais",
+    "info": "DI1 schaltet alle. Zwei kurze Tastendrücke innerhalb von 500 ms starten zwei Minuten Licht. DI2 meldet Bewegung ohne Schaltaktion. Die simulierten Relais sind keine Kontaktbestätigung.",
+    "x": 290,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "kitchen_rust_house",
+    "type": "link in",
+    "z": "kitchen_rust_flow",
+    "name": "Hauslicht · Ein und Aus übernehmen",
+    "links": [
+      "house_kitchen_out"
+    ],
+    "x": 75,
+    "y": 100,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_guide",
+    "type": "comment",
+    "z": "kitchen_rust_flow",
+    "name": "Hauslicht vom Home-PC",
+    "info": "Paralleler Empfang der zentralen AllLightsOn- und AllLightsOff-Befehle. Die Testknöpfe hier wirken ausschließlich in der Küchensimulation.",
+    "x": 295,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "kitchen_rust_0_ein",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Küche ein",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Küche ein",
+    "payloadType": "str",
+    "x": 180,
+    "y": 170,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_0_aus",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Küche aus",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Küche aus",
+    "payloadType": "str",
+    "x": 440,
+    "y": 170,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_1_ein",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Küche oben ein",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Küche oben ein",
+    "payloadType": "str",
+    "x": 180,
+    "y": 225,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_1_aus",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Küche oben aus",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Küche oben aus",
+    "payloadType": "str",
+    "x": 440,
+    "y": 225,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_2_ein",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Eck hinten ein",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Eck hinten ein",
+    "payloadType": "str",
+    "x": 180,
+    "y": 280,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_2_aus",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Eck hinten aus",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Eck hinten aus",
+    "payloadType": "str",
+    "x": 440,
+    "y": 280,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_3_ein",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Dunstabzug Licht ein",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Dunstabzug Licht ein",
+    "payloadType": "str",
+    "x": 180,
+    "y": 335,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_3_aus",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Dunstabzug Licht aus",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Dunstabzug Licht aus",
+    "payloadType": "str",
+    "x": 440,
+    "y": 335,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_4_ein",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Licht 4 ein",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Licht 4 ein",
+    "payloadType": "str",
+    "x": 180,
+    "y": 390,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_4_aus",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Licht 4 aus",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Licht 4 aus",
+    "payloadType": "str",
+    "x": 440,
+    "y": 390,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_5_ein",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Licht 5 ein",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Licht 5 ein",
+    "payloadType": "str",
+    "x": 180,
+    "y": 445,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_5_aus",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Licht 5 aus",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Licht 5 aus",
+    "payloadType": "str",
+    "x": 440,
+    "y": 445,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_6_ein",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Licht 6 ein",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Licht 6 ein",
+    "payloadType": "str",
+    "x": 180,
+    "y": 500,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_6_aus",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Licht 6 aus",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Licht 6 aus",
+    "payloadType": "str",
+    "x": 440,
+    "y": 500,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_7_ein",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Licht 7 ein",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Licht 7 ein",
+    "payloadType": "str",
+    "x": 180,
+    "y": 555,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_7_aus",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Licht 7 aus",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Licht 7 aus",
+    "payloadType": "str",
+    "x": 440,
+    "y": 555,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_scenes",
+    "type": "comment",
+    "z": "kitchen_rust_flow",
+    "name": "02   Szenen  /  ohne Dimmen",
+    "info": "Kochen verwendet die ersten drei Kreise. Abend verwendet Eck hinten. Für eigene Kombinationen den Text der Szene ändern. Die sieben Stellen entsprechen den Lichtkreisen 1 bis 7.",
+    "x": 215,
+    "y": 620,
+    "wires": []
+  },
+  {
+    "id": "kitchen_rust_cook",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Kochen · 1 + 2 + 3",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Kochen",
+    "payloadType": "str",
+    "x": 180,
+    "y": 675,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_evening",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Abend · 2",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Abend",
+    "payloadType": "str",
+    "x": 440,
+    "y": 675,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_custom",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Eigene Szene · 1 + 3",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Szene 1010000",
+    "payloadType": "str",
+    "x": 180,
+    "y": 735,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_status",
+    "type": "inject",
+    "z": "kitchen_rust_flow",
+    "name": "Status lesen",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Status",
+    "payloadType": "str",
+    "x": 440,
+    "y": 735,
+    "wires": [
+      [
+        "kitchen_rust_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_source",
+    "type": "comment",
+    "z": "kitchen_rust_flow",
+    "name": "03   Rust-Quellen per Doppelklick",
+    "info": "Auf dem Laptop und Pi unter ~/RASPI_KITCHEN_CENTER/src, auf dem Home-PC unter ~/Projekte/RASPI_KITCHEN_CENTER/src. Der Knoten zeigt die Home-PC-Kopie und markiert das letzte Ereignis.",
+    "x": 840,
+    "y": 245,
+    "wires": []
+  },
+  {
+    "id": "kitchen_rust_pi",
+    "type": "kitchen-rust",
+    "z": "kitchen_rust_flow",
+    "name": "Küche · Rust & Eaton",
+    "x": 830,
+    "y": 365,
+    "wires": [
+      [
+        "kitchen_rust_state",
+        "kitchen_rust_signals"
+      ],
+      [
+        "kitchen_rust_motion",
+        "kitchen_rust_di2"
+      ],
+      [
+        "kitchen_rust_button",
+        "kitchen_rust_di1"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rust_state",
+    "type": "debug",
+    "z": "kitchen_rust_flow",
+    "name": "Status · sieben Sollwerte",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "payload.soll",
+    "statusType": "msg",
+    "x": 1180,
+    "y": 290,
+    "wires": []
+  },
+  {
+    "id": "kitchen_rust_signals",
+    "type": "link out",
+    "z": "kitchen_rust_flow",
+    "name": "Küche · Status · sieben Sollwerte",
+    "mode": "link",
+    "links": [],
+    "x": 1015,
+    "y": 325,
+    "wires": []
+  },
+  {
+    "id": "kitchen_rust_motion",
+    "type": "debug",
+    "z": "kitchen_rust_flow",
+    "name": "DI2 · Bewegung",
+    "active": true,
+    "tosidebar": false,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "payload",
+    "statusType": "msg",
+    "x": 1180,
+    "y": 385,
+    "wires": []
+  },
+  {
+    "id": "kitchen_rust_di2",
+    "type": "link out",
+    "z": "kitchen_rust_flow",
+    "name": "Küche · DI2 · Bewegung",
+    "mode": "link",
+    "links": [],
+    "x": 1015,
+    "y": 420,
+    "wires": []
+  },
+  {
+    "id": "kitchen_rust_button",
+    "type": "debug",
+    "z": "kitchen_rust_flow",
+    "name": "DI1 · Taster",
+    "active": true,
+    "tosidebar": false,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "payload",
+    "statusType": "msg",
+    "x": 1180,
+    "y": 480,
+    "wires": []
+  },
+  {
+    "id": "kitchen_rust_di1",
+    "type": "link out",
+    "z": "kitchen_rust_flow",
+    "name": "Küche · DI1 · Taster",
+    "mode": "link",
+    "links": [],
+    "x": 1015,
+    "y": 515,
+    "wires": []
+  },
+  {
+    "id": "kitchen_rust_notes",
+    "type": "comment",
+    "z": "kitchen_rust_flow",
+    "name": "04   Signale an weitere Flows weitergeben",
+    "info": "Über die drei Link-Ausgänge stehen Status, Melder und Taster zur Verfügung. null bedeutet unbekannt. Im Status zählen druecke und bewegungen auch kurze Impulse. Platz 3 schaltet 1–4, Platz 5 schaltet 5–7. Platz 4 ist kein Relaismodul.",
+    "x": 1050,
+    "y": 610,
+    "wires": []
+  },
+  {
+    "id": "kitchen_relay_ui",
+    "type": "ui_template",
+    "z": "kitchen_rust_flow",
+    "name": "Küchentaster und 7 Relais",
+    "group": "kitchen_relay_group",
+    "order": 1,
+    "width": 6,
+    "height": 9,
+    "format": {
+      "$flowSource": "flows/kuche-rust--kitchen_rust_flow/templates/relay-button.html"
+    },
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": false,
+    "templateScope": "local",
+    "className": "",
+    "x": 220,
+    "y": 845,
+    "wires": [
+      [
+        "kitchen_relay_pi"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_relay_pi",
+    "type": "kitchen-button",
+    "home": true,
+    "z": "kitchen_rust_flow",
+    "name": "Pi · sieben Lichtkreise",
+    "x": 580,
+    "y": 845,
+    "wires": [
+      [
+        "kitchen_relay_ui"
+      ]
+    ]
+  }
+]

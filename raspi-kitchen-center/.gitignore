@@ -1,0 +1,7 @@
+/target/
+/.build/
+*.img
+*.xz
+*.part
+/known_hosts*
+/installation/user-data

@@ -1,0 +1,10 @@
+[package]
+name = "xn300-usb"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+xn300 = { path = "../xn300" }
+serialport = { version = "4.8", default-features = false }
+serde_json = "1"

@@ -1,0 +1,20 @@
+[package]
+name = "raspi-kitchen-center"
+version = "0.7.2"
+edition = "2024"
+publish = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[dependencies]
+xn300-usb = { path = "treiber/rust/xn300-usb" }
+serde_json = "1"
+
+[workspace]
+members = ["treiber/rust/xn300", "treiber/rust/xn300-usb"]
+default-members = ["."]

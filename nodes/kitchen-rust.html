@@ -1,0 +1,87 @@
+<script type="text/javascript">
+RED.nodes.registerType("kitchen-rust",{
+    category:"function",color:"#93c9c4",icon:"font-awesome/fa-lightbulb-o",
+    defaults:{name:{value:"Küche · Rust & Eaton"}},
+    inputs:1,outputs:3,outputLabels:["Status und Sollwerte","Bewegungsmelder DI2","Taster DI1"],
+    label:function(){return this.name||"Küche · Rust & Eaton";},
+    oneditprepare:function(){
+        const base="kitchen-rust/"+encodeURIComponent(this.id)+"/";
+        const file=$("#kr-file"), code=$("#kr-code"), path=$("#kr-path"), box=$("#kr-state");
+        let current=0, lines=[], loading=false;
+        function marker(number) {
+            if (number===current) return;
+            lines[current-1]?.classList.remove("kr-active");
+            current=number;
+            const line=lines[number-1];
+            if (!line) return;
+            line.classList.add("kr-active");
+            if ($("#kr-follow").is(":checked")) code.scrollTop(line.offsetTop-code.height()/2);
+        }
+        async function refresh(){
+            if (loading || !box[0].isConnected) return;
+            loading=true;
+            try {
+                const state=await $.getJSON(base+"status");
+                const di=v=>v===null?"–":v?"Ein":"Aus";
+                if (!state.online) {
+                    box.text("Pi offline · Eingänge unbekannt");
+                    marker(0);
+                    return;
+                }
+                box.text("Pi "+state.weg+" · "+state.modus+"\n"+state.rack+
+                    "\nDI1 Taster "+di(state.di1)+"   ·   DI2 Bewegung "+di(state.di2)+
+                    "\nSoll  "+state.soll.map(v=>v?"●":"○").join("  ")+
+                    "   ·   "+(state.ereignis||"Bereit")+(state.zeile?" · licht.rs "+state.zeile:""));
+                marker(file.val()==="licht.rs"?state.zeile:0);
+            } catch {box.text("Status nicht verfügbar");marker(0);}
+            finally {loading=false;}
+        }
+        async function show(){
+            const selected=file.val();
+            code.empty();
+            current=0;
+            lines=[];
+            try {
+                const data=await $.getJSON(base+selected);
+                if(file.val()!==selected) return;
+                path.text(data.path);
+                lines=data.text.split("\n").map((text,index)=>{
+                    const line=document.createElement("div");
+                    line.textContent=String(index+1).padStart(4)+"   "+text;
+                    return line;
+                });
+                code[0].append(...lines);
+                refresh();
+            } catch {path.text("Quelldatei nicht verfügbar");}
+        }
+        file.on("change",show);
+        $("#kr-follow").on("change",()=>{marker(0);refresh();});
+        show();
+        this.kitchenTimer=setInterval(refresh,1000);
+    },
+    oneditsave:function(){clearInterval(this.kitchenTimer);},
+    oneditcancel:function(){clearInterval(this.kitchenTimer);},
+    oneditdelete:function(){clearInterval(this.kitchenTimer);}
+});
+</script>
+<script type="text/html" data-template-name="kitchen-rust">
+<style>
+#kr-state{background:#123a40;color:#effffd;padding:12px 15px;border-radius:6px;white-space:pre-wrap;line-height:1.55}
+#kr-path{font:12px monospace;overflow-wrap:anywhere;margin:8px 0}
+#kr-code{position:relative;overflow:auto;white-space:pre;font:13px/1.6 monospace;height:44vh;background:#142236;color:#e3edf8;border-radius:5px;padding:8px 0}
+#kr-code div{min-width:100%;width:max-content}
+#kr-code .kr-active{background:#ffd380;color:#182b36;font-weight:bold}
+</style>
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name"></div>
+<div class="form-row" id="kr-state">Verbindung wird geprüft …</div>
+<div><select id="kr-file" style="width:47%"><option value="licht.rs">Licht und Taster</option><option value="eaton.rs">Eaton</option><option value="verbindung.rs">Verbindung</option><option value="main.rs">Hauptprogramm</option></select>
+<label style="width:auto;margin-left:10px"><input type="checkbox" id="kr-follow" style="width:auto" checked> Ereignis folgen</label></div>
+<div id="kr-path"></div>
+<div id="kr-code"></div>
+<p>Orange markiert das letzte Ereignis in licht.rs. Die Steuerung läuft weiter. Die Anzeige ist schreibgeschützt.</p>
+</script>
+<script type="text/html" data-help-name="kitchen-rust">
+<p>Der Pi verarbeitet Taster und Bewegungsmelder eigenständig. Die sieben Relais werden simuliert. Ein Strich bedeutet fehlende Eingangsdaten.</p>
+<p>Über msg.payload kommen „Küche ein“, „Alles aus“, „Küche oben ein“, „Eck hinten aus“, „Dunstabzug Licht ein“, „Licht 4 ein“ bis „Licht 7 aus“, „Kochen“, „Abend“ oder „Szene 1010000“. Eine Szene kann auch aus sieben Wahrheitswerten bestehen.</p>
+<p>Die drei Ausgänge liefern Status, DI2 und DI1. Die Eingänge liefern bei Verbindungsverlust null. Für kurze Impulse stehen zusätzlich die Zähler bewegungen und druecke im Status. Die Verbindung wiederholt keine Befehle.</p>
+</script>

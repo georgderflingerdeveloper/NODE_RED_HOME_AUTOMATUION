@@ -1,0 +1,12 @@
+{
+    "name": "kitchen-laptop",
+    "version": "0.7.0",
+    "private": true,
+    "scripts": {
+        "test": "node --test kitchen-button.test.cjs",
+        "flow:export": "node tools/flow-source/export.mjs",
+        "flow:import": "node tools/flow-source/import.mjs --write",
+        "flow:check": "node tools/flow-source/validate.mjs",
+        "flow:roundtrip": "node tools/flow-source/roundtrip.mjs"
+    }
+}

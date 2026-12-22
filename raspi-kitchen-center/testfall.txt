@@ -1,0 +1,20 @@
+DI 0 00
+DI 10 01
+DI 30 01
+DI 20 11
+DI 30 11
+DI 90 01
+DI 30 01
+DI 90 11
+DI 30 11
+DI 120000 00
+Kochen
+Dimmen 20%
+Küche aus
+Küche oben ein
+Eck hinten ein
+Dunstabzug Licht ein
+Licht 7 ein
+Szene 1000101
+Alles ein
+Alles aus

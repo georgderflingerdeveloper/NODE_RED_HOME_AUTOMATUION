@@ -1,0 +1,13 @@
+<script type="text/javascript">
+RED.nodes.registerType("kitchen-button",{
+    category:"function",color:"#80CBC4",defaults:{name:{value:"Küchentaster · Pi"},home:{value:false}},
+    inputs:1,outputs:1,icon:"bridge.svg",label:function(){return this.name;}
+});
+</script>
+<script type="text/html" data-template-name="kitchen-button">
+<label for="node-input-name">Name</label> <input type="text" id="node-input-name">
+<input type="checkbox" id="node-input-home"> Home-PC über Pi-Brücke
+</script>
+<script type="text/html" data-help-name="kitchen-button">
+<p>Der Laptop-Taster schaltet alle sieben Lichtkreise gemeinsam. Der Pi bestätigt jeden Druck und entscheidet anhand der aktuellen Freigabe. Echte Ausgänge sind nur im getrennten, vor Ort bestätigten Prüfstand möglich. Keine Wiederholung bei Ausfall.</p>
+</script>

@@ -1,0 +1,35 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=RASPI_KITCHEN_CENTER (Rust) – Eaton-Eingänge und sieben Küchenrelais
+
+[Service]
+Type=notify
+NotifyAccess=main
+TimeoutStartSec=60s
+TimeoutStopSec=18s
+WatchdogSec=30s
+WatchdogSignal=SIGKILL
+ExecStop=/bin/sh -ec 'echo "Handbetrieb beenden" | /usr/local/bin/raspi-kitchen-center --bruecke | grep -q true'
+ExecStart=/usr/local/bin/raspi-kitchen-center --dienst
+Restart=always
+RestartSec=3s
+RestartSteps=4
+RestartMaxDelaySec=30s
+DynamicUser=yes
+RuntimeDirectory=raspi-kitchen-center
+NoNewPrivileges=yes
+Group=georg
+SupplementaryGroups=dialout
+RuntimeDirectoryMode=0750
+UMask=0007
+DevicePolicy=closed
+DeviceAllow=char-ttyACM rw
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target
