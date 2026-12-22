@@ -149,6 +149,7 @@ const files = [
   "home-automation-credential-vault-core.cjs",
   "home-automation-credential-vault.js",
   "home-automation-credential-vault.html",
+  "dashboard-availability.cjs",
   "home-automation-project-info-core.cjs",
   "home-automation-project-info.js",
   "home-automation-project-info.html"

@@ -1,0 +1,369 @@
+#!/usr/bin/python -B
+# -*- coding: utf-8 -*-
+"""PIEAST. Nur DO15 der ersten Karte überwacht den Lichtprozess."""
+from __future__ import print_function
+import binascii
+import errno
+import fcntl
+import glob
+import json
+import os
+import select
+import signal
+import struct
+import subprocess
+import sys
+import syslog
+import time
+
+RAM = '/home/pi/ha/ramdisk'
+LOCK = '/run/pieast-light-watch.lock'
+STATE = '/run/pieast-light/status.json'
+GUARD = '/var/lib/pieast-light/reboot'
+SERIAL = '345764'
+MON = '/sys/kernel/debug/usb/usbmon'
+STABLE = 600
+MONO = '/usr/bin/mono-sgen'
+# Paketstand auf PIEAST, mit direkter SD-Lesung verglichen.
+MONO_SHA = 'aa6136638ec866da2434b6b8e828bfda860377e9cd8238d94782265c8bdd8ce7'
+
+
+def log(message):
+    syslog.syslog(syslog.LOG_NOTICE, message)
+
+
+def read(path):
+    with open(path) as stream:
+        return stream.read().strip()
+
+
+def uptime():
+    return float(read('/proc/uptime').split()[0])
+
+
+def card():
+    for path in glob.glob('/sys/bus/usb/devices/*'):
+        try:
+            if (read(path + '/idVendor') == '06c2' and read(path + '/idProduct') == '0044'
+                    and read(path + '/serial') == SERIAL):
+                return int(read(path + '/busnum')), int(read(path + '/devnum'))
+        except (IOError, ValueError):
+            continue
+
+
+def prepare_monitor():
+    if not os.path.isdir(MON):
+        subprocess.check_call(['/sbin/modprobe', 'usbmon'])
+        if subprocess.call(['/bin/mountpoint', '-q', '/sys/kernel/debug']):
+            subprocess.check_call(['/bin/mount', '-t', 'debugfs', 'debugfs', '/sys/kernel/debug'])
+
+
+def heartbeat(device, seconds):
+    bus, number = device
+    prefix = (' C Ii:%d:%03d:1 0:8 4 = ' % (bus, number)).encode('ascii')
+    fd = os.open('%s/%du' % (MON, bus), os.O_RDONLY | os.O_NONBLOCK)
+    previous = None
+    end = os.times()[4] + seconds
+    try:
+        while os.times()[4] < end:
+            if not select.select([fd], [], [], max(0, end - os.times()[4]))[0]:
+                continue
+            try:
+                line = os.read(fd, 4096)
+            except OSError as error:
+                if error.errno == errno.EAGAIN:
+                    continue
+                raise
+            # Auf dem alten Pi nur die Eingangsmeldungen dieser Karte zerlegen.
+            if prefix not in line:
+                continue
+            raw = line.split(prefix, 1)[1].strip()
+            if len(raw) != 8:
+                continue
+            level = bool(struct.unpack('<HH', binascii.unhexlify(raw))[1] & 0x8000)
+            if previous is not None and level != previous:
+                return True
+            previous = level
+        return False
+    finally:
+        os.close(fd)
+
+
+def light_processes():
+    result = []
+    for path in glob.glob('/proc/[0-9]*'):
+        try:
+            args = read(path + '/cmdline').split('\0')
+            if (len(args) >= 2 and os.path.basename(args[0]) in ('mono', 'mono-sgen')
+                    and os.path.realpath(path + '/cwd') == RAM
+                    and os.path.basename(args[1]) == 'light.exe'):
+                result.append((int(os.path.basename(path)), int(read(path + '/stat').split()[21])))
+        except (IOError, OSError, IndexError, ValueError):
+            continue
+    return sorted(result)
+
+
+def state():
+    try:
+        return json.loads(read(STATE))
+    except IOError as error:
+        if error.errno != errno.ENOENT:
+            raise
+        return {}
+
+
+def report(code, attempts=0, reason='', since=0):
+    data = dict(code=code, attempts=attempts, reason=reason, checked=uptime(), since=since)
+    with open(STATE + '.new', 'w') as stream:
+        json.dump(data, stream)
+    os.chmod(STATE + '.new', 0o644)
+    os.rename(STATE + '.new', STATE)
+
+
+def healthy(previous):
+    now = uptime()
+    continuous = previous.get('code') == 'ok' and 0 <= now - previous['checked'] < 150
+    since = previous['since'] if continuous else now
+    attempts = previous.get('attempts', 0)
+    if now - since >= STABLE:
+        attempts = 0
+        if os.path.exists(GUARD):
+            os.unlink(GUARD)
+            log('DO15 seit zehn Minuten stabil, Reboot wieder freigegeben')
+    if not continuous:
+        log('Karte 345764 meldet DO15-Wechsel, light.exe bestaetigt')
+    report('ok', attempts, since=since)
+
+
+def check_mono_cache():
+    # Nur nach einem Prozessausfall und nur bei bekannter, intakter SD-Kopie.
+    import hashlib
+    cached = subprocess.check_output(['/usr/bin/sha256sum', MONO]).split()[0].decode('ascii')
+    if cached == MONO_SHA:
+        return
+    with open(os.devnull, 'wb') as quiet:
+        data = subprocess.check_output(['/bin/dd', 'if='+MONO, 'iflag=direct', 'bs=64K'], stderr=quiet)
+        if hashlib.sha256(data).hexdigest() != MONO_SHA:
+            log('Mono-Version oder SD-Lesung abweichend, kein Cache-Eingriff')
+            return
+        subprocess.check_call(['/bin/dd', 'if='+MONO, 'of=/dev/null', 'iflag=nocache', 'count=0'], stderr=quiet)
+    fresh = subprocess.check_output(['/usr/bin/sha256sum', MONO]).split()[0].decode('ascii')
+    log('Mono nach Cache-Abweichung neu gelesen, Referenz bestaetigt=%s' % (fresh == MONO_SHA))
+
+
+def start():
+    if light_processes():
+        return None
+    with open('/dev/console', 'rb') as console:
+        logfile = os.path.join(RAM, 'lightlog.txt')
+        if os.path.exists(logfile):
+            os.rename(logfile, logfile + '.vor-neustart')
+        fd = os.open(logfile, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        with os.fdopen(fd, 'wb') as output:
+            child = subprocess.Popen(['/usr/bin/mono', 'light.exe'], cwd=RAM,
+                                     stdin=console, stdout=output, stderr=output,
+                                     preexec_fn=os.setsid, close_fds=True)
+    log('Start von light.exe angefordert, PID %d' % child.pid)
+    return child
+
+
+def stop(before):
+    pid = before[0][0]
+    for sig, duration in [(signal.SIGTERM, 5), (signal.SIGKILL, 2)]:
+        # PID und Startzeit gemeinsam prüfen, auch vor dem zweiten Signal.
+        if light_processes() != before:
+            return
+        try:
+            os.kill(pid, sig)
+        except OSError as error:
+            if error.errno != errno.ESRCH:
+                raise
+        for unused in range(duration * 2):
+            time.sleep(0.5)
+            if light_processes() != before:
+                return
+
+
+def confirm(child):
+    if child is None:
+        return 'changed'
+    # Der erste Wechsel beim Initialisieren der Ausgänge zählt nicht.
+    time.sleep(3)
+    for unused in range(6):
+        result = child.poll()
+        if result is not None:
+            log('PID %d beendet, Status %d' % (child.pid, result))
+            return 'exit'
+        device = card()
+        if device is None:
+            time.sleep(2)
+            continue
+        prepare_monitor()
+        if (heartbeat(device, 2) and heartbeat(device, 2) and card() == device
+                and child.poll() is None):
+            return 'ok'
+    return 'missing' if card() is None else 'silent'
+
+
+def escalate(reason):
+    # Der Merker überlebt den Neustart. Ohne dauerhafte Sperre kein Reboot.
+    try:
+        fd = os.open(GUARD, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, 'w') as stream:
+            stream.write(read('/proc/sys/kernel/random/boot_id') + ' ' + reason + '\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        directory = os.open(os.path.dirname(GUARD), os.O_DIRECTORY | os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    except (OSError, IOError) as error:
+        log('Kein weiterer Reboot, Sperre aktiv oder nicht sicherbar, errno=%s' % error.errno)
+        report('manual', 2, reason)
+        return
+    report('reboot', 2, reason)
+    log('Zwei Lichtstarts ohne Bestaetigung (%s), geordneter Neustart von PIEAST' % reason)
+    # Der Protokollleser überträgt den Grund vor dem Herunterfahren.
+    time.sleep(3)
+    try:
+        subprocess.check_call(['/sbin/shutdown', '-r', 'now'])
+    except (OSError, subprocess.CalledProcessError) as error:
+        log('Systemneustart fehlgeschlagen: %s' % error)
+        report('manual', 2, reason)
+
+
+def recover(before, previous, reason):
+    attempts = previous.get('attempts', 0)
+    if previous.get('code') in ('manual', 'reboot'):
+        return
+    while attempts < 2:
+        if len(before) > 1 or light_processes() != before:
+            return
+        attempts += 1
+        report('retry', attempts, reason)
+        log('Lichtstart %d von 2, Grund %s' % (attempts, reason))
+        if before:
+            stop(before)
+            remaining = light_processes()
+            if remaining:
+                if remaining != before:
+                    return
+                reason = 'blocked'
+                continue
+        if attempts == 1:
+            try:
+                check_mono_cache()
+            except (OSError, IOError, subprocess.CalledProcessError, ImportError) as error:
+                log('Mono-Vergleich nicht moeglich: %s' % error)
+        try:
+            child = start()
+        except (OSError, IOError) as error:
+            log('Startfehler: %s' % error)
+            child = None
+            reason = 'start'
+        else:
+            reason = confirm(child)
+        if reason == 'ok':
+            healthy({'attempts': attempts})
+            return
+        if reason == 'changed':
+            return
+        if child is not None:
+            child.poll()
+        before = light_processes()
+        if before and (child is None or len(before) != 1 or before[0][0] != child.pid):
+            return
+        if before and reason == 'missing':
+            report('missing', attempts, reason)
+            return
+        if attempts < 2:
+            time.sleep(2)
+    if light_processes() == before:
+        escalate(reason)
+
+
+def check(probe=False):
+    if not probe and uptime() < 90:
+        return 0
+    before = light_processes()
+    previous = {} if probe else state()
+    if not before:
+        if probe:
+            print('light.exe fehlt')
+            return 1
+        recover(before, previous, 'absent')
+        return 0
+    if len(before) != 1:
+        if not probe:
+            report('duplicate')
+        print('Mehrere Lichtprozesse')
+        return 1 if probe else 0
+    device = card()
+    if device is None:
+        if probe:
+            print('Karte fehlt')
+            return 1
+        # Eine getrennte Karte lässt sich nicht durch Prozessstarts ersetzen.
+        if previous.get('code') not in ('manual', 'reboot'):
+            report('missing', previous.get('attempts', 0), 'missing')
+        return 0
+    prepare_monitor()
+    for window in (3, 10):
+        changing = heartbeat(device, window)
+        if card() != device or light_processes() != before:
+            if probe:
+                print('Karte oder Prozess gewechselt')
+                return 1
+            if not light_processes():
+                recover([], previous, 'absent')
+            return 0
+        if changing:
+            if probe:
+                print('DO15 wechselt auf Karte ' + SERIAL)
+            else:
+                healthy(previous)
+            return 0
+    if probe:
+        print('Kein Wechsel an DO15')
+        return 1
+    recover(before, previous, 'silent')
+    return 0
+
+
+def main():
+    syslog.openlog('pieast-light-watch')
+    mode = sys.argv[1:]
+    if mode == ['--probe']:
+        return check(probe=True)
+    if mode not in ([], ['--boot']):
+        raise ValueError('Unbekannter Aufruf')
+    with os.fdopen(os.open(LOCK, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o644), 'a') as lock:
+        options = fcntl.LOCK_EX if mode else fcntl.LOCK_EX | fcntl.LOCK_NB
+        try:
+            fcntl.flock(lock, options)
+        except IOError as error:
+            if error.errno in (errno.EAGAIN, errno.EACCES) and not mode:
+                return 0
+            raise
+        folder = os.path.dirname(STATE)
+        if not os.path.exists(folder):
+            os.mkdir(folder, 0o755)
+            os.chmod(folder, 0o755)
+        info = os.lstat(folder)
+        if info.st_uid != 0 or info.st_mode & 0o022 or os.path.islink(folder):
+            raise RuntimeError('Unsicheres Statusverzeichnis')
+        if mode:
+            if not light_processes():
+                report('boot', reason='guarded' if os.path.exists(GUARD) else '')
+                start()
+            return 0
+        return check()
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except Exception as error:
+        syslog.syslog(syslog.LOG_ERR, str(error))
+        raise

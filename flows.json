@@ -16880,5 +16880,25 @@
         "wires": [
             []
         ]
+    },
+    {
+        "id": "gh_availability",
+        "type": "ui_template",
+        "z": "system_dashboard_flow",
+        "group": "",
+        "name": "Datenverfügbarkeit der Dashboard-Gruppen",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "format": "<style>\n  #nr-dashboard > .gh-pieast-watch {\n    flex:none; order:-1; max-height:22vh; overflow:auto; box-sizing:border-box;\n    padding:8px 14px; background:#602417; color:#fff6ee; border-bottom:2px solid #f4a16d;\n    font:500 15px/1.35 system-ui,sans-serif; overflow-wrap:anywhere;\n  }\n  .gh-pieast-watch strong {font-weight:700}\n  .gh-pieast-watch small {display:block; font-size:13px; color:#ffdac5}\n</style>\n<script>\n(function() {\n  'use strict';\n  window.ghAvailabilityCleanup?.();\n  let timer, pending, disposed=false;\n  const clock=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'medium'});\n  let banner;\n  function showLightFailure(watch) {\n    if (!watch || watch.code==='ok') {\n      banner?.remove();\n      banner=null;\n      return;\n    }\n    // Ein normaler Systemstart benötigt etwas Zeit bis zur ersten USB-Probe.\n    if (watch.code==='boot' && !banner) return;\n    if (!banner) {\n      banner=document.createElement('aside');\n      banner.className='gh-pieast-watch';\n      banner.setAttribute('role','status');\n      const title=document.createElement('strong');\n      title.textContent='Wohnzimmer Ost · PIEAST · ';\n      banner.append(title,document.createElement('span'),document.createElement('small'));\n      document.body.append(banner);\n    }\n    const message=banner.querySelector('span');\n    if (message.textContent!==watch.message) message.textContent=watch.message;\n    const note=banner.querySelector('small');\n    const last=watch.lastOk ? 'Letztes Lebenszeichen an Karte 1 am '+clock.format(new Date(watch.lastOk)) :\n      'Noch kein bestätigtes Lebenszeichen an Karte 1';\n    if (note.textContent!==last) note.textContent=last;\n  }\n  async function refresh() {\n    if (disposed || pending || document.hidden) return;\n    clearTimeout(timer);\n    pending=new AbortController();\n    const timeout=setTimeout(()=>pending?.abort(),6000);\n    try {\n      const response=await fetch('/home-automation/dashboard-availability',{cache:'no-store',signal:pending.signal});\n      if (!response.ok) return;\n      const result=await response.json();\n      if (!disposed) showLightFailure(result.pieastWatch);\n    } catch { /* Bei Verbindungsverlust den letzten Hinweis stehen lassen. */ }\n    finally {\n      clearTimeout(timeout);\n      pending=null;\n      if (!disposed) timer=setTimeout(refresh,10000);\n    }\n  }\n  document.addEventListener('visibilitychange',refresh);\n  window.ghAvailabilityCleanup=()=>{\n    disposed=true;\n    pending?.abort();\n    clearTimeout(timer);\n    banner?.remove();\n    document.removeEventListener('visibilitychange',refresh);\n  };\n  refresh();\n})();\n</script>\n",
+        "storeOutMessages": false,
+        "fwdInMessages": false,
+        "resendOnRefresh": false,
+        "templateScope": "global",
+        "x": 820,
+        "y": 990,
+        "wires": [
+            []
+        ]
     }
 ]

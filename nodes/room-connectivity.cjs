@@ -2,6 +2,7 @@
 const {execFile} = require('node:child_process');
 const {promisify} = require('node:util');
 const io = require('./living-room-io.cjs');
+const availability = require('./dashboard-availability.cjs');
 const {kidHardware} = require('./light-output-http.cjs');
 const run = promisify(execFile);
 const hosts = {east:['PIEAST','104'], west:['PIWEST','105'], ante:['PIANTE','125'],
@@ -27,6 +28,13 @@ async function legacy(room) {
         app?.listening ? check('up',name+' hält den UDP-Empfang auf Port 10000 offen.') :
         check('down',name+' hat keinen aktiven Befehlsempfänger auf Port 10000.');
     if (!sample) return {host,application,io:check('unknown','USB-Karten konnten nicht gelesen werden.')};
+    if (room==='east') {
+        const watch = await availability.readLightWatch();
+        // Auch mit offenem UDP-Port können die Ausgänge eingefroren sein.
+        if (['manual','duplicate','retry','reboot','missing'].includes(watch?.code)) {
+            return {host,application,io:check('error',watch.message)};
+        }
+    }
     const missing = boards[room].filter(serial => !sample.cards[serial] || !app?.attached?.includes(serial));
     const hardware = missing.length ? check('down','USB-Rückmeldung oder Kartenverbindung der Anwendung fehlt für '+missing.join(', ')+'.') :
         check('up','USB-Karten '+boards[room].join(', ')+' sind in der Anwendung geöffnet und liefern aktuelle Daten.',

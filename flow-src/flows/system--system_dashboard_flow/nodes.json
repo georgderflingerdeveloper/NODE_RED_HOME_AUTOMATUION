@@ -398,5 +398,27 @@
     "wires": [
       []
     ]
+  },
+  {
+    "id": "gh_availability",
+    "type": "ui_template",
+    "z": "system_dashboard_flow",
+    "group": "",
+    "name": "Datenverfügbarkeit der Dashboard-Gruppen",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "format": {
+      "$flowSource": "flows/system--system_dashboard_flow/templates/dashboard-availability.html"
+    },
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": false,
+    "templateScope": "global",
+    "x": 820,
+    "y": 990,
+    "wires": [
+      []
+    ]
   }
 ]

@@ -68,3 +68,20 @@ test('Wallbox unterscheidet Stecker, Pause, Störung und abgelaufene Messung',()
     scope.sample.observed_at=new Date(Date.now()-91000).toISOString();
     assert.equal(scope.plug(),'unknown');
 });
+
+test('PIEAST zeigt bei eingefrorenem Signal auch mit offener USB-Karte einen Fehler',async t=>{
+    const availability=(await import('../nodes/dashboard-availability.cjs')).default;
+    t.mock.method(io,'sampleController',async()=>({
+        cards:{[io.first]:{until:Date.now()+10000},[io.second]:{until:Date.now()+10000}},
+        application:{listening:true,attached:[io.first,io.second]}
+    }));
+    let code='manual';
+    t.mock.method(availability,'readLightWatch',async()=>({code,message:'Bitte PIEAST manuell neu starten.'}));
+    const broken=await service().read('east');
+    assert.equal(broken.checks.host.state,'up');
+    assert.equal(broken.checks.io.state,'error');
+    assert.match(broken.checks.io.detail,/manuell/);
+    assert.equal(broken.remainingMs,0);
+    code='ok';
+    assert.ok((await service().read('east')).remainingMs>0);
+});

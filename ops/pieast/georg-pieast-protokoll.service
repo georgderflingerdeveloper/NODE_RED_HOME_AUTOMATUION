@@ -1,0 +1,15 @@
+[Unit]
+Description=PIEAST Licht- und Systemprotokolle lokal sichern
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -B %h/.local/lib/georg-pieast-protokoll/sichern.py
+Restart=always
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+Nice=10
+TimeoutStopSec=5
+
+[Install]
+WantedBy=default.target

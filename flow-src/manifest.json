@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "flowFile": "flows.json",
-  "flowSha256": "522f47e273367191f732e76d3c97fea499bf84828954e71b9775acf7ce1e2a49",
+  "flowSha256": "dfa54ef326c063d953b37747eae6dd51606cdb2f9e39a1115e6284c7adde3d01",
   "formatting": {
     "indent": 4,
     "trailingNewline": false
@@ -882,7 +882,8 @@
     "kitchen_relay_pi",
     "kitchen_rack_zentral",
     "kitchen_rack_power",
-    "kitchen_racks_ui"
+    "kitchen_racks_ui",
+    "gh_availability"
   ],
   "nodeFiles": {
     "7fa0f8f.5a71708": "configuration/nodes.json",
@@ -1679,6 +1680,7 @@
     "system_node_red_restart_out": "flows/system--system_dashboard_flow/nodes.json",
     "system_dashboard_menu_search": "flows/system--system_dashboard_flow/nodes.json",
     "gh_mobile_layout": "flows/system--system_dashboard_flow/nodes.json",
+    "gh_availability": "flows/system--system_dashboard_flow/nodes.json",
     "system_scan_schedule": "flows/system-netzwerk-scan--system_network_flow/nodes.json",
     "system_local_ip_exec": "flows/system-netzwerk-scan--system_network_flow/nodes.json",
     "system_scan_targets": "flows/system-netzwerk-scan--system_network_flow/nodes.json",
@@ -2076,7 +2078,8 @@
     "flows/sub-light-anteroom-middle--658af8e2.d21c88/nodes.json": "f381fd85dfe2c9a0564730cbef5bee0231d642e4087cb8b5ef70dcebdbdeaab5",
     "flows/sub-light-middle--53cbac0a.2b67f4/nodes.json": "4b9766f58bfd570f7096f7e313ba24487370b570f88b4f0dd42a8ebb4849c5b9",
     "flows/system--system_dashboard_flow/functions/phidget-daten-fur-dashboard.js": "d31410dee27e4c2596575665eb4143e6e3a767f406cdc21084e39608580bd9b8",
-    "flows/system--system_dashboard_flow/nodes.json": "9b7573bb37145857c2b66f8649975bee76695181b7b0b0cf3c502137d4ff2e5d",
+    "flows/system--system_dashboard_flow/nodes.json": "b2add98f20fc02c50ae680d99fe224f1afcf0e9cd5cae623732005ee51862ad2",
+    "flows/system--system_dashboard_flow/templates/dashboard-availability.html": "5fadf7920363c7a06e561a02844f842ed3ff84f16d07aaae9954ad0e46ff7727",
     "flows/system--system_dashboard_flow/templates/dashboard-menusuche.html": "5f1db5e48009127d675d837a1f75194dcacca385f0e71e7e92d7413cd585317d",
     "flows/system--system_dashboard_flow/templates/dashboard-mobile.html": "73df9f56fa4710083b54d97544f8165494798425feece084714f5352bfe0cb35",
     "flows/system--system_dashboard_flow/templates/dashboard-theme-global.html": "daa2bb4cde081ba9e33ba80a378295b8ac25a620711b45df138d6d62d1af7b10",

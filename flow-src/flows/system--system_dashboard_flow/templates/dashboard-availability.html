@@ -1,0 +1,68 @@
+<style>
+  #nr-dashboard > .gh-pieast-watch {
+    flex:none; order:-1; max-height:22vh; overflow:auto; box-sizing:border-box;
+    padding:8px 14px; background:#602417; color:#fff6ee; border-bottom:2px solid #f4a16d;
+    font:500 15px/1.35 system-ui,sans-serif; overflow-wrap:anywhere;
+  }
+  .gh-pieast-watch strong {font-weight:700}
+  .gh-pieast-watch small {display:block; font-size:13px; color:#ffdac5}
+</style>
+<script>
+(function() {
+  'use strict';
+  window.ghAvailabilityCleanup?.();
+  let timer, pending, disposed=false;
+  const clock=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'medium'});
+  let banner;
+  function showLightFailure(watch) {
+    if (!watch || watch.code==='ok') {
+      banner?.remove();
+      banner=null;
+      return;
+    }
+    // Ein normaler Systemstart benötigt etwas Zeit bis zur ersten USB-Probe.
+    if (watch.code==='boot' && !banner) return;
+    if (!banner) {
+      banner=document.createElement('aside');
+      banner.className='gh-pieast-watch';
+      banner.setAttribute('role','status');
+      const title=document.createElement('strong');
+      title.textContent='Wohnzimmer Ost · PIEAST · ';
+      banner.append(title,document.createElement('span'),document.createElement('small'));
+      document.body.append(banner);
+    }
+    const message=banner.querySelector('span');
+    if (message.textContent!==watch.message) message.textContent=watch.message;
+    const note=banner.querySelector('small');
+    const last=watch.lastOk ? 'Letztes Lebenszeichen an Karte 1 am '+clock.format(new Date(watch.lastOk)) :
+      'Noch kein bestätigtes Lebenszeichen an Karte 1';
+    if (note.textContent!==last) note.textContent=last;
+  }
+  async function refresh() {
+    if (disposed || pending || document.hidden) return;
+    clearTimeout(timer);
+    pending=new AbortController();
+    const timeout=setTimeout(()=>pending?.abort(),6000);
+    try {
+      const response=await fetch('/home-automation/dashboard-availability',{cache:'no-store',signal:pending.signal});
+      if (!response.ok) return;
+      const result=await response.json();
+      if (!disposed) showLightFailure(result.pieastWatch);
+    } catch { /* Bei Verbindungsverlust den letzten Hinweis stehen lassen. */ }
+    finally {
+      clearTimeout(timeout);
+      pending=null;
+      if (!disposed) timer=setTimeout(refresh,10000);
+    }
+  }
+  document.addEventListener('visibilitychange',refresh);
+  window.ghAvailabilityCleanup=()=>{
+    disposed=true;
+    pending?.abort();
+    clearTimeout(timer);
+    banner?.remove();
+    document.removeEventListener('visibilitychange',refresh);
+  };
+  refresh();
+})();
+</script>
