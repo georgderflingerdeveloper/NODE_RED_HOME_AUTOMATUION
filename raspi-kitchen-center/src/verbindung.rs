@@ -76,14 +76,17 @@ fn bedienen(mut stream: UnixStream, tx: &SyncSender<Auftrag>, limit: Duration) -
 
 /// Vom eingeschränkten SSH-Schlüssel erreichbar. Keine Shell und kein frei wählbarer Pfad.
 pub fn bruecke() -> io::Result<()> {
+    let test = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(std::path::PathBuf::from)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join("kitchen-test/licht.sock"));
     let mut stdin = io::stdin().lock();
     while let Some(text) = zeile(&mut stdin, 128)? {
         // Beide Node-RED-Instanzen bedienen dieselbe Sitzung auf dem Pi.
         // Ein Auftrag aus dem Lesebetrieb darf keine neue Schaltsitzung auslösen.
-        let test = Path::new("/run/user/1000/kitchen-test/licht.sock");
         let normal = Path::new("/run/raspi-kitchen-center/licht.sock");
         let relay = text == "Relaisstatus" || text.starts_with("Relaistaster ");
-        let mut stream = if relay && test.exists() {
+        let mut stream = if let Some(test) = test.as_ref().filter(|p| relay && p.exists()) {
             UnixStream::connect(test).or_else(|_| UnixStream::connect(normal))?
         } else {
             UnixStream::connect(normal)?

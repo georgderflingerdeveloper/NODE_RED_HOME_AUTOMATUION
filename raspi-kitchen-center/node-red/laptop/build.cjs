@@ -15,6 +15,13 @@ const additions=[
         x:220,y:140,wires:[[pi]]},
     {id:pi,type:"kitchen-button",z:tab,name:"Pi · sieben Lichtkreise",x:580,y:140,wires:[[panel]]}
 ];
+const rackPanel="laptop_kitchen_racks";
+for (const [i,rack] of ["ZENTRAL","POWER"].entries()) {
+    additions.push({id:"laptop_kitchen_"+rack.toLowerCase(),type:"kitchen-rack",rack,home:false,
+        z:tab,x:220,y:240+60*i,wires:[[rackPanel]]});
+}
+additions.push({...additions.find(n=>n.id===panel),id:rackPanel,name:"EATON · USB und Module",
+    order:2,height:3,format:fs.readFileSync(path.join(__dirname,"racks.html"),"utf8"),x:580,y:270,wires:[[]]});
 const ids=new Set(additions.map(n=>n.id));
 const merged=nodes.filter(n=>!ids.has(n.id));
 for (const n of merged) {

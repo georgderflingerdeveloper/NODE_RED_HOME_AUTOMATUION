@@ -1,12 +1,72 @@
-//! Rack 2. Der Dienst liest Eingänge und Relaisdaten. Der Gruppentaster besitzt einen eigenen, überwachten Handbetrieb.
+//! Ein USB-Gateway pro Pi. POWER bleibt rein lesend. Der Dienst liest Eingänge und Relaisdaten. Der Gruppentaster besitzt einen eigenen, überwachten Handbetrieb.
 use crate::licht::{Bild, Licht, RELAIS};
 use std::time::{Duration, Instant};
 use xn300_usb::{Error, Rack, Result, Usb, Value, discover};
 
-const NUMMER: &str = "05348586";
+const POWER: &str = "05317113";
+const KLEIN: [u16; 6] = [8020, 8020, 8018, 8008, 8020, 8020];
+const STAMMRACK: &str = "05348586";
+
+fn konfiguration(nummer: Option<&str>, freigabe: Option<&str>) -> Result<(String, bool)> {
+    let nummer = nummer.unwrap_or(STAMMRACK);
+    if nummer.len() != 8 || !nummer.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(Error::Blocked("Ungültige Racknummer"));
+    }
+    Ok((
+        nummer.to_owned(),
+        nummer != POWER && freigabe == Some(nummer),
+    ))
+}
+
+// Die Rackbindung gilt bis zum Prozessende, auch nach einem USB-Ausfall.
+fn profil() -> Result<&'static (String, bool)> {
+    static PROFIL: std::sync::OnceLock<Result<(String, bool)>> = std::sync::OnceLock::new();
+    PROFIL
+        .get_or_init(|| {
+            konfiguration(
+                std::env::var("KITCHEN_RACK").ok().as_deref(),
+                std::env::var("KITCHEN_RELAY_RACK").ok().as_deref(),
+            )
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+fn nummer() -> Result<&'static str> {
+    Ok(&profil()?.0)
+}
+
+pub fn freigegeben() -> bool {
+    profil().is_ok_and(|(_, an)| *an)
+}
+
 const AUFBAU: [u16; 14] = [
     8020, 8008, 8018, 8005, 8018, 8018, 8018, 8018, 8018, 8020, 8020, 8020, 8008, 8013,
 ];
+
+pub fn power() -> bool {
+    nummer() == Ok(POWER)
+}
+
+fn passt(nr: &str, serial: &str, ids: impl Iterator<Item = u16>) -> bool {
+    let aufbau: &[u16] = if nr == POWER { &KLEIN } else { &AUFBAU };
+    nr == serial && ids.eq(aufbau.iter().copied())
+}
+
+fn digitalmodule(power: bool) -> &'static [usize] {
+    if power { &[1, 2, 3, 5, 6] } else { &[1, 3, 5] }
+}
+
+fn pruefen(s: &xn300_usb::Snapshot) -> Result<()> {
+    if !passt(nummer()?, &s.serial, s.modules.iter().map(|m| m.id))
+        || s.error != 0
+        || s.manual
+        || !s.mismatch.is_empty()
+    {
+        return Err(Error::Changed);
+    }
+    Ok(())
+}
 
 fn verbinden() -> Result<Rack<Usb>> {
     let geraete = discover()?;
@@ -14,15 +74,7 @@ fn verbinden() -> Result<Rack<Usb>> {
         return Err(Error::Blocked("Genau ein Eaton-Rack erforderlich"));
     };
     let rack = geraet.connect()?;
-    let s = rack.snapshot();
-    if s.serial != NUMMER
-        || s.error != 0
-        || s.manual
-        || !s.mismatch.is_empty()
-        || !s.modules.iter().map(|m| m.id).eq(AUFBAU)
-    {
-        return Err(Error::Changed);
-    }
+    pruefen(rack.snapshot())?;
     Ok(rack)
 }
 
@@ -46,13 +98,42 @@ pub struct Leser {
     pub status: String,
 }
 impl Leser {
+    // Die reine Statusanzeige darf weder den Handbetrieb starten noch verlängern.
+    pub fn rackstatus(&mut self) -> String {
+        let name = if power() { "POWER" } else { "ZENTRAL" };
+        let zustand = if let Some(hand) = &self.hand {
+            if hand.kitchen_online() {
+                "ONLINE"
+            } else {
+                "FEHLER"
+            }
+        } else if let Some(rack) = &mut self.rack {
+            if rack.check_idle(digitalmodule(power())).is_ok() {
+                "ONLINE"
+            } else {
+                "FEHLER"
+            }
+        } else if discover().is_ok_and(|ports| !ports.is_empty()) {
+            "FEHLER"
+        } else {
+            "OFFLINE"
+        };
+        serde_json::json!({"rack":name,"zustand":zustand}).to_string()
+    }
+
     pub fn zyklus(&mut self, start: Instant, licht: &mut Licht) {
         let ms = || start.elapsed().as_millis() as u64;
         if ms() < self.erneut_ab {
             return;
         }
         match self.eingaenge() {
-            Ok((a, b)) => licht.messen(ms(), a, b),
+            Ok((a, b)) => {
+                if power() {
+                    self.erneut_ab = ms() + 500;
+                } else {
+                    licht.messen(ms(), a, b);
+                }
+            }
             Err(e) => {
                 if let Err(fehler) = self.freigabe_beenden() {
                     eprintln!("{fehler}");
@@ -84,7 +165,7 @@ impl Leser {
             if self.hand.is_none() {
                 let rack = self.rack.take().ok_or(Error::Closed)?;
                 self.hand = Some(rack.start_manual(
-                    NUMMER,
+                    nummer()?,
                     xn300_usb::Bench::KitchenUnwiredAo14SupervisedUnloadedCanDisconnected,
                 )?);
             }
@@ -223,9 +304,14 @@ impl Leser {
     fn lesen(&mut self) -> Result<(bool, bool)> {
         if self.rack.is_none() {
             let rack = verbinden()?;
-            self.status = "Rack 2 · Eingänge aktiv".into();
+            self.status = if power() {
+                "POWER · USB"
+            } else {
+                "ZENTRAL · Eingänge aktiv"
+            }
+            .into();
             for modul in &rack.snapshot().modules {
-                if modul.diagnostic != 0 {
+                if modul.diagnostic != 0 && modul.slot != 14 {
                     self.status.push_str(&format!(
                         " · Diagnose Platz {} (0x{:04X})",
                         modul.slot, modul.diagnostic
@@ -277,10 +363,13 @@ pub fn pruefstand(laptop: bool) -> Result<()> {
     if !ao14_off && antwort.trim() != "LASTFREI CAN GETRENNT" {
         return Err(Error::Blocked("Abgebrochen"));
     }
+    if power() {
+        return Err(Error::Blocked("POWER nur lesend"));
+    }
     let rack = verbinden()?;
     // Der Treiber überwacht auch die ungenutzten Ausgangsmodule und prüft sie auf Null.
     let mut hand = rack.start_manual(
-        NUMMER,
+        nummer()?,
         if ao14_off {
             xn300_usb::Bench::KitchenUnwiredAo14SupervisedUnloadedCanDisconnected
         } else if laptop {
@@ -376,6 +465,31 @@ fn tastertest(hand: &mut xn300_usb::Manual, ende: std::sync::mpsc::Receiver<()>)
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rackbindung_ist_getrennt_von_der_freigabe() {
+        assert_eq!(
+            konfiguration(None, None).unwrap(),
+            (STAMMRACK.to_owned(), false)
+        );
+        assert!(konfiguration(None, Some(STAMMRACK)).unwrap().1);
+        assert!(!konfiguration(Some("00000001"), Some(STAMMRACK)).unwrap().1);
+        assert!(konfiguration(Some("00000001"), Some("00000001")).unwrap().1);
+        for wert in ["", "1234567", "0000000a", "000000000"] {
+            assert!(konfiguration(Some(wert), Some(wert)).is_err());
+        }
+    }
+
+    #[test]
+    fn rackstatus_prueft_zuordnung_und_digitale_module() {
+        assert!(!konfiguration(Some(POWER), Some(POWER)).unwrap().1);
+        assert!(passt(POWER, POWER, KLEIN.into_iter()));
+        assert!(passt(STAMMRACK, STAMMRACK, AUFBAU.into_iter()));
+        assert!(!passt(POWER, STAMMRACK, KLEIN.into_iter()));
+        assert!(!passt(POWER, POWER, AUFBAU.into_iter()));
+        assert_eq!(digitalmodule(true), [1, 2, 3, 5, 6]);
+        assert_eq!(digitalmodule(false), [1, 3, 5]);
+    }
+
     #[test]
     fn relaisfolge_und_fehlerabbruch() {
         let mut aufrufe = vec![];

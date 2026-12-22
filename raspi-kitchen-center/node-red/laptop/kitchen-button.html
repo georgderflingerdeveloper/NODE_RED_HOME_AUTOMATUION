@@ -11,3 +11,17 @@ RED.nodes.registerType("kitchen-button",{
 <script type="text/html" data-help-name="kitchen-button">
 <p>Der Laptop-Taster schaltet alle sieben Lichtkreise gemeinsam. Der Pi bestätigt jeden Druck und entscheidet anhand der aktuellen Freigabe. Echte Ausgänge sind nur im getrennten, vor Ort bestätigten Prüfstand möglich. Keine Wiederholung bei Ausfall.</p>
 </script>
+<script type="text/javascript">
+RED.nodes.registerType("kitchen-rack",{
+    category:"network",color:"#80CBC4",defaults:{rack:{value:"ZENTRAL",required:true},home:{value:false}},
+    inputs:0,outputs:1,icon:"bridge.svg",label:function(){return "EATON RACK "+this.rack;}
+});
+</script>
+<script type="text/html" data-template-name="kitchen-rack">
+<label for="node-input-rack">Eaton-Rack</label>
+<select id="node-input-rack"><option>ZENTRAL</option><option>POWER</option></select>
+<input type="checkbox" id="node-input-home"> Home-PC
+</script>
+<script type="text/html" data-help-name="kitchen-rack">
+<p>ZENTRAL ist das große Rack in der Hauptverteilung. POWER ist das kleine Rack an seinem eigenen Pi. Nur aktuelle Antworten des passenden Gateways mit geprüften Digitalmodulen ergeben ONLINE. Die Anzeige schaltet keine Ausgänge.</p>
+</script>

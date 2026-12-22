@@ -1,0 +1,47 @@
+<style>
+.eaton-racks{width:100%;padding:0 10px;box-sizing:border-box;font:14px/1.35 system-ui,sans-serif}
+.eaton-racks button{background:transparent;color:inherit;display:flex;width:100%;border:0;border-bottom:1px solid #8885;align-items:center;gap:7px;cursor:pointer;padding:9px 0;font:inherit;text-align:left}
+.eaton-racks b{font-size:13px;font-weight:650}
+.eaton-racks strong{margin-left:auto;font-size:12px}
+.eaton-racks i{width:10px;height:10px;border-radius:50%;background:#929ca1}
+.eaton-racks .ONLINE{background:#21bb78}
+.eaton-racks .FEHLER{background:#ef5252}
+.eaton-racks .detail{padding-top:6px;font-size:12px}
+</style>
+<div class="eaton-racks">
+  <button ng-repeat="r in racks track by r.name" type="button" ng-click="$event.stopPropagation(); selectRack(r)" ng-attr-aria-expanded="{{selected===r}}">
+    <i ng-class="r.state"></i><b>EATON RACK {{r.name}}</b><strong>{{r.state}}</strong><span>ⓘ</span>
+  </button>
+  <div class="detail" ng-if="selected">{{selected.place}}<br>{{selected.detail}}</div>
+</div>
+<script>
+(function(scope){
+    scope.racks=[
+        {name:"ZENTRAL",place:"Großes Rack · Hauptverteilung"},
+        {name:"POWER",place:"Kleines Rack · eigener Anschluss"}
+    ];
+    scope.selectRack=function(r){scope.selected=scope.selected===r?null:r;};
+    function update(r,p){
+        r.state=p?p.state:"OFFLINE";
+        r.detail=!p || !p.received ? "Keine aktuelle Antwort vom Pi-Dienst"
+            : r.state==="ONLINE" ? "Pi-Dienst, USB und Digitalmodule geprüft"
+            : r.state==="OFFLINE" ? "Pi-Dienst erreichbar · USB getrennt"
+            : "Gateway, Zuordnung oder Module prüfen";
+        r.last=Date.now();
+    }
+    scope.racks.forEach(function(r){update(r);});
+    scope.$watch("msg",function(m){
+        if(!m || !m.payload || !(Math.abs(Date.now()-m.payload.at)<6500)) return;
+        const r=scope.racks.find(function(r){return r.name===m.topic;});
+        if(r) update(r,m.payload);
+    });
+    const timer=setInterval(function(){
+        scope.racks.forEach(function(r){
+            if(Date.now()-r.last>6500 && r.detail!=="Keine aktuelle Antwort vom Pi-Dienst"){
+                scope.$evalAsync(function(){if(Date.now()-r.last>6500) update(r);});
+            }
+        });
+    },1000);
+    scope.$on("$destroy",function(){clearInterval(timer);});
+})(scope);
+</script>

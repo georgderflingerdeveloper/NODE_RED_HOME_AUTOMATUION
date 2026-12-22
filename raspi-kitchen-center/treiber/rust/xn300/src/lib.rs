@@ -181,6 +181,27 @@ impl<T: Transport> Rack<T> {
         self.metrics()
             .measure("read", || self.read_point(slot, channel))
     }
+    /// Prüft Rack und Projekt einmal pro Abfrage. Nur die benötigten
+    /// Prozessdaten neu lesen, ohne den gespeicherten Vollscan zu ersetzen.
+    pub fn check_idle(&mut self, slots: &[usize]) -> Result<()> {
+        self.bus.check_layout(&self.state)?;
+        if self.bus.config(2)? != self.state.project
+            || !self.state.mismatch.is_empty()
+            || self.bus.active()?
+            || self.bus.number(0x1001, 0)? != 0
+        {
+            return Err(Error::Changed);
+        }
+        for &slot in slots {
+            let mut module = self.state.module(slot)?.clone();
+            self.bus.sample(&mut module)?;
+            if module.diagnostic != 0 {
+                return Err(Error::Blocked("Moduldiagnose"));
+            }
+        }
+        Ok(())
+    }
+
     pub fn sample_module(&mut self, slot: usize) -> Result<Module> {
         let mut module = self.state.module(slot)?.clone();
         self.bus.check_layout(&self.state)?;

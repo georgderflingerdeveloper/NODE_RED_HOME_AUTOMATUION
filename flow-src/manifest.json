@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "flowFile": "flows.json",
-  "flowSha256": "a2f2645bf658c09797bf7d1f69605e70d9e2da42be7f2705abf7bcd2b2096bfe",
+  "flowSha256": "522f47e273367191f732e76d3c97fea499bf84828954e71b9775acf7ce1e2a49",
   "formatting": {
     "indent": 4,
     "trailingNewline": false
@@ -879,7 +879,10 @@
     "kitchen_rust_di1",
     "kitchen_rust_notes",
     "kitchen_relay_ui",
-    "kitchen_relay_pi"
+    "kitchen_relay_pi",
+    "kitchen_rack_zentral",
+    "kitchen_rack_power",
+    "kitchen_racks_ui"
   ],
   "nodeFiles": {
     "7fa0f8f.5a71708": "configuration/nodes.json",
@@ -1379,6 +1382,9 @@
     "kitchen_rust_notes": "flows/kuche-rust--kitchen_rust_flow/nodes.json",
     "kitchen_relay_ui": "flows/kuche-rust--kitchen_rust_flow/nodes.json",
     "kitchen_relay_pi": "flows/kuche-rust--kitchen_rust_flow/nodes.json",
+    "kitchen_rack_zentral": "flows/kuche-rust--kitchen_rust_flow/nodes.json",
+    "kitchen_rack_power": "flows/kuche-rust--kitchen_rust_flow/nodes.json",
+    "kitchen_racks_ui": "flows/kuche-rust--kitchen_rust_flow/nodes.json",
     "ed728d49.43d96": "flows/light-anteroom-back--398e4654.d2a5ea/nodes.json",
     "4bc9db11.460844": "flows/light-anteroom-back--398e4654.d2a5ea/nodes.json",
     "5138ce61.f5ce7": "flows/light-bath-all--3486c1a7.a51b3e/nodes.json",
@@ -1924,7 +1930,8 @@
     "flows/kosten--kosten_flow/templates/ki-auswertung.html": "9394e5e217a05f58b7a091ace48a14fbf7abf6f122bc6722988ec5a4841ca30f",
     "flows/kosten--kosten_flow/templates/phone.html": "a74eb2d47e5c655f2b0937afba2a0af33beb4a9cfea3f3965d9e6845e7e07e05",
     "flows/kosten--kosten_flow/templates/solaredge-comparison.html": "11876c727d7eaa2a2fede644839b3dba7f10dbd88d6439cd80d98fdd36942e1e",
-    "flows/kuche-rust--kitchen_rust_flow/nodes.json": "ba9c9f21496480805481c07b553eabe53015bc15fef701847810ae641c006fb7",
+    "flows/kuche-rust--kitchen_rust_flow/nodes.json": "c46e62c9777f4da348b5a3d6f7359fb7588a61ed365a0dd0acba08de54ad7993",
+    "flows/kuche-rust--kitchen_rust_flow/templates/racks.html": "2dfa03086b3fcaf824548a65aadc797c71e637201d9354c78db136fe0c99236d",
     "flows/kuche-rust--kitchen_rust_flow/templates/relay-button.html": "add5ecb894f83a9271467c3b9b9db5f4013618d96abbe190c16d352db617ee28",
     "flows/light-anteroom-back--398e4654.d2a5ea/functions/light-command-anteroom-back.js": "f572a4680c53ecd7399546f8d9e3e649640194e876a5e4178a66cc6c36456097",
     "flows/light-anteroom-back--398e4654.d2a5ea/nodes.json": "48e5bec9277d9a3fd684a0841311d3af44cd1a4aaa6fd286678113b2bb383e33",

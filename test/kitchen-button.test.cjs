@@ -62,3 +62,15 @@ test("Kein Nachschalten, keine Wiederholung oder Umschaltung mit veraltetem Stan
     await input("press",current);
     assert.equal(sent.at(-1),"Relaisstatus");
 });
+test("Jedes Rack braucht seine eigene aktuelle USB-Bestätigung",()=>{
+    for(const name of ["ZENTRAL","POWER"]) {
+        for(const zustand of ["ONLINE","OFFLINE","FEHLER"]) {
+            const line=JSON.stringify({rack:name,zustand});
+            assert.equal(register.rackState(name,line),zustand);
+            assert.equal(register.rackState(name==="POWER"?"ZENTRAL":"POWER",line),"FEHLER");
+        }
+        assert.equal(register.rackState(name,undefined),"OFFLINE");
+        for(const line of ["{}","null","offline",JSON.stringify(state)])
+            assert.equal(register.rackState(name,line),"FEHLER");
+    }
+});

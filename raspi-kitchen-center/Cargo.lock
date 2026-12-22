@@ -104,7 +104,7 @@ dependencies = [
 
 [[package]]
 name = "raspi-kitchen-center"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "serde_json",
  "xn300-usb",

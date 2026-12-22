@@ -16,13 +16,13 @@ function valid(s) {
 }
 
 // Lokaler SSH-Socket am Laptop. Schaltaufträge wechseln niemals den Kanal.
-function localLink() {
+function localLink(fixed) {
     let current;
     return {
         send(text,reply) {
-            const testing=fs.existsSync(bench);
+            const testing=!fixed && fs.existsSync(bench);
             if (testing && text==="Relaistaster") return reply();
-            const socket=net.createConnection(testing?bench:monitor);
+            const socket=net.createConnection(testing?bench:(fixed||monitor));
             current=socket;
             socket.setEncoding("utf8");
             let line="";
@@ -82,7 +82,53 @@ function homeLink() {
     };
 }
 
+function rackState(name,line) {
+    if (!line) return "OFFLINE";
+    let data;
+    try { data=JSON.parse(line); } catch { return "FEHLER"; }
+    if (data?.rack!==name || !["ONLINE","OFFLINE","FEHLER"].includes(data.zustand)) return "FEHLER";
+    return data.zustand;
+}
+
+function registerRacks(RED) {
+    function Rack(config) {
+        RED.nodes.createNode(this,config);
+        const node=this;
+        const name=config.rack;
+        if (!["ZENTRAL","POWER"].includes(name)) return;
+        const link=name==="POWER" ? localLink(runtime+"/kitchen-power.sock")
+            : config.home ? homeLink() : localLink(monitor);
+        let pollTimer,deadline,closed=false,previous;
+        function poll() {
+            const start=Date.now();
+            function finish(line) {
+                if (closed) return;
+                clearTimeout(deadline);
+                const state=rackState(name,Date.now()-start<3500 ? line : null);
+                if (state!==previous) {
+                    const fill={ONLINE:"green",OFFLINE:"grey",FEHLER:"red"}[state];
+                    node.status({fill,shape:"dot",text:state});
+                    previous=state;
+                }
+                node.send({topic:name,payload:{state,received:!!line,at:Date.now()}});
+                pollTimer=setTimeout(poll,2500);
+            }
+            deadline=setTimeout(()=>{link.reset();finish();},3500);
+            link.send("Rackstatus",finish);
+        }
+        node.on("close",()=>{
+            closed=true;
+            clearTimeout(pollTimer);
+            clearTimeout(deadline);
+            link.close();
+        });
+        pollTimer=setTimeout(poll,250);
+    }
+    RED.nodes.registerType("kitchen-rack",Rack);
+}
+
 function register(RED) {
+    registerRacks(RED);
     function Button(config) {
         RED.nodes.createNode(this,config);
         const node=this;
@@ -156,3 +202,4 @@ function register(RED) {
 }
 module.exports=register;
 module.exports.valid=valid;
+module.exports.rackState=rackState;

@@ -43,6 +43,7 @@ type Outcome = Arc<Mutex<Option<Shutdown>>>;
 pub struct Manual {
     level: Arc<AtomicU8>,
     inputs: Arc<AtomicU8>,
+    checked: Arc<Mutex<Option<Instant>>>,
     tx: Option<SyncSender<Request>>,
     worker: Option<JoinHandle<Result<()>>>,
     metrics: Metrics,
@@ -92,6 +93,15 @@ impl Manual {
             return Err(Error::Closed);
         }
         Ok((bits & 1 != 0, bits & 2 != 0))
+    }
+
+    /// Letzte vollständige Überwachung abfragen, ohne den Watchdog zu bedienen.
+    pub fn kitchen_online(&self) -> bool {
+        self.kitchen_inputs().is_ok()
+            && self
+                .checked
+                .lock()
+                .is_ok_and(|t| t.is_some_and(|t| t.elapsed() < Duration::from_secs(2)))
     }
 
     pub fn level(&self) -> usize {
@@ -173,6 +183,8 @@ impl<T: Transport + Send + 'static> Rack<T> {
         let confirmed = level.clone();
         let inputs = Arc::new(AtomicU8::new(255));
         let sample = inputs.clone();
+        let checked = Arc::new(Mutex::new(None));
+        let last = checked.clone();
         let worker = thread::Builder::new()
             .name("xn300".into())
             .spawn(move || {
@@ -180,6 +192,7 @@ impl<T: Transport + Send + 'static> Rack<T> {
                     rack: self,
                     level: confirmed,
                     inputs: sample,
+                    checked: last,
                     next: None,
                     expected,
                     kitchen,
@@ -208,6 +221,7 @@ impl<T: Transport + Send + 'static> Rack<T> {
         let mut handle = Manual {
             level,
             inputs,
+            checked,
             tx: Some(tx),
             worker: Some(worker),
             metrics,
@@ -267,6 +281,7 @@ fn preflight(s: &Snapshot, ao14_off: bool) -> Result<BTreeMap<usize, u16>> {
 struct Owner<T> {
     level: Arc<AtomicU8>,
     inputs: Arc<AtomicU8>,
+    checked: Arc<Mutex<Option<Instant>>>,
     next: Option<Instant>,
     rack: Rack<T>,
     expected: BTreeMap<usize, u16>,
@@ -365,6 +380,8 @@ impl<T: Transport> Owner<T> {
                 return Err(Error::Changed);
             }
             self.rack.bus.sample(&mut module)?;
+            *self.checked.lock().map_err(|_| Error::Closed)? =
+                (module.diagnostic == 0).then(Instant::now);
             self.inputs.store(module.raw[0] & 3, Ordering::Release);
         }
         Ok(())

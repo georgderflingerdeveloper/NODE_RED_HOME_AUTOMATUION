@@ -1,6 +1,54 @@
 # Küchenlicht mit Raspberry Pi und Eaton XN300
 
-## Handbetrieb 0.7.2
+## Zwei Standorte, ein Installer
+
+| Node-RED unter KÜCHE | Gateway | Geprüfte Digitalmodule |
+| --- | --- | --- |
+| EATON RACK ZENTRAL · großes Rack in der Hauptverteilung | 05348586 | 1, 3 und 5 |
+| EATON RACK POWER · kleines Rack, Standort noch offen | 05317113 | 1, 2, 3, 5 und 6 |
+
+Pro Raspberry ist ein USB-Gateway vorgesehen. Der Dienst vergleicht Kennung, Aufbau und gespeichertes Projekt und prüft das Gateway und die angegebenen Digitalmodule. Im Handbetrieb stammt der Zustand aus der laufenden Überwachung. Die Anzeige verlängert keine Schaltsitzung. ONLINE bestätigt USB-Daten. Eine elektrische Rückmeldung der Kontakte liegt nicht vor. OFFLINE bedeutet fehlende Verbindung oder ausgebliebene Antwort. FEHLER weist auf eine unpassende Station oder eine fehlgeschlagene Prüfung hin. Ein Klick auf eine Zeile zeigt die Details.
+
+### Raspberry Pi OS
+
+[Kuechenlicht-Installer.run](Kuechenlicht-Installer.run) auf den jeweiligen Raspberry kopieren. Der Installer enthält statische ARM-Programme für 32 und 64 Bit und benötigt auf dem Pi weder Internet noch Rust. Raspberry Pi OS mit systemd, USB-Host und CDC ACM wird vorausgesetzt. In einem Terminal im Downloadordner zuerst die Plattform prüfen.
+
+```bash
+bash Kuechenlicht-Installer.run --pruefen
+```
+
+Auf dem Pi für ZENTRAL installieren oder aktualisieren, solange alle Ausgänge aus sind.
+
+```bash
+sudo bash Kuechenlicht-Installer.run --zentral
+```
+
+Auf dem separaten Pi für POWER ausschließlich den Lesedienst installieren.
+
+```bash
+sudo bash Kuechenlicht-Installer.run --power
+```
+
+Als SSH-Konto dient der Nutzer, der sudo aufruft. Bei Bedarf mit `--benutzer` angeben. Bestehende SSH-Sitzungen nach der ersten Installation neu öffnen. Der Installer richtet den Autostart ein, übernimmt die Version und sichert alte Dienstdateien unter `/var/backups`. Bei einem fehlgeschlagenen Dienststart stellt er diese Dateien wieder her. Netzwerk und SSH-Schlüssel bleiben lokal.
+
+Eine neue Installation startet lesend. Bei einem Update bleibt die Freigabe am bisherigen ZENTRAL-Prüfstand erhalten. Nur für den unveränderten, beaufsichtigten Prüfaufbau gemäß Abschnitt Handbetrieb ist `--handbetrieb 05348586` vorgesehen. Vor einer Änderung der Verdrahtung mit `--lesen` deaktivieren. Die Ortsbezeichnung Hauptverteilung ist keine Freigabe für angeschlossene Verbraucher. POWER bleibt rein lesend.
+
+### Node-RED verbinden
+
+Die beiden Statuszeilen sind im Küchen-Flow und in der Laptop-Erweiterung enthalten. Die Verbindungen zu den beiden Pis sind voneinander unabhängig. Auf einem Linux-Bedienplatz mit systemd-Benutzerdiensten und Python 3 den Installer unter dem Node-RED-Benutzer aufrufen. SSH-Schlüssel, geprüfter Hostschlüssel und die Erlaubnis zur Weiterleitung des Unix-Sockets müssen vorhanden sein. Die Beispielziele durch die jeweiligen SSH-Ziele ersetzen.
+
+```bash
+bash Kuechenlicht-Installer.run --verbinden benutzer@pi-zentral
+bash Kuechenlicht-Installer.run --verbinden-power benutzer@pi-power
+```
+
+Der erste Befehl setzt das Laptop-Ziel für ZENTRAL. Der zweite verbindet POWER separat auf Laptop oder Home-PC. Für ZENTRAL am Home-PC verwendet Node-RED den vorhandenen eingeschränkten Brückenschlüssel. Für einen anderen Pi die Umgebungsvariable `KITCHEN_PI_TARGET` im Node-RED-Dienst auf `benutzer@hostname` setzen und den Dienst neu starten. Hier muss die Anmeldung per Schlüssel den Befehl `/usr/local/bin/raspi-kitchen-center --bruecke` erlauben. Die bestehenden Geräte benötigen für ZENTRAL keine Umstellung.
+
+### Paket selbst bauen
+
+Im Ordner `raspi-kitchen-center` mit Rust und beiden musl-Zielen `installation/build.sh` ausführen. Die eingebettete SHA-256-Prüfsumme erkennt beschädigte Downloads.
+
+## Handbetrieb 0.8.0
 
 In Node-RED unter KÜCHE öffnet „Küchenlicht · Raspberry Pi“ den Gruppentaster. Laptop und Home-PC verwenden denselben Zustand auf dem Pi. Der Pi prüft die Identität des Racks und die Sollbestückung. Zum Schalten ist der bestätigte, beaufsichtigte Aufbau mit lastfreien Ausgängen, getrenntem CAN und unbeschaltetem, extern unversorgtem Analogmodul an Platz 14 erforderlich. Bei Änderungen am Prüfaufbau zuerst den Handbetrieb deaktivieren.
 
@@ -23,4 +71,4 @@ Die Bereitschaft bleibt über Neustarts erhalten. Nur ein frischer Tastendruck s
 
 ## Prüfung ohne reale Ausgänge
 
-`./pruefen.sh` prüft Rust, virtuelle USB-Telegramme, Zeitfolge, Abschaltung, ARM1176 und die lokale Schnittstelle. Dafür sind Rust, Clippy, rustfmt, das Ziel arm-unknown-linux-musleabihf und qemu-arm erforderlich. `npm test --prefix node-red/laptop` prüft die Tasterbefehle. Node-RED verwendet zusätzlich die regulären Flow-Prüfungen des Hausprojekts.
+`./pruefen.sh` prüft Rust, virtuelle USB-Telegramme, Zeitfolge, Abschaltung, ARM1176 und die lokale Schnittstelle. Dafür sind Rust, Clippy, rustfmt, die Ziele arm-unknown-linux-musleabihf und aarch64-unknown-linux-musl sowie qemu-arm und qemu-aarch64 erforderlich. `npm test --prefix node-red/laptop` prüft die Tasterbefehle. Node-RED verwendet zusätzlich die regulären Flow-Prüfungen des Hausprojekts.

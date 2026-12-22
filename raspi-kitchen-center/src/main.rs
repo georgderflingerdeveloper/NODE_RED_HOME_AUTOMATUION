@@ -75,7 +75,7 @@ fn dienst(dir: &Path, board: &str, usb: bool) -> io::Result<()> {
     let socket = env::var_os("NOTIFY_SOCKET")
         .map(|name| notification_socket(Path::new(&name)))
         .transpose()?;
-    let handbetrieb = usb && env::var("KITCHEN_RELAY_RACK").as_deref() == Ok("05348586");
+    let handbetrieb = usb && eaton::freigegeben();
     let rx = if handbetrieb {
         verbindung::mit_frist(dir, Duration::from_secs(4))?
     } else {
@@ -102,6 +102,10 @@ fn dienst(dir: &Path, board: &str, usb: bool) -> io::Result<()> {
                     .map(|_| json!({"ok":true}).to_string())
             } else if !frisch {
                 Err(xn300_usb::Error::Watchdog)
+            } else if text == "Rackstatus" {
+                Ok(leser.rackstatus())
+            } else if eaton::power() {
+                Ok(json!({"ok":false,"rack":"POWER · nur Status"}).to_string())
             } else if handbetrieb && (text == "Relaisstatus" || text.starts_with("Relaistaster ")) {
                 leser.relais(text)
             } else if text == "Relaisstatus" {

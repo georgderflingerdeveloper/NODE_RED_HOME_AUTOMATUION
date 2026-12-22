@@ -7,6 +7,7 @@ cargo test --locked --workspace
 cargo clippy --locked --all-targets -- -D warnings
 cargo build --locked --release
 cargo pi
+cargo build --locked --release --target aarch64-unknown-linux-musl
 arm=target/arm-unknown-linux-musleabihf/release/raspi-kitchen-center
 emu="$PWD/.build/usr/bin/qemu-arm"
 if ! test -x "$emu"; then emu="$(command -v qemu-arm)"; fi
@@ -15,6 +16,10 @@ trap 'if [[ -n ${pid:-} ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" ||
 target/release/raspi-kitchen-center --simulation <testfall.txt >"$dir/pc"
 "$emu" -cpu arm1176 "$arm" --simulation <testfall.txt >"$dir/pi"
 cmp "$dir/pc" "$dir/pi"
+emu64="$PWD/.build/usr/bin/qemu-aarch64"
+if ! test -x "$emu64"; then emu64="$(command -v qemu-aarch64)"; fi
+"$emu64" target/aarch64-unknown-linux-musl/release/raspi-kitchen-center --simulation <testfall.txt >"$dir/pi64"
+cmp "$dir/pc" "$dir/pi64"
 RUNTIME_DIRECTORY="$dir" "$emu" -cpu arm1176 "$arm" --virtuell &
 pid=$!
 python3 - "$dir" <<'PY'
@@ -36,6 +41,7 @@ def command(text):
         s.connect(str(d/'licht.sock'))
         s.sendall((text+'\n').encode())
         return json.load(s.makefile())
+assert command("Rackstatus")["zustand"] != "ONLINE"
 assert all(command('Küche ein')['soll'])
 assert not command('50%')['ok']
 assert all(command('STATUS')['soll'])

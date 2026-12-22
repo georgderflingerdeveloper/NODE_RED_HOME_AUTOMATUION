@@ -21,6 +21,14 @@ function command(payload) {
 }
 
 function connect(viaLaptop) {
+    const target = process.env.KITCHEN_PI_TARGET;
+    if (target) {
+        if (!/^[a-z_][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(target))
+            throw Error("Ungültiges SSH-Ziel für ZENTRAL");
+        return spawn("/usr/bin/ssh", ["-T", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
+            "-oConnectTimeout=5", "-oServerAliveInterval=5", "-oServerAliveCountMax=2",
+            target, "/usr/local/bin/raspi-kitchen-center", "--bruecke"], {stdio:["pipe","pipe","ignore"]});
+    }
     const key = join(homedir(), ".ssh", "kitchen_link");
     const hosts = join(homedir(), ".ssh", "kitchen_hosts");
     // Beide Wege prüfen denselben hinterlegten Pi-Schlüssel.

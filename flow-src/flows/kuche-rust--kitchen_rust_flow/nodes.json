@@ -716,5 +716,56 @@
         "kitchen_relay_ui"
       ]
     ]
+  },
+  {
+    "id": "kitchen_rack_zentral",
+    "type": "kitchen-rack",
+    "rack": "ZENTRAL",
+    "home": true,
+    "z": "kitchen_rust_flow",
+    "x": 210,
+    "y": 935,
+    "wires": [
+      [
+        "kitchen_racks_ui"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_rack_power",
+    "type": "kitchen-rack",
+    "rack": "POWER",
+    "home": true,
+    "z": "kitchen_rust_flow",
+    "x": 210,
+    "y": 995,
+    "wires": [
+      [
+        "kitchen_racks_ui"
+      ]
+    ]
+  },
+  {
+    "id": "kitchen_racks_ui",
+    "type": "ui_template",
+    "z": "kitchen_rust_flow",
+    "name": "EATON · USB und Module",
+    "group": "kitchen_relay_group",
+    "order": 2,
+    "width": 6,
+    "height": 3,
+    "format": {
+      "$flowSource": "flows/kuche-rust--kitchen_rust_flow/templates/racks.html"
+    },
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": false,
+    "templateScope": "local",
+    "className": "",
+    "x": 605,
+    "y": 965,
+    "wires": [
+      []
+    ]
   }
 ]

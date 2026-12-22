@@ -565,6 +565,7 @@ fn sequenced_relays_and_immediate_cancel() {
             Bench::KitchenRelaysSupervisedUnloadedCanDisconnected,
         )
         .unwrap();
+    assert!(m.kitchen_online());
     assert_eq!(m.kitchen_inputs().unwrap(), (true, false));
     m.sequence().unwrap();
     assert_eq!(m.level(), 1);
@@ -598,4 +599,25 @@ fn sequenced_relays_and_immediate_cancel() {
         ]
     );
     assert!(m.stop().unwrap().confirmed());
+}
+
+#[test]
+fn rack_health_is_live_and_read_only() {
+    let power = [8020, 8020, 8018, 8008, 8020, 8020];
+    for (layout, slots) in [(LARGE, &[1, 3, 5][..]), (&power[..], &[1, 2, 3, 5, 6][..])] {
+        let sim = Sim::new(layout);
+        let mut rack = sim.rack();
+        rack.check_idle(slots).unwrap();
+        assert!(rack.check_idle(&[31]).is_err());
+        sim.0.lock().unwrap().fault = 1;
+        assert!(rack.check_idle(slots).is_err());
+        sim.0.lock().unwrap().fault = 0;
+        sim.0.lock().unwrap().planned.pop();
+        assert!(rack.check_idle(slots).is_err());
+        sim.0.lock().unwrap().planned = layout.to_vec();
+        rack.check_idle(slots).unwrap();
+        sim.0.lock().unwrap().broken = true;
+        assert!(rack.check_idle(slots).is_err());
+        assert!(sim.0.lock().unwrap().writes.is_empty());
+    }
 }
