@@ -1,0 +1,993 @@
+[
+    {
+        "id": "center_flow",
+        "type": "tab",
+        "label": "PICENTER · Küchenlicht",
+        "disabled": false,
+        "info": "ZENTRAL · DI1 schaltet die sieben Küchenlichter. Doppeldruck innerhalb von 500 ms startet zwei Minuten Licht. DI2 meldet nur. Die Rust-Logik läuft lokal. Während eines I/O-Tests bleibt der Controller in IDLE."
+    },
+    {
+        "id": "center_rust",
+        "type": "picenter-rust",
+        "z": "center_flow",
+        "name": "Eaton DI1 · Rust Küchenlicht",
+        "x": 180,
+        "y": 120,
+        "wires": [
+            [
+                "center_wave"
+            ]
+        ]
+    },
+    {
+        "id": "center_wave",
+        "type": "picenter-waveshare",
+        "z": "center_flow",
+        "source": "center_rust",
+        "name": "Waveshare CH1–7",
+        "x": 480,
+        "y": 120,
+        "wires": [
+            [
+                "kitchen_rust_pi"
+            ]
+        ]
+    },
+    {
+        "id": "kitchen_rust_pi",
+        "type": "picenter-home",
+        "z": "center_flow",
+        "outputsNode": "center_wave",
+        "name": "Küchentaster und HOME-PC",
+        "x": 740,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "79166127.536b1",
+        "type": "ui_base",
+        "theme": {
+            "name": "theme-dark",
+            "lightTheme": {
+                "default": "#0094CE",
+                "baseColor": "#0094CE",
+                "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif",
+                "edited": true,
+                "reset": false
+            },
+            "darkTheme": {
+                "default": "#505050",
+                "baseColor": "#505050",
+                "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif",
+                "edited": true,
+                "reset": false
+            },
+            "customTheme": {
+                "name": "Untitled Theme 1",
+                "default": "#4B7930",
+                "baseColor": "#4B7930",
+                "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif"
+            },
+            "themeState": {
+                "base-color": {
+                    "default": "#097479",
+                    "value": "#505050",
+                    "edited": true
+                },
+                "page-titlebar-backgroundColor": {
+                    "value": "#303030",
+                    "edited": true
+                },
+                "page-backgroundColor": {
+                    "value": "#1c1c1c",
+                    "edited": true
+                },
+                "page-sidebar-backgroundColor": {
+                    "value": "#262626",
+                    "edited": true
+                },
+                "group-textColor": {
+                    "value": "#eeeeee",
+                    "edited": true
+                },
+                "group-borderColor": {
+                    "value": "#505050",
+                    "edited": true
+                },
+                "group-backgroundColor": {
+                    "value": "#292929",
+                    "edited": true
+                },
+                "widget-textColor": {
+                    "value": "#f1f1f1",
+                    "edited": true
+                },
+                "widget-backgroundColor": {
+                    "value": "#363636",
+                    "edited": true
+                },
+                "widget-borderColor": {
+                    "value": "#505050",
+                    "edited": true
+                },
+                "base-font": {
+                    "value": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif"
+                }
+            },
+            "angularTheme": {
+                "primary": "indigo",
+                "accents": "blue",
+                "warn": "red",
+                "background": "grey"
+            }
+        },
+        "site": {
+            "name": "PICENTER2 · Licht",
+            "hideToolbar": "false",
+            "allowSwipe": "false",
+            "allowTempTheme": "true",
+            "dateFormat": "DD/MM/YYYY",
+            "sizes": {
+                "sx": 48,
+                "sy": 48,
+                "gx": 6,
+                "gy": 6,
+                "cx": 6,
+                "cy": 6,
+                "px": 0,
+                "py": 0
+            },
+            "lockMenu": "false"
+        }
+    },
+    {
+        "id": "35aaad8a.ed3c12",
+        "type": "ui_tab",
+        "name": "KÜCHE",
+        "icon": "kitchen",
+        "order": 1
+    },
+    {
+        "id": "kitchen_relay_group",
+        "type": "ui_group",
+        "tab": "35aaad8a.ed3c12",
+        "order": 1,
+        "width": "6",
+        "disp": true,
+        "collapse": false,
+        "name": "Küchenlicht · PICENTER2"
+    },
+    {
+        "id": "kitchen_relay_ui",
+        "type": "ui_template",
+        "z": "center_flow",
+        "name": "Küchentaster und 7 Relais",
+        "group": "kitchen_relay_group",
+        "order": 1,
+        "width": 6,
+        "height": 10,
+        "format": "<style>\n.kb-panel{width:100%;box-sizing:border-box;padding:8px 10px;font:15px/1.35 system-ui,sans-serif}\n.kb-panel .kb-mode{padding:4px;font-size:13px;font-weight:650;letter-spacing:.04em}\n.kb-panel .kb-mode.real{background:#ffcf74;color:#382100;padding:4px}\n.kb-panel button{display:flex;align-items:center;justify-content:space-between;width:100%;background:#006c62;color:white;padding:13px 15px;border:0;border-radius:10px;font:600 17px system-ui;cursor:pointer;margin:10px 0}\n.kb-panel button:disabled{opacity:.55;cursor:default}\n.kb-panel button:active{background:#014941}\n.kb-panel .kb-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #8884}\n.kb-panel .kb-port{margin-left:auto;opacity:.85;font-size:12px}\n.kb-panel .kb-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#80888b;border:1px solid #8885}\n.kb-panel .kb-lit{background:#ffbc30;box-shadow:0 0 7px #ffbc3099}\n.kb-panel .kb-row b{min-width:28px;text-align:right;font-size:13px}\n.kb-panel .kb-note{font-size:13px;margin:7px 0 0;min-height:18px}\n</style>\n<div class=\"kb-panel\">\n  <div class=\"kb-mode\" ng-class=\"{real:k.mode==='IDLE'||k.mode==='ERSATZ'}\" role=\"status\">{{k.mode==='IDLE' ? 'IDLE · I/O-Test' : k.mode==='ERSATZ' ? 'Handbetrieb · PICENTER2' : k.online ? 'PICENTER2 · Waveshare CH1–7' : k.mode ? 'PICENTER2 · '+k.mode : 'PICENTER2 offline'}}</div>\n  <button type=\"button\" ng-click=\"$event.stopPropagation(); press()\" ng-disabled=\"!k.id || pending\" ng-attr-aria-busy=\"{{pending}}\">\n    <span>Küchentaster</span><span>{{pending ? '…' : !k.id ? '—' : k.count ? 'Alle aus' : 'Alle ein'}}</span>\n  </button>\n  <div>\n    <div class=\"kb-row\" ng-repeat=\"light in rows track by $index\">\n      <span class=\"kb-dot\" ng-class=\"{'kb-lit':k.online && light.on}\"></span>\n      <span>{{light.name}}</span><span class=\"kb-port\">CH{{light.channel}}</span>\n      <b>{{!k.online?'—':light.on?'EIN':'AUS'}}</b>\n    </div>\n    <div class=\"kb-note\" ng-if=\"!k.online || k.mode==='ERSATZ'\">{{k.mode==='IDLE' ? 'I/O-Test schließen und 10 s warten' : k.notice || (k.mode==='SYNC' ? 'Waveshare-Abgleich läuft' : !k.mode ? 'Keine Verbindung zum Küchen-Pi' : 'DI1 pausiert')}}</div>\n    <div class=\"kb-note\" role=\"status\" ng-if=\"k.di1!=null\">DI1 {{k.di1?'gedrückt':'frei'}} · Tastendrücke {{k.presses}}<span ng-if=\"k.rest!=null\"> · {{k.rest}} s</span></div>\n    <div class=\"kb-note\" ng-if=\"k.online\">Modbus-Rücklesung · Kontakte ungeprüft</div>\n  </div>\n\n</div>\n<script>\n(function(scope){\n    let seen=0,requested=0;\n    // Dieselben sieben Zeilen behalten, auch während einer Anfrage oder Netzpause.\n    scope.rows=[\"Küche oben\",\"Küche Ecke\",\"Dunstabzug Licht\",\"Rechts neben Küchentüre\",\"Licht 5\",\"Licht 6\",\"Licht 7\"]\n        .map((name,i)=>({name,channel:i+1}));\n    scope.k={online:false};\n    scope.$watch(\"msg\",function(m){\n        if(typeof m?.payload?.online!==\"boolean\") return;\n        scope.k=m.payload;\n        if(scope.k.online) scope.rows=scope.k.lights;\n        scope.pending=false;\n        seen=Date.now();\n    });\n    scope.press=function(){\n        if(!scope.k.id || scope.pending || Date.now()-seen>2500) return;\n        scope.pending=true;\n        scope.send({payload:{action:\"press\",at:Date.now(),id:scope.k.id}});\n    };\n    function poll(){\n        if(Date.now()-seen>4500) scope.$evalAsync(()=>{scope.k={online:false};scope.pending=false;});\n        const now=Date.now();\n        const delay=900;\n        if(!document.hidden && now-requested>=delay) {\n            requested=now;\n            scope.send({payload:{action:\"status\",at:now}});\n        }\n    }\n    const timer=setInterval(poll,1000);\n    document.addEventListener(\"visibilitychange\",poll);\n    scope.$on(\"$destroy\",()=>{clearInterval(timer);document.removeEventListener(\"visibilitychange\",poll);});\n    poll();\n})(scope);\n</script>\n",
+        "storeOutMessages": false,
+        "fwdInMessages": false,
+        "resendOnRefresh": false,
+        "templateScope": "local",
+        "className": "",
+        "x": 225,
+        "y": 230,
+        "wires": [
+            [
+                "kitchen_relay_pi"
+            ]
+        ]
+    },
+    {
+        "id": "kitchen_relay_pi",
+        "type": "kitchen-button",
+        "home": true,
+        "z": "center_flow",
+        "name": "PICENTER · Waveshare 1–7",
+        "x": 520,
+        "y": 230,
+        "wires": [
+            [
+                "kitchen_relay_ui"
+            ]
+        ]
+    },
+    {
+        "id": "backup_rooms",
+        "type": "ui_tab",
+        "name": "RAUMLICHT",
+        "icon": "lightbulb_outline",
+        "order": 2
+    },
+    {
+        "id": "backup_kitchen",
+        "type": "ui_group",
+        "name": "Küche · Einzellichter",
+        "tab": "35aaad8a.ed3c12",
+        "order": 2,
+        "width": "6",
+        "disp": true,
+        "collapse": true
+    },
+    {
+        "id": "backup_kitchen_ui",
+        "z": "center_flow",
+        "type": "ui_template",
+        "group": "backup_kitchen",
+        "name": "Küche · Einzellichter",
+        "order": 1,
+        "width": 6,
+        "height": 10,
+        "storeOutMessages": false,
+        "fwdInMessages": false,
+        "resendOnRefresh": false,
+        "templateScope": "local",
+        "format": "<style>\n.pc-lights{padding:7px 10px;font:15px/1.3 system-ui,sans-serif}\n.pc-lights .pc-row{min-height:48px;display:flex;align-items:center;gap:7px;border-top:1px solid #8885}\n.pc-lights .pc-row span{flex:1}\n.pc-lights button{border:1px solid #78c9c1;border-radius:8px;min-width:49px;min-height:37px;color:white;background:#006c62;font:600 14px system-ui}\n.pc-lights button:last-child{background:#32434b;border-color:#94a3ab}\n.pc-lights button[disabled]{opacity:.5}\n.pc-lights .pc-msg{font-size:13px;margin:4px 0 9px;min-height:32px;color:#c0d0d5}\n</style>\n<div class=\"pc-lights\">\n  <div class=\"pc-msg\" role=\"status\">{{note || \"Direktbedienung im Hausnetz. Ein und Aus sind Befehle.\"}}</div>\n  <div class=\"pc-row\" ng-repeat=\"name in lights track by $index\">\n    <span>{{name}}</span>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,true)\" aria-label=\"{{name}} ein\">Ein</button>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,false)\" aria-label=\"{{name}} aus\">Aus</button>\n  </div>\n</div>\n<script>\n(function(scope) {\n    scope.lights=[\"Küche oben\",\"Küche Ecke\",\"Dunstabzug Licht\",\"Rechts neben Küchentüre\",\"Licht 5\",\"Licht 6\",\"Licht 7\"];\n    let timer;\n    scope.set=function(index,on){\n        if(scope.busy) return;\n        scope.busy=true;\n        scope.note=scope.lights[index]+\" · Bitte warten …\";\n        scope.send({payload:{index,on,at:Date.now()}});\n        timer=setTimeout(()=>scope.$evalAsync(()=>{\n            scope.busy=false;\n            scope.note=\"Keine Bestätigung. Zustand vor Ort prüfen.\";\n        }),5500);\n    };\n    scope.$watch(\"msg\",msg=>{\n        if(typeof msg?.payload?.note!==\"string\") return;\n        clearTimeout(timer);\n        scope.busy=false;\n        scope.note=msg.payload.note;\n    });\n    scope.$on(\"$destroy\",()=>clearTimeout(timer));\n})(scope);\n</script>\n",
+        "x": 230,
+        "y": 320,
+        "wires": [
+            [
+                "backup_kitchen_send"
+            ]
+        ]
+    },
+    {
+        "id": "backup_kitchen_send",
+        "z": "center_flow",
+        "type": "picenter-room",
+        "name": "Küche · Einzellichter",
+        "lights": [
+            {
+                "name": "Küche oben",
+                "channel": 1
+            },
+            {
+                "name": "Küche Ecke",
+                "channel": 2
+            },
+            {
+                "name": "Dunstabzug Licht",
+                "channel": 3
+            },
+            {
+                "name": "Rechts neben Küchentüre",
+                "channel": 4
+            },
+            {
+                "name": "Licht 5",
+                "channel": 5
+            },
+            {
+                "name": "Licht 6",
+                "channel": 6
+            },
+            {
+                "name": "Licht 7",
+                "channel": 7
+            }
+        ],
+        "x": 545,
+        "y": 320,
+        "wires": [
+            [
+                "backup_kitchen_ui"
+            ]
+        ]
+    },
+    {
+        "id": "backup_home",
+        "type": "ui_group",
+        "name": "Vorraum und Georgszimmer",
+        "tab": "backup_rooms",
+        "order": 3,
+        "width": "6",
+        "disp": true,
+        "collapse": true
+    },
+    {
+        "id": "backup_home_ui",
+        "z": "center_flow",
+        "type": "ui_template",
+        "group": "backup_home",
+        "name": "Vorraum und Georgszimmer",
+        "order": 1,
+        "width": 6,
+        "height": 5,
+        "storeOutMessages": false,
+        "fwdInMessages": false,
+        "resendOnRefresh": false,
+        "templateScope": "local",
+        "format": "<style>\n.pc-lights{padding:7px 10px;font:15px/1.3 system-ui,sans-serif}\n.pc-lights .pc-row{min-height:48px;display:flex;align-items:center;gap:7px;border-top:1px solid #8885}\n.pc-lights .pc-row span{flex:1}\n.pc-lights button{border:1px solid #78c9c1;border-radius:8px;min-width:49px;min-height:37px;color:white;background:#006c62;font:600 14px system-ui}\n.pc-lights button:last-child{background:#32434b;border-color:#94a3ab}\n.pc-lights button[disabled]{opacity:.5}\n.pc-lights .pc-msg{font-size:13px;margin:4px 0 9px;min-height:32px;color:#c0d0d5}\n</style>\n<div class=\"pc-lights\">\n  <div class=\"pc-msg\" role=\"status\">{{note || \"Direktbedienung im Hausnetz. Ein und Aus sind Befehle.\"}}</div>\n  <div class=\"pc-row\" ng-repeat=\"name in lights track by $index\">\n    <span>{{name}}</span>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,true)\" aria-label=\"{{name}} ein\">Ein</button>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,false)\" aria-label=\"{{name}} aus\">Aus</button>\n  </div>\n</div>\n<script>\n(function(scope) {\n    scope.lights=[\"Vorraum\",\"Georgszimmer\"];\n    let timer;\n    scope.set=function(index,on){\n        if(scope.busy) return;\n        scope.busy=true;\n        scope.note=scope.lights[index]+\" · Bitte warten …\";\n        scope.send({payload:{index,on,at:Date.now()}});\n        timer=setTimeout(()=>scope.$evalAsync(()=>{\n            scope.busy=false;\n            scope.note=\"Keine Bestätigung. Zustand vor Ort prüfen.\";\n        }),5500);\n    };\n    scope.$watch(\"msg\",msg=>{\n        if(typeof msg?.payload?.note!==\"string\") return;\n        clearTimeout(timer);\n        scope.busy=false;\n        scope.note=msg.payload.note;\n    });\n    scope.$on(\"$destroy\",()=>clearTimeout(timer));\n})(scope);\n</script>\n",
+        "x": 230,
+        "y": 385,
+        "wires": [
+            [
+                "backup_home_send"
+            ]
+        ]
+    },
+    {
+        "id": "backup_home_send",
+        "z": "center_flow",
+        "type": "picenter-room",
+        "name": "Vorraum und Georgszimmer",
+        "lights": [
+            {
+                "name": "Vorraum",
+                "host": "192.168.0.190",
+                "port": 5020,
+                "commands": [
+                    "ENTRY-LIGHT"
+                ]
+            },
+            {
+                "name": "Georgszimmer",
+                "host": "127.0.0.1",
+                "port": 10000,
+                "commands": [
+                    "TURN-ALL-LIGHTS"
+                ]
+            }
+        ],
+        "x": 545,
+        "y": 385,
+        "wires": [
+            [
+                "backup_home_ui"
+            ]
+        ]
+    },
+    {
+        "id": "backup_living",
+        "type": "ui_group",
+        "name": "Wohnzimmer",
+        "tab": "backup_rooms",
+        "order": 4,
+        "width": "6",
+        "disp": true,
+        "collapse": true
+    },
+    {
+        "id": "backup_living_ui",
+        "z": "center_flow",
+        "type": "ui_template",
+        "group": "backup_living",
+        "name": "Wohnzimmer",
+        "order": 1,
+        "width": 6,
+        "height": 10,
+        "storeOutMessages": false,
+        "fwdInMessages": false,
+        "resendOnRefresh": false,
+        "templateScope": "local",
+        "format": "<style>\n.pc-lights{padding:7px 10px;font:15px/1.3 system-ui,sans-serif}\n.pc-lights .pc-row{min-height:48px;display:flex;align-items:center;gap:7px;border-top:1px solid #8885}\n.pc-lights .pc-row span{flex:1}\n.pc-lights button{border:1px solid #78c9c1;border-radius:8px;min-width:49px;min-height:37px;color:white;background:#006c62;font:600 14px system-ui}\n.pc-lights button:last-child{background:#32434b;border-color:#94a3ab}\n.pc-lights button[disabled]{opacity:.5}\n.pc-lights .pc-msg{font-size:13px;margin:4px 0 9px;min-height:32px;color:#c0d0d5}\n</style>\n<div class=\"pc-lights\">\n  <div class=\"pc-msg\" role=\"status\">{{note || \"Direktbedienung im Hausnetz. Ein und Aus sind Befehle.\"}}</div>\n  <div class=\"pc-row\" ng-repeat=\"name in lights track by $index\">\n    <span>{{name}}</span>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,true)\" aria-label=\"{{name}} ein\">Ein</button>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,false)\" aria-label=\"{{name}} aus\">Aus</button>\n  </div>\n</div>\n<script>\n(function(scope) {\n    scope.lights=[\"Wandleuchte West\",\"Fensterbank West\",\"Decke unten Vorderseite bei Fernseher\",\"Lichtbalken Tür links\",\"Fenster rechts neben der Tür\",\"Dreieckfenster West\",\"Küchenplatte unten\"];\n    let timer;\n    scope.set=function(index,on){\n        if(scope.busy) return;\n        scope.busy=true;\n        scope.note=scope.lights[index]+\" · Bitte warten …\";\n        scope.send({payload:{index,on,at:Date.now()}});\n        timer=setTimeout(()=>scope.$evalAsync(()=>{\n            scope.busy=false;\n            scope.note=\"Keine Bestätigung. Zustand vor Ort prüfen.\";\n        }),5500);\n    };\n    scope.$watch(\"msg\",msg=>{\n        if(typeof msg?.payload?.note!==\"string\") return;\n        clearTimeout(timer);\n        scope.busy=false;\n        scope.note=msg.payload.note;\n    });\n    scope.$on(\"$destroy\",()=>clearTimeout(timer));\n})(scope);\n</script>\n",
+        "x": 230,
+        "y": 450,
+        "wires": [
+            [
+                "backup_living_send"
+            ]
+        ]
+    },
+    {
+        "id": "backup_living_send",
+        "z": "center_flow",
+        "type": "picenter-room",
+        "name": "Wohnzimmer",
+        "lights": [
+            {
+                "id": "wall",
+                "name": "Wandleuchte West",
+                "commands": [
+                    "TURN-LIGHTS-WALL-WEST"
+                ],
+                "host": "192.168.0.105",
+                "port": 10000
+            },
+            {
+                "id": "ledge",
+                "name": "Fensterbank West",
+                "commands": [
+                    "TURN-WINDOW-LEDGE-WEST"
+                ],
+                "host": "192.168.0.105",
+                "port": 10000
+            },
+            {
+                "id": "window",
+                "name": "Decke unten Vorderseite bei Fernseher",
+                "commands": [
+                    "TURN-LIGHT-WINDOW-SOUTHEAST-UPSIDE"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "left",
+                "name": "Lichtbalken Tür links",
+                "commands": [
+                    "TURN-WINDOW-LIGHT-DOOR-ENTRY-LEFT"
+                ],
+                "host": "192.168.0.105",
+                "port": 10000
+            },
+            {
+                "id": "right",
+                "name": "Fenster rechts neben der Tür",
+                "commands": [
+                    "TURN-LIGHTBAR-OVER-RIGHTWINDOW-BESIDE-DOOR"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "triangle-west",
+                "name": "Dreieckfenster West",
+                "commands": [
+                    "TURN-LIGHT-TRIANGLE-SMALL-WEST"
+                ],
+                "host": "192.168.0.105",
+                "port": 10000
+            },
+            {
+                "name": "Küchenplatte unten",
+                "host": "192.168.0.105",
+                "port": 10000,
+                "commands": [
+                    "TURN-KITCHEN-BOARD-DOWN-LIGHTS"
+                ]
+            }
+        ],
+        "x": 545,
+        "y": 450,
+        "wires": [
+            [
+                "backup_living_ui"
+            ]
+        ]
+    },
+    {
+        "id": "backup_upper",
+        "type": "ui_group",
+        "name": "Galerie oben",
+        "tab": "backup_rooms",
+        "order": 5,
+        "width": "6",
+        "disp": true,
+        "collapse": true
+    },
+    {
+        "id": "backup_upper_ui",
+        "z": "center_flow",
+        "type": "ui_template",
+        "group": "backup_upper",
+        "name": "Galerie oben",
+        "order": 1,
+        "width": 6,
+        "height": 15,
+        "storeOutMessages": false,
+        "fwdInMessages": false,
+        "resendOnRefresh": false,
+        "templateScope": "local",
+        "format": "<style>\n.pc-lights{padding:7px 10px;font:15px/1.3 system-ui,sans-serif}\n.pc-lights .pc-row{min-height:48px;display:flex;align-items:center;gap:7px;border-top:1px solid #8885}\n.pc-lights .pc-row span{flex:1}\n.pc-lights button{border:1px solid #78c9c1;border-radius:8px;min-width:49px;min-height:37px;color:white;background:#006c62;font:600 14px system-ui}\n.pc-lights button:last-child{background:#32434b;border-color:#94a3ab}\n.pc-lights button[disabled]{opacity:.5}\n.pc-lights .pc-msg{font-size:13px;margin:4px 0 9px;min-height:32px;color:#c0d0d5}\n</style>\n<div class=\"pc-lights\">\n  <div class=\"pc-msg\" role=\"status\">{{note || \"Direktbedienung im Hausnetz. Ein und Aus sind Befehle.\"}}</div>\n  <div class=\"pc-row\" ng-repeat=\"name in lights track by $index\">\n    <span>{{name}}</span>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,true)\" aria-label=\"{{name}} ein\">Ein</button>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,false)\" aria-label=\"{{name}} aus\">Aus</button>\n  </div>\n</div>\n<script>\n(function(scope) {\n    scope.lights=[\"Galerie oben · 1–10\",\"Oben 1\",\"Oben 2\",\"Oben 3\",\"Oben 4\",\"Oben 5\",\"Oben 6\",\"Oben 7\",\"Oben 8\",\"Oben 9\",\"Oben 10\",\"Oben 11\"];\n    let timer;\n    scope.set=function(index,on){\n        if(scope.busy) return;\n        scope.busy=true;\n        scope.note=scope.lights[index]+\" · Bitte warten …\";\n        scope.send({payload:{index,on,at:Date.now()}});\n        timer=setTimeout(()=>scope.$evalAsync(()=>{\n            scope.busy=false;\n            scope.note=\"Keine Bestätigung. Zustand vor Ort prüfen.\";\n        }),5500);\n    };\n    scope.$watch(\"msg\",msg=>{\n        if(typeof msg?.payload?.note!==\"string\") return;\n        clearTimeout(timer);\n        scope.busy=false;\n        scope.note=msg.payload.note;\n    });\n    scope.$on(\"$destroy\",()=>clearTimeout(timer));\n})(scope);\n</script>\n",
+        "x": 230,
+        "y": 515,
+        "wires": [
+            [
+                "backup_upper_send"
+            ]
+        ]
+    },
+    {
+        "id": "backup_upper_send",
+        "z": "center_flow",
+        "type": "picenter-room",
+        "name": "Galerie oben",
+        "lights": [
+            {
+                "id": "up",
+                "name": "Galerie oben · 1–10",
+                "commands": [
+                    "TURN-GALLERY-UP"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "up-1",
+                "name": "Oben 1",
+                "commands": [
+                    "TURN-GALLERY-UP1"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "up-2",
+                "name": "Oben 2",
+                "commands": [
+                    "TURN-GALLERY-UP2"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "up-3",
+                "name": "Oben 3",
+                "commands": [
+                    "TURN-GALLERY-UP3"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "up-4",
+                "name": "Oben 4",
+                "commands": [
+                    "TURN-GALLERY-UP4"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "up-5",
+                "name": "Oben 5",
+                "commands": [
+                    "TURN-GALLERY-UP5"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "up-6",
+                "name": "Oben 6",
+                "commands": [
+                    "TURN-GALLERY-UP6"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "up-7",
+                "name": "Oben 7",
+                "commands": [
+                    "TURN-GALLERY-UP7"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "up-8",
+                "name": "Oben 8",
+                "commands": [
+                    "TURN-GALLERY-UP8"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "up-9",
+                "name": "Oben 9",
+                "commands": [
+                    "TURN-GALLERY-UP9"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "up-10",
+                "name": "Oben 10",
+                "commands": [
+                    "TURN-GALLERY-UP10"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "up-11",
+                "name": "Oben 11",
+                "commands": [
+                    "TURN-GALLERY-UP11"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            }
+        ],
+        "x": 545,
+        "y": 515,
+        "wires": [
+            [
+                "backup_upper_ui"
+            ]
+        ]
+    },
+    {
+        "id": "backup_lower",
+        "type": "ui_group",
+        "name": "Galerie unten",
+        "tab": "backup_rooms",
+        "order": 6,
+        "width": "6",
+        "disp": true,
+        "collapse": true
+    },
+    {
+        "id": "backup_lower_ui",
+        "z": "center_flow",
+        "type": "ui_template",
+        "group": "backup_lower",
+        "name": "Galerie unten",
+        "order": 1,
+        "width": 6,
+        "height": 13,
+        "storeOutMessages": false,
+        "fwdInMessages": false,
+        "resendOnRefresh": false,
+        "templateScope": "local",
+        "format": "<style>\n.pc-lights{padding:7px 10px;font:15px/1.3 system-ui,sans-serif}\n.pc-lights .pc-row{min-height:48px;display:flex;align-items:center;gap:7px;border-top:1px solid #8885}\n.pc-lights .pc-row span{flex:1}\n.pc-lights button{border:1px solid #78c9c1;border-radius:8px;min-width:49px;min-height:37px;color:white;background:#006c62;font:600 14px system-ui}\n.pc-lights button:last-child{background:#32434b;border-color:#94a3ab}\n.pc-lights button[disabled]{opacity:.5}\n.pc-lights .pc-msg{font-size:13px;margin:4px 0 9px;min-height:32px;color:#c0d0d5}\n</style>\n<div class=\"pc-lights\">\n  <div class=\"pc-msg\" role=\"status\">{{note || \"Direktbedienung im Hausnetz. Ein und Aus sind Befehle.\"}}</div>\n  <div class=\"pc-row\" ng-repeat=\"name in lights track by $index\">\n    <span>{{name}}</span>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,true)\" aria-label=\"{{name}} ein\">Ein</button>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,false)\" aria-label=\"{{name}} aus\">Aus</button>\n  </div>\n</div>\n<script>\n(function(scope) {\n    scope.lights=[\"Galerie unten\",\"Unten 1\",\"Unten 2\",\"Unten 3 · 3 Spots zum Fenster\",\"Dreieckfenster West Balken 2\",\"LED · DO9\",\"LED · DO10\",\"LED · DO11\",\"LED · DO12\",\"LED · DO13\"];\n    let timer;\n    scope.set=function(index,on){\n        if(scope.busy) return;\n        scope.busy=true;\n        scope.note=scope.lights[index]+\" · Bitte warten …\";\n        scope.send({payload:{index,on,at:Date.now()}});\n        timer=setTimeout(()=>scope.$evalAsync(()=>{\n            scope.busy=false;\n            scope.note=\"Keine Bestätigung. Zustand vor Ort prüfen.\";\n        }),5500);\n    };\n    scope.$watch(\"msg\",msg=>{\n        if(typeof msg?.payload?.note!==\"string\") return;\n        clearTimeout(timer);\n        scope.busy=false;\n        scope.note=msg.payload.note;\n    });\n    scope.$on(\"$destroy\",()=>clearTimeout(timer));\n})(scope);\n</script>\n",
+        "x": 230,
+        "y": 580,
+        "wires": [
+            [
+                "backup_lower_send"
+            ]
+        ]
+    },
+    {
+        "id": "backup_lower_send",
+        "z": "center_flow",
+        "type": "picenter-room",
+        "name": "Galerie unten",
+        "lights": [
+            {
+                "id": "down",
+                "name": "Galerie unten",
+                "commands": [
+                    "TURN-LIGHT-WINDOW-SOUTHEAST-UPSIDE",
+                    "TURN-GALLERY-DOWN"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "down-1",
+                "name": "Unten 1",
+                "commands": [
+                    "TURN-GALLERY-DOWN-1"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "down-2",
+                "name": "Unten 2",
+                "commands": [
+                    "TURN-GALLERY-DOWN-2"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "led-14",
+                "name": "Unten 3 · 3 Spots zum Fenster",
+                "commands": [
+                    "TURN-PIEAST-LED-14"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "led-8",
+                "name": "Dreieckfenster West Balken 2",
+                "commands": [
+                    "TURN-PIEAST-LED-8"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "led-9",
+                "name": "LED · DO9",
+                "commands": [
+                    "TURN-PIEAST-LED-9"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "led-10",
+                "name": "LED · DO10",
+                "commands": [
+                    "TURN-PIEAST-LED-10"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "led-11",
+                "name": "LED · DO11",
+                "commands": [
+                    "TURN-PIEAST-LED-11"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "led-12",
+                "name": "LED · DO12",
+                "commands": [
+                    "TURN-PIEAST-LED-12"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            },
+            {
+                "id": "led-13",
+                "name": "LED · DO13",
+                "commands": [
+                    "TURN-PIEAST-LED-13"
+                ],
+                "host": "192.168.0.104",
+                "port": 10000
+            }
+        ],
+        "x": 545,
+        "y": 580,
+        "wires": [
+            [
+                "backup_lower_ui"
+            ]
+        ]
+    },
+    {
+        "id": "backup_ante",
+        "type": "ui_group",
+        "name": "Vorhaus",
+        "tab": "backup_rooms",
+        "order": 7,
+        "width": "6",
+        "disp": true,
+        "collapse": true
+    },
+    {
+        "id": "backup_ante_ui",
+        "z": "center_flow",
+        "type": "ui_template",
+        "group": "backup_ante",
+        "name": "Vorhaus",
+        "order": 1,
+        "width": 6,
+        "height": 8,
+        "storeOutMessages": false,
+        "fwdInMessages": false,
+        "resendOnRefresh": false,
+        "templateScope": "local",
+        "format": "<style>\n.pc-lights{padding:7px 10px;font:15px/1.3 system-ui,sans-serif}\n.pc-lights .pc-row{min-height:48px;display:flex;align-items:center;gap:7px;border-top:1px solid #8885}\n.pc-lights .pc-row span{flex:1}\n.pc-lights button{border:1px solid #78c9c1;border-radius:8px;min-width:49px;min-height:37px;color:white;background:#006c62;font:600 14px system-ui}\n.pc-lights button:last-child{background:#32434b;border-color:#94a3ab}\n.pc-lights button[disabled]{opacity:.5}\n.pc-lights .pc-msg{font-size:13px;margin:4px 0 9px;min-height:32px;color:#c0d0d5}\n</style>\n<div class=\"pc-lights\">\n  <div class=\"pc-msg\" role=\"status\">{{note || \"Direktbedienung im Hausnetz. Ein und Aus sind Befehle.\"}}</div>\n  <div class=\"pc-row\" ng-repeat=\"name in lights track by $index\">\n    <span>{{name}}</span>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,true)\" aria-label=\"{{name}} ein\">Ein</button>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,false)\" aria-label=\"{{name}} aus\">Aus</button>\n  </div>\n</div>\n<script>\n(function(scope) {\n    scope.lights=[\"Hauptlicht\",\"Licht hinten\",\"Spots Mitte 1\",\"Spots Mitte 2\",\"Nachtlicht\"];\n    let timer;\n    scope.set=function(index,on){\n        if(scope.busy) return;\n        scope.busy=true;\n        scope.note=scope.lights[index]+\" · Bitte warten …\";\n        scope.send({payload:{index,on,at:Date.now()}});\n        timer=setTimeout(()=>scope.$evalAsync(()=>{\n            scope.busy=false;\n            scope.note=\"Keine Bestätigung. Zustand vor Ort prüfen.\";\n        }),5500);\n    };\n    scope.$watch(\"msg\",msg=>{\n        if(typeof msg?.payload?.note!==\"string\") return;\n        clearTimeout(timer);\n        scope.busy=false;\n        scope.note=msg.payload.note;\n    });\n    scope.$on(\"$destroy\",()=>clearTimeout(timer));\n})(scope);\n</script>\n",
+        "x": 230,
+        "y": 645,
+        "wires": [
+            [
+                "backup_ante_send"
+            ]
+        ]
+    },
+    {
+        "id": "backup_ante_send",
+        "z": "center_flow",
+        "type": "picenter-room",
+        "name": "Vorhaus",
+        "lights": [
+            {
+                "name": "Hauptlicht",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "ANTE",
+                "commands": [
+                    "ANTE-0"
+                ]
+            },
+            {
+                "name": "Licht hinten",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "ANTE",
+                "commands": [
+                    "ANTE-1"
+                ]
+            },
+            {
+                "name": "Spots Mitte 1",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "ANTE",
+                "commands": [
+                    "ANTE-2"
+                ]
+            },
+            {
+                "name": "Spots Mitte 2",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "ANTE",
+                "commands": [
+                    "ANTE-3"
+                ]
+            },
+            {
+                "name": "Nachtlicht",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "ANTE",
+                "commands": [
+                    "ANTE-4"
+                ]
+            }
+        ],
+        "x": 545,
+        "y": 645,
+        "wires": [
+            [
+                "backup_ante_ui"
+            ]
+        ]
+    },
+    {
+        "id": "backup_bath",
+        "type": "ui_group",
+        "name": "Bad",
+        "tab": "backup_rooms",
+        "order": 8,
+        "width": "6",
+        "disp": true,
+        "collapse": true
+    },
+    {
+        "id": "backup_bath_ui",
+        "z": "center_flow",
+        "type": "ui_template",
+        "group": "backup_bath",
+        "name": "Bad",
+        "order": 1,
+        "width": 6,
+        "height": 9,
+        "storeOutMessages": false,
+        "fwdInMessages": false,
+        "resendOnRefresh": false,
+        "templateScope": "local",
+        "format": "<style>\n.pc-lights{padding:7px 10px;font:15px/1.3 system-ui,sans-serif}\n.pc-lights .pc-row{min-height:48px;display:flex;align-items:center;gap:7px;border-top:1px solid #8885}\n.pc-lights .pc-row span{flex:1}\n.pc-lights button{border:1px solid #78c9c1;border-radius:8px;min-width:49px;min-height:37px;color:white;background:#006c62;font:600 14px system-ui}\n.pc-lights button:last-child{background:#32434b;border-color:#94a3ab}\n.pc-lights button[disabled]{opacity:.5}\n.pc-lights .pc-msg{font-size:13px;margin:4px 0 9px;min-height:32px;color:#c0d0d5}\n</style>\n<div class=\"pc-lights\">\n  <div class=\"pc-msg\" role=\"status\">{{note || \"Direktbedienung im Hausnetz. Ein und Aus sind Befehle.\"}}</div>\n  <div class=\"pc-row\" ng-repeat=\"name in lights track by $index\">\n    <span>{{name}}</span>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,true)\" aria-label=\"{{name}} ein\">Ein</button>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,false)\" aria-label=\"{{name}} aus\">Aus</button>\n  </div>\n</div>\n<script>\n(function(scope) {\n    scope.lights=[\"Alle Badlichter\",\"Deckenlicht Mitte\",\"Licht Ecke links\",\"Duschlicht\",\"Licht am Fenster\",\"Licht über der Badewanne\"];\n    let timer;\n    scope.set=function(index,on){\n        if(scope.busy) return;\n        scope.busy=true;\n        scope.note=scope.lights[index]+\" · Bitte warten …\";\n        scope.send({payload:{index,on,at:Date.now()}});\n        timer=setTimeout(()=>scope.$evalAsync(()=>{\n            scope.busy=false;\n            scope.note=\"Keine Bestätigung. Zustand vor Ort prüfen.\";\n        }),5500);\n    };\n    scope.$watch(\"msg\",msg=>{\n        if(typeof msg?.payload?.note!==\"string\") return;\n        clearTimeout(timer);\n        scope.busy=false;\n        scope.note=msg.payload.note;\n    });\n    scope.$on(\"$destroy\",()=>clearTimeout(timer));\n})(scope);\n</script>\n",
+        "x": 230,
+        "y": 710,
+        "wires": [
+            [
+                "backup_bath_send"
+            ]
+        ]
+    },
+    {
+        "id": "backup_bath_send",
+        "z": "center_flow",
+        "type": "picenter-room",
+        "name": "Bad",
+        "lights": [
+            {
+                "name": "Alle Badlichter",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "BATH",
+                "commands": [
+                    "BATH-ALL"
+                ]
+            },
+            {
+                "name": "Deckenlicht Mitte",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "BATH",
+                "commands": [
+                    "BATH-0"
+                ]
+            },
+            {
+                "name": "Licht Ecke links",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "BATH",
+                "commands": [
+                    "BATH-1"
+                ]
+            },
+            {
+                "name": "Duschlicht",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "BATH",
+                "commands": [
+                    "BATH-2"
+                ]
+            },
+            {
+                "name": "Licht am Fenster",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "BATH",
+                "commands": [
+                    "BATH-3"
+                ]
+            },
+            {
+                "name": "Licht über der Badewanne",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "BATH",
+                "commands": [
+                    "BATH-4"
+                ]
+            }
+        ],
+        "x": 545,
+        "y": 710,
+        "wires": [
+            [
+                "backup_bath_ui"
+            ]
+        ]
+    },
+    {
+        "id": "backup_wc",
+        "type": "ui_group",
+        "name": "WC",
+        "tab": "backup_rooms",
+        "order": 9,
+        "width": "6",
+        "disp": true,
+        "collapse": true
+    },
+    {
+        "id": "backup_wc_ui",
+        "z": "center_flow",
+        "type": "ui_template",
+        "group": "backup_wc",
+        "name": "WC",
+        "order": 1,
+        "width": 6,
+        "height": 4,
+        "storeOutMessages": false,
+        "fwdInMessages": false,
+        "resendOnRefresh": false,
+        "templateScope": "local",
+        "format": "<style>\n.pc-lights{padding:7px 10px;font:15px/1.3 system-ui,sans-serif}\n.pc-lights .pc-row{min-height:48px;display:flex;align-items:center;gap:7px;border-top:1px solid #8885}\n.pc-lights .pc-row span{flex:1}\n.pc-lights button{border:1px solid #78c9c1;border-radius:8px;min-width:49px;min-height:37px;color:white;background:#006c62;font:600 14px system-ui}\n.pc-lights button:last-child{background:#32434b;border-color:#94a3ab}\n.pc-lights button[disabled]{opacity:.5}\n.pc-lights .pc-msg{font-size:13px;margin:4px 0 9px;min-height:32px;color:#c0d0d5}\n</style>\n<div class=\"pc-lights\">\n  <div class=\"pc-msg\" role=\"status\">{{note || \"Direktbedienung im Hausnetz. Ein und Aus sind Befehle.\"}}</div>\n  <div class=\"pc-row\" ng-repeat=\"name in lights track by $index\">\n    <span>{{name}}</span>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,true)\" aria-label=\"{{name}} ein\">Ein</button>\n    <button ng-disabled=\"busy\" ng-click=\"set($index,false)\" aria-label=\"{{name}} aus\">Aus</button>\n  </div>\n</div>\n<script>\n(function(scope) {\n    scope.lights=[\"Beide WC-Lichter\"];\n    let timer;\n    scope.set=function(index,on){\n        if(scope.busy) return;\n        scope.busy=true;\n        scope.note=scope.lights[index]+\" · Bitte warten …\";\n        scope.send({payload:{index,on,at:Date.now()}});\n        timer=setTimeout(()=>scope.$evalAsync(()=>{\n            scope.busy=false;\n            scope.note=\"Keine Bestätigung. Zustand vor Ort prüfen.\";\n        }),5500);\n    };\n    scope.$watch(\"msg\",msg=>{\n        if(typeof msg?.payload?.note!==\"string\") return;\n        clearTimeout(timer);\n        scope.busy=false;\n        scope.note=msg.payload.note;\n    });\n    scope.$on(\"$destroy\",()=>clearTimeout(timer));\n})(scope);\n</script>\n",
+        "x": 230,
+        "y": 775,
+        "wires": [
+            [
+                "backup_wc_send"
+            ]
+        ]
+    },
+    {
+        "id": "backup_wc_send",
+        "z": "center_flow",
+        "type": "picenter-room",
+        "name": "WC",
+        "lights": [
+            {
+                "name": "Beide WC-Lichter",
+                "host": "192.168.0.125",
+                "port": 10000,
+                "probe": "WC",
+                "commands": [
+                    "TURN-LIGHT-WASHROOM"
+                ]
+            }
+        ],
+        "x": 545,
+        "y": 775,
+        "wires": [
+            [
+                "backup_wc_ui"
+            ]
+        ]
+    }
+]

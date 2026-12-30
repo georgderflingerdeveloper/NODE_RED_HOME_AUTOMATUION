@@ -1,0 +1,35 @@
+[Unit]
+Description=PICENTER · Küchenlicht mit Node-RED und Rust
+After=local-fs.target
+StartLimitIntervalSec=0
+Conflicts=raspi-kitchen-center.service
+
+[Service]
+Type=simple
+User=picenter
+Group=kitchen-bridge
+SupplementaryGroups=dialout
+WorkingDirectory=/var/lib/picenter
+Environment=HOME=/var/lib/picenter
+Environment=PICENTER_DASHBOARD=lan
+EnvironmentFile=-/etc/default/picenter
+StateDirectory=picenter
+StateDirectoryMode=0750
+RuntimeDirectory=raspi-kitchen-center
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=restart
+UMask=0007
+ExecStartPre=/usr/bin/rm -f /run/raspi-kitchen-center/licht.sock
+ExecStart=/usr/bin/node /usr/lib/node_modules/node-red/red.js --userDir /var/lib/picenter
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

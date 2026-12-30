@@ -1,0 +1,27 @@
+<script type="text/javascript">
+RED.nodes.registerType("kitchen-button",{
+    category:"function",color:"#80CBC4",defaults:{name:{value:"Küchentaster · Pi"},home:{value:false}},
+    inputs:1,outputs:1,icon:"bridge.svg",label:function(){return this.name;}
+});
+</script>
+<script type="text/html" data-template-name="kitchen-button">
+<label for="node-input-name">Name</label> <input type="text" id="node-input-name">
+<input type="checkbox" id="node-input-home"> Home-PC über Pi-Brücke
+</script>
+<script type="text/html" data-help-name="kitchen-button">
+<p>Am HOME-PC schaltet der Küchentaster über PICENTER die sieben Waveshare-Kanäle gemeinsam. Während des I/O-Tests bleiben Schaltbefehle gesperrt. Kein Nachholen bei Ausfall.</p>
+</script>
+<script type="text/javascript">
+RED.nodes.registerType("kitchen-rack",{
+    category:"network",color:"#80CBC4",defaults:{rack:{value:"ZENTRAL",required:true},home:{value:false}},
+    inputs:0,outputs:1,icon:"bridge.svg",label:function(){return "EATON RACK "+this.rack;}
+});
+</script>
+<script type="text/html" data-template-name="kitchen-rack">
+<label for="node-input-rack">Eaton-Rack</label>
+<select id="node-input-rack"><option>ZENTRAL</option><option>POWER</option></select>
+<input type="checkbox" id="node-input-home"> Home-PC
+</script>
+<script type="text/html" data-help-name="kitchen-rack">
+<p>ZENTRAL ist das große Rack in der Hauptverteilung. POWER ist das kleine Rack an seinem eigenen Pi. Nur aktuelle Antworten des passenden Gateways mit geprüften Digitalmodulen ergeben ONLINE. Die Anzeige schaltet keine Ausgänge.</p>
+</script>

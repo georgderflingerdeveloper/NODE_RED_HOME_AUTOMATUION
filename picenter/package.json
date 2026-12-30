@@ -1,0 +1,18 @@
+{
+    "name": "picenter-kitchen",
+    "version": "0.227.2",
+    "private": true,
+    "description": "PICENTER · Eaton ZENTRAL und Waveshare Küchenlicht",
+    "scripts": {
+        "test": "cd eaton && cargo test --locked && cargo build --locked --example lab && cd .. && node lab.mjs"
+    },
+    "node-red": {
+        "settings": {
+            "flowFile": "flows.json",
+            "credentialsFile": "flows_cred.json"
+        }
+    },
+    "dependencies": {
+        "node-red-dashboard": "3.6.6"
+    }
+}

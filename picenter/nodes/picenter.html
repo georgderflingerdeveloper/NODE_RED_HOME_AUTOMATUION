@@ -1,0 +1,40 @@
+<script type="text/javascript">
+RED.nodes.registerType("picenter-rust",{
+    category:"PICENTER",color:"#a1d6c6",icon:"font-awesome/fa-usb",
+    inputs:0,outputs:1,defaults:{name:{value:"Eaton DI1 · Rust Küchenlicht"}},
+    label:function(){return this.name;}
+});
+RED.nodes.registerType("picenter-waveshare",{
+    category:"PICENTER",color:"#f5d992",icon:"font-awesome/fa-lightbulb-o",
+    inputs:1,outputs:1,defaults:{name:{value:"Waveshare CH1–7"},source:{value:"center_rust",required:true}},
+    label:function(){return this.name;}
+});
+RED.nodes.registerType("picenter-home",{
+    category:"PICENTER",color:"#b2d8ec",icon:"font-awesome/fa-exchange",
+    inputs:1,outputs:0,defaults:{name:{value:"HOME-PC · SSH"},outputsNode:{value:"center_wave",required:true}},
+    label:function(){return this.name;}
+});
+</script>
+<script type="text/html" data-template-name="picenter-rust">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name"></div>
+<p>ZENTRAL 05348586 · XN300 Platz 1. DI1 Taster, DI2 Meldung. Keine Eaton-Ausgaben.</p>
+</script>
+<script type="text/html" data-template-name="picenter-waveshare">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name"></div>
+<div class="form-row"><label for="node-input-source">Rust-ID</label><input id="node-input-source"></div>
+<p>CH1–7 mit Modbus-Rücklesung. IDLE während des I/O-Tests. Kein Einschalten beim Start.</p>
+</script>
+<script type="text/html" data-template-name="picenter-home">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name"></div>
+<div class="form-row"><label for="node-input-outputsNode">Ausgangs-ID</label><input id="node-input-outputsNode"></div>
+<p>Lokaler Socket für die SSH-Brücke. Die Tastersteuerung benötigt keine Verbindung zum HOME-PC.</p>
+</script>
+<script type="text/javascript">
+RED.nodes.registerType("picenter-room",{
+    category:"PICENTER",color:"#87c7ba",defaults:{name:{value:"Licht"},lights:{value:[]}},
+    inputs:1,outputs:1,icon:"light.svg",label:function(){return this.name;}
+});
+</script>
+<script type="text/html" data-template-name="picenter-room">
+  <div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text"></div>
+</script>
