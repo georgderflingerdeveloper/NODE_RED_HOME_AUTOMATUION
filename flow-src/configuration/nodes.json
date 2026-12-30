@@ -3128,7 +3128,7 @@
     "type": "tab",
     "label": "IO Tester",
     "disabled": false,
-    "info": "Manuelle USB-Diagnose am Home-PC. Keine Verbindung zu Lichtsteuerung oder Relais."
+    "info": "IO Tester für Eaton XN300 über USB und 16 einzeln schaltbare WAVESHARE-Relais über LAN."
   },
   {
     "id": "io_tester_tab",
@@ -3142,7 +3142,7 @@
   {
     "id": "io_tester_group",
     "type": "ui_group",
-    "name": "Eaton XN300",
+    "name": "IO Tester",
     "tab": "io_tester_tab",
     "order": 1,
     "disp": false,

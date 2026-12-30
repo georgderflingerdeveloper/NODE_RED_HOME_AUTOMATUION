@@ -5,7 +5,8 @@ const { join } = require("node:path");
 const { homedir } = require("node:os");
 const { createManual } = require("./xn300-manual.cjs");
 const { loadHosts,createTransport,startManual } = require("./xn300-transport.cjs");
-const { createBench,loadBench } = require("./xn300-relay.cjs");
+const { createWaveshare } = require("./waveshare-relay.cjs");
+const { createBench,loadBench,checkAccess } = require("./xn300-relay.cjs");
 const { createSimulation } = require("./xn300-force.cjs");
 const { inspectScan,queryStation,reservePort } = require("./xn300-core.cjs");
 const { identify } = require("./xn300-protocol.cjs");
@@ -293,6 +294,21 @@ module.exports = function register(RED) {
             return res.status(500).json({ok:false,text:"USB-Zustand unbekannt. Vor Ort prüfen."});
         }
     });
+    RED.httpNode?.post("/home-automation/io-tester/waveshare",require("express").json({limit:"1kb"}),async (req,res)=>{
+        res.set("Cache-Control","no-store");
+        const tester = active;
+        if (!tester?.waveshare) return res.status(503).json({ok:false,text:"IO Tester nicht verfügbar."});
+        if (!["read","set"].includes(req.body?.action)) {
+            return res.status(400).json({ok:false,text:"Unbekannte Aktion."});
+        }
+        const denied = checkAccess(req,tester.benchConfig,"waveshare");
+        if (denied) return res.status(403).json(denied);
+        const result = await tester.waveshare.handle(req.body,req.socket.remoteAddress);
+        if (req.body?.action==="set" && result.ok) {
+            RED.log?.info("WAVESHARE CH"+req.body.channel+" · "+(req.body.value ? "Ein" : "Aus")+" zurückgelesen");
+        }
+        res.status(result.ok ? 200 : 409).json(result);
+    });
     function IoTester(config) {
         RED.nodes.createNode(this, config);
         let check;
@@ -300,8 +316,11 @@ module.exports = function register(RED) {
             const groups = createGroups(join(RED.settings.userDir,"io-tester-groups.json"));
             const hosts = dashboardHosts(RED.settings.userDir);
             const archive = createArchive(join(RED.settings.userDir,"io-tester-config"));
-            check = createTester(createTransport(hosts),Date.now,groups,hosts,archive,loadBench(RED.settings.userDir),
+            const benchConfig = loadBench(RED.settings.userDir);
+            check = createTester(createTransport(hosts),Date.now,groups,hosts,archive,benchConfig,
                 text=>RED.log?.info("XN300 Handbetrieb Abbruch · "+text));
+            check.benchConfig = benchConfig;
+            check.waveshare = createWaveshare();
             active = check;
         } catch {
             this.error("IO Tester kann die Gruppen nicht lesen. Zuordnung gesperrt.");
@@ -310,6 +329,7 @@ module.exports = function register(RED) {
         const controller = new AbortController();
         this.on("close", () => {
             if (active===check) active = undefined;
+            check.waveshare?.close();
             check.manual?.close();
             controller.abort();
         });

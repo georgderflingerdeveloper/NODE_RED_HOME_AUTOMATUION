@@ -100,6 +100,7 @@ const files = [
   "home-automation-io-tester.js",
   "home-automation-io-tester.html",
   "io-tester-groups.cjs",
+  "waveshare-relay.cjs",
   "xn300-config.cjs",
   "xn300-force.cjs",
   ...xn300.files,
